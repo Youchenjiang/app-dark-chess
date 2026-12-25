@@ -33,7 +33,7 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
         numberOfLines={1}
         style={styles.title}
       >
-        {`回顧：第 ${step} 步，共 ${stepCount} 步`}
+        {`第 ${step} 步，共 ${stepCount} 步`}
       </Text>
       <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.detail}>
         {describeLastAction(match, playerNames)}

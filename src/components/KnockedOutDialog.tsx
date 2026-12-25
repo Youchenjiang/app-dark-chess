@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -30,7 +30,9 @@ export const KnockedOutDialog: React.FC<KnockedOutDialogProps> = ({
       </>
     }
   >
-    <Text style={styles.text}>這局算輸。另外兩個電腦還沒分出勝負。</Text>
+    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
+      這局算輸。另外兩個電腦還沒分出勝負。
+    </Text>
   </Dialog>
 );
 

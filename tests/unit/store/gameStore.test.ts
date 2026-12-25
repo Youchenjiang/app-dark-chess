@@ -34,6 +34,7 @@ const relaunch = () =>
     opponent: 'computer',
     level: 'normal',
     vibrates: true,
+    introducedModeIds: [],
     match: null,
     seats: [],
     history: [],
@@ -97,6 +98,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   store().setMode(GAME_MODES.classic);
   store().setLevel('hard');
   store().setVibrates(false);
+  store().markIntroduced('classic');
   store().newMatch();
   store().flipPiece(3);
   const played = store().match!;
@@ -107,6 +109,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   expect(store().currentMode).toBe(GAME_MODES.classic);
   expect(store().level).toBe('hard');
   expect(store().vibrates).toBe(false);
+  expect(store().introducedModeIds).toEqual(['classic']);
   expect(store().seats).toEqual(['human', 'computer']);
   expect(store().match).toEqual(played);
   expect(store().history).toHaveLength(1);

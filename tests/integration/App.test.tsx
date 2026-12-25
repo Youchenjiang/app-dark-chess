@@ -38,6 +38,7 @@ function midGame(mode: GameMode, pieces: Record<number, Piece>, extra: Partial<M
 
 const tap = (index: number) => fireEvent.press(screen.getByTestId(`cell-${index}`));
 const settle = () => act(() => jest.advanceTimersByTime(1000));
+const waitForResult = () => act(() => jest.advanceTimersByTime(2000));
 
 async function openGame(match?: Match) {
   render(<App />);
@@ -53,6 +54,7 @@ beforeEach(() => {
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'people',
     level: 'normal',
+    introducedModeIds: ['three-kingdoms', 'classic'],
     match: null,
     history: [],
     error: null,
@@ -103,6 +105,27 @@ describe('Home', () => {
     fireEvent.press(screen.getByText('知道了'));
     fireEvent.press(screen.getByText('經典暗棋'));
     fireEvent.press(screen.getByText('看玩法'));
+    expect(screen.getByText('經典暗棋玩法')).toBeTruthy();
+  });
+});
+
+describe('First game', () => {
+  it('should introduce each mode once', async () => {
+    useGameStore.setState({ introducedModeIds: [] });
+    await openGame();
+    expect(screen.getByText('三國暗棋怎麼玩')).toBeTruthy();
+    fireEvent.press(screen.getByText('開始玩'));
+    expect(screen.queryByText('三國暗棋怎麼玩')).toBeNull();
+    tap(0);
+    fireEvent.press(screen.getByText('重來'));
+    fireEvent.press(screen.getByText('重新開始'));
+    expect(screen.queryByText('三國暗棋怎麼玩')).toBeNull();
+
+    fireEvent.press(screen.getByText('選單'));
+    fireEvent.press(screen.getByText('經典暗棋'));
+    fireEvent.press(screen.getByText('開始新的一局'));
+    fireEvent.press(screen.getByText('看完整玩法'));
+    expect(screen.queryByText('經典暗棋怎麼玩')).toBeNull();
     expect(screen.getByText('經典暗棋玩法')).toBeTruthy();
   });
 });
@@ -269,7 +292,7 @@ describe('Against the computer', () => {
     fireEvent.press(screen.getByText('看電腦下完'));
     expect(screen.getByText('你出局了，看電腦下完這一局')).toBeTruthy();
     settle();
-    settle();
+    waitForResult();
     expect(screen.getByText('電腦一贏了！')).toBeTruthy();
   });
 });
@@ -294,6 +317,20 @@ describe('Side colours', () => {
       FACTION_INK.red,
       FACTION_INK.black,
     ]);
+  });
+});
+
+describe('Screen reader', () => {
+  it('should read out what was played and whose turn it is', async () => {
+    await openGame(
+      midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 6: piece('Pawn', 'black') })
+    );
+    tap(0);
+    tap(1);
+    expect(
+      screen.getByLabelText('玩家一：走俥。輪到玩家二（黑方）。點自己的棋子，或翻一顆棋')
+    ).toBeTruthy();
+    expect(screen.getByLabelText('第1排第2個，紅方俥')).toBeTruthy();
   });
 });
 
@@ -427,7 +464,7 @@ describe('Ending', () => {
     await openGame(lastCapture());
     tap(0);
     tap(1);
-    settle();
+    waitForResult();
     expect(screen.getByText('玩家一贏了！')).toBeTruthy();
     expect(screen.getByText('吃光了對手的棋子，共 11 步')).toBeTruthy();
 
@@ -448,9 +485,9 @@ describe('Ending', () => {
     settle();
     tap(1);
     tap(2);
-    settle();
+    waitForResult();
     fireEvent.press(screen.getByText('回顧這一局'));
-    expect(screen.getByText('回顧：第 3 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 3 步，共 3 步')).toBeTruthy();
     expect(screen.getByText('玩家一：俥吃卒')).toBeTruthy();
 
     fireEvent.press(screen.getByText('上一步'));
@@ -461,7 +498,7 @@ describe('Ending', () => {
     fireEvent.press(screen.getByText('上一步'));
     expect(screen.getByLabelText('第1排第1個，紅方俥')).toBeTruthy();
     fireEvent.press(screen.getByText('上一步')); // Already at the start
-    expect(screen.getByText('回顧：第 0 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
 
     const ended = useGameStore.getState().match;
     tap(0);
@@ -477,7 +514,7 @@ describe('Ending', () => {
     await openGame(lastCapture());
     tap(0);
     tap(1);
-    settle();
+    waitForResult();
     fireEvent.press(screen.getByText('回顧這一局'));
     const ended = useGameStore.getState().match;
     tap(1);
@@ -495,7 +532,7 @@ describe('Ending', () => {
     );
     tap(0);
     tap(1);
-    settle();
+    waitForResult();
     expect(screen.getByText('這局和棋')).toBeTruthy();
   });
 });

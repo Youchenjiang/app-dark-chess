@@ -18,10 +18,12 @@ interface BoardPieceProps {
   size: number;
   isOnTop: boolean;
   isSelected: boolean;
+  /** Bounce, because its side has just won */
+  isWinner: boolean;
 }
 
 export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
-  ({ piece, color, x, y, size, isOnTop, isSelected }) => {
+  ({ piece, color, x, y, size, isOnTop, isSelected, isWinner }) => {
     const position = useRef(new Animated.ValueXY({ x, y })).current;
     const flip = useRef(new Animated.Value(1)).current;
     const lift = useRef(new Animated.Value(1)).current;
@@ -67,6 +69,18 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
         useNativeDriver: true,
       }).start();
     }, [lift, isSelected]);
+
+    useEffect(() => {
+      if (!isWinner) return;
+      const scaleTo = (toValue: number) =>
+        Animated.timing(lift, { toValue, duration: 160, useNativeDriver: true });
+      const bounce = Animated.sequence([
+        Animated.delay(SLIDE_MS + 60),
+        Animated.loop(Animated.sequence([scaleTo(1.16), scaleTo(1)]), { iterations: 3 }),
+      ]);
+      bounce.start();
+      return () => bounce.stop();
+    }, [lift, isWinner]);
 
     return (
       <Animated.View

@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match, PieceType } from '../core/types';
 import { factionName } from '../ui/labels';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
 import { PieceDisc } from './PieceDisc';
 
 const TYPE_ORDER: PieceType[] = ['King', 'Guard', 'Minister', 'Rook', 'Horse', 'Cannon', 'Pawn'];
@@ -26,7 +26,9 @@ export const CapturedTray: React.FC<{ match: Match; width: number }> = ({ match,
       style={[styles.tray, { height: size * 2 + 2 }]}
     >
       {lost.length === 0 ? (
-        <Text style={styles.empty}>被吃掉的棋子會放在這裡</Text>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.empty}>
+          被吃掉的棋子會放在這裡
+        </Text>
       ) : (
         match.factions.flatMap(faction =>
           lost

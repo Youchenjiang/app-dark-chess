@@ -29,8 +29,10 @@ export const COLORS = {
   inspect: '#7A5C99',
 };
 
-/** Largest system text size followed next to the board, where space is fixed. Dialogs follow it fully. */
+/** Largest system text size followed next to the board, where space is fixed */
 export const MAX_FONT_SCALE = 1.25;
+/** Largest system text size followed in the menu and dialogs, which scroll */
+export const MAX_READING_SCALE = 1.5;
 /** Widest the layout grows on tablets */
 export const MAX_CONTENT_WIDTH = 620;
 

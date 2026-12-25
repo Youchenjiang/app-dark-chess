@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
 import { END_REASONS, countPieces, factionName, findPlayerByFaction } from '../ui/labels';
-import { COLORS, FACTION_INK } from '../ui/theme';
+import { COLORS, FACTION_INK, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -41,18 +41,21 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         </>
       }
     >
-      <Text style={styles.reason}>
+      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
         {`${END_REASONS[match.endReason ?? 'draw']}，共 ${match.turnCount ?? 0} 步`}
       </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>
-          <Text style={[styles.side, { color: FACTION_INK[faction.color] }]}>
+          <Text
+            maxFontSizeMultiplier={MAX_READING_SCALE}
+            style={[styles.side, { color: FACTION_INK[faction.color] }]}
+          >
             {factionName(faction.color)}
           </Text>
-          <Text numberOfLines={1} style={styles.name}>
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} numberOfLines={1} style={styles.name}>
             {nameOf(faction.id)}
           </Text>
-          <Text style={styles.stat}>
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.stat}>
             {`吃 ${match.capturedByFaction[faction.id].length}・剩 ${countPieces(match, faction.id)}`}
           </Text>
         </View>
@@ -70,7 +73,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
   },
-  side: { width: 56, fontSize: 17, fontWeight: 'bold' },
-  name: { flex: 1, fontSize: 16, color: COLORS.text },
+  side: { minWidth: 56, fontSize: 17, fontWeight: 'bold' },
+  name: { flex: 1, marginHorizontal: 4, fontSize: 16, color: COLORS.text },
   stat: { fontSize: 15, color: COLORS.text },
 });

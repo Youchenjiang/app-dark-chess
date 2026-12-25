@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -95,9 +95,11 @@ export const RulesDialog: React.FC<RulesDialogProps> = ({ modeId, onClose }) => 
     >
       {sections.map(section => (
         <View key={section.heading} style={styles.section}>
-          <Text style={styles.heading}>{section.heading}</Text>
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.heading}>
+            {section.heading}
+          </Text>
           {section.lines.map(line => (
-            <Text key={line} style={styles.line}>
+            <Text maxFontSizeMultiplier={MAX_READING_SCALE} key={line} style={styles.line}>
               {line}
             </Text>
           ))}

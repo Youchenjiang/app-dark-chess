@@ -162,6 +162,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 size={pieceSize}
                 isOnTop={index === last?.toIndex || index === selectedIndex}
                 isSelected={index === selectedIndex}
+                isWinner={match.status === 'ended' && piece.factionId === match.winner}
                 {...place(index)}
               />
             )

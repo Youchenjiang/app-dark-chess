@@ -5,7 +5,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
-import { factionName, getPlayerFaction } from '../ui/labels';
+import { describeLastAction, factionName, getPlayerFaction } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE } from '../ui/theme';
 
 const DRAW_WARNING = 15;
@@ -26,22 +26,35 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
     : faction
       ? '點自己的棋子，或翻一顆棋'
       : '翻一顆棋，決定你是哪一方';
+  const title = isEnded
+    ? '這局結束了'
+    : faction
+      ? `輪到${name}（${factionName(faction.color)}）`
+      : `輪到${name}`;
   const isDrawNear = drawIn !== null && drawIn <= DRAW_WARNING;
 
   return (
     <View style={styles.banner}>
-      <View style={styles.turn}>
+      <View
+        // Read out as it changes: what was just played, then whose turn it is
+        accessible
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={[
+          match.lastAction && describeLastAction(match, playerNames),
+          title,
+          hint ?? defaultHint,
+        ]
+          .filter(Boolean)
+          .join('。')}
+        style={styles.turn}
+      >
         <Text
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           testID="turn-text"
           numberOfLines={1}
           style={[styles.title, faction && !isEnded && { color: FACTION_INK[faction.color] }]}
         >
-          {isEnded
-            ? '這局結束了'
-            : faction
-              ? `輪到${name}（${factionName(faction.color)}）`
-              : `輪到${name}`}
+          {title}
         </Text>
         <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={2} style={styles.hint}>
           {hint ?? defaultHint}

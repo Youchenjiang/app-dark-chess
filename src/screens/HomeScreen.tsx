@@ -11,7 +11,7 @@ import { Button } from '../components/Button';
 import { ChoiceRow } from '../components/ChoiceRow';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
 const MODES: { mode: GameMode; note: string }[] = [
   { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
@@ -39,10 +39,16 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text
+        maxFontSizeMultiplier={MAX_READING_SCALE}
+        accessibilityRole="header"
+        style={styles.title}
+      >
         暗棋
       </Text>
-      <Text style={styles.subtitle}>翻開棋子，看你是哪一方</Text>
+      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.subtitle}>
+        翻開棋子，看你是哪一方
+      </Text>
 
       <View style={styles.modes}>
         {MODES.map(({ mode, note }) => {
@@ -57,8 +63,12 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
             >
               <View style={[styles.radio, isChosen && styles.radioChosen]} />
               <View style={styles.modeText}>
-                <Text style={styles.modeName}>{mode.name}</Text>
-                <Text style={styles.modeNote}>{note}</Text>
+                <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeName}>
+                  {mode.name}
+                </Text>
+                <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeNote}>
+                  {note}
+                </Text>
               </View>
             </Pressable>
           );
@@ -87,7 +97,7 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
         />
       )}
       {opponent === 'computer' && (
-        <Text testID="record" style={styles.record}>
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} testID="record" style={styles.record}>
           {describeRecord(records[recordKey(currentMode.id, level)])}
         </Text>
       )}

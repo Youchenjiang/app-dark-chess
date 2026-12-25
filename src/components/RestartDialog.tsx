@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -24,7 +24,9 @@ export const RestartDialog: React.FC<RestartDialogProps> = ({ onConfirm, onCance
       </>
     }
   >
-    <Text style={styles.text}>上一局還沒下完，重新開始後就回不來了。</Text>
+    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
+      上一局還沒下完，重新開始後就回不來了。
+    </Text>
   </Dialog>
 );
 

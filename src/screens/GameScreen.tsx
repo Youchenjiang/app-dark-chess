@@ -9,6 +9,7 @@ import { Piece } from '../core/types';
 import { BoardView } from '../components/BoardView';
 import { Button } from '../components/Button';
 import { CapturedTray } from '../components/CapturedTray';
+import { IntroDialog } from '../components/IntroDialog';
 import { KnockedOutDialog } from '../components/KnockedOutDialog';
 import { PlayerStrip } from '../components/PlayerStrip';
 import { ReviewBar } from '../components/ReviewBar';
@@ -29,13 +30,15 @@ import { MAX_CONTENT_WIDTH } from '../ui/theme';
 const SIDE_PADDING = 10;
 /** Long enough to follow the last move before the computer answers */
 const COMPUTER_PAUSE_MS = 700;
-const RESULT_DELAY_MS = 900;
+/** The winning pieces bounce before the result covers the board */
+const RESULT_DELAY_MS = 1500;
 /** Everything except the board; only used until the real space has been measured */
 const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
-  const { vibrates, gameId, match, seats, history, suggestion, error } = useGameStore();
-  const { rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
+  const { vibrates, introducedModeIds, gameId, match, seats, history, suggestion, error } =
+    useGameStore();
+  const { markIntroduced, rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -167,6 +170,16 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onRematch={rematch}
           onWatch={() => setWatchedGameId(gameId)}
           onHome={onHome}
+        />
+      )}
+      {!introducedModeIds.includes(match.mode.id) && !match.turnCount && (
+        <IntroDialog
+          modeId={match.mode.id}
+          onStart={() => markIntroduced(match.mode.id)}
+          onRules={() => {
+            markIntroduced(match.mode.id);
+            setShowRules(true);
+          }}
         />
       )}
       {askRestart && (

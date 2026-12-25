@@ -4,6 +4,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
+import { MAX_READING_SCALE } from '../ui/theme';
 
 interface ToastProps {
   message: string;
@@ -28,7 +29,9 @@ export const Toast: React.FC<ToastProps> = ({ message, onDismiss, duration = 200
       pointerEvents="none"
       style={[styles.toast, { opacity }]}
     >
-      <Text style={styles.text}>{message}</Text>
+      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
+        {message}
+      </Text>
     </Animated.View>
   );
 };
