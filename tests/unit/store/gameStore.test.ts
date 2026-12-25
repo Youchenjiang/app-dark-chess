@@ -109,11 +109,30 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   expect(store().vibrates).toBe(false);
   expect(store().seats).toEqual(['human', 'computer']);
   expect(store().match).toEqual(played);
+  expect(store().history).toHaveLength(1);
+  expect(store().history[0].turnCount ?? 0).toBe(0);
 
   // The restored match really plays
   store().playComputerTurn();
   expect(store().error).toBeNull();
   expect(store().match?.turnCount).toBe(2);
+});
+
+it('should bring back a whole game, move by move', async () => {
+  store().setOpponent('people');
+  store().newMatch();
+  for (let turn = 0; turn < 25; turn++) {
+    const { flips, moves, captures } = getLegalMoves(store().match!);
+    if (captures[0]) store().capturePiece(captures[0].fromIndex, captures[0].toIndex);
+    else if (moves[0] && turn % 2) store().movePiece(moves[0].fromIndex, moves[0].toIndex);
+    else store().flipPiece(flips[0]);
+  }
+  const { match, history } = store();
+  await flush();
+  relaunch();
+  await store().restore();
+  expect(store().match).toEqual(match);
+  expect(store().history).toEqual(history);
 });
 
 it('should start clean when the saved data is damaged or from another version', async () => {
@@ -122,6 +141,18 @@ it('should start clean when the saved data is damaged or from another version', 
   await store().restore();
   expect(store().match).toBeNull();
   expect(warn).toHaveBeenCalled();
+
+  // An action that is not legal: nothing half-restored
+  store().newMatch();
+  await flush();
+  const text = storage.get('@dark-chess:saved-game')!;
+  useGameStore.setState({ match: null });
+  storage.set(
+    '@dark-chess:saved-game',
+    text.replace('"actions":[]', '"actions":[{"type":"flip","pieceIndex":2}]')
+  );
+  await store().restore();
+  expect(store().match).toBeNull();
 
   storage.set('@dark-chess:saved-game', JSON.stringify({ version: 0, modeId: 'classic' }));
   storage.set('@dark-chess:settings', JSON.stringify({ modeId: 'gone', level: 'gone' }));
@@ -186,6 +217,7 @@ it('should count losses and draws, but no games between people', () => {
     board[1] = { ...find('team-a', 'King'), isRevealed: true };
     useGameStore.setState({
       seats,
+      history: [],
       matchLevel: 'hard',
       match: {
         ...fresh,

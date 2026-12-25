@@ -8,9 +8,8 @@ import {
   listSearchMoves,
 } from '../../../src/core/ComputerPlayer';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
-import { getLegalMoves } from '../../../src/core/GameEngine';
+import { executeAction, getLegalMoves } from '../../../src/core/GameEngine';
 import { GAME_MODES } from '../../../src/core/GameModes';
-import { applyAction } from '../../../src/store/gameStore';
 import { Board, GameMode, Match, Piece, PieceType } from '../../../src/core/types';
 
 function createRandom(seed: number): () => number {
@@ -65,7 +64,7 @@ describe.each([GAME_MODES.threeKingdoms, GAME_MODES.classic])('In $name', mode =
           if (found.join() !== expected.join()) expect(found).toEqual(expected);
           compared += found.length;
         }
-        match = applyAction(match, chooseComputerAction(match, 'easy', { random }));
+        match = executeAction(match, chooseComputerAction(match, 'easy', { random }));
       }
     }
     expect(compared).toBeGreaterThan(1500);
@@ -79,7 +78,7 @@ describe.each([GAME_MODES.threeKingdoms, GAME_MODES.classic])('In $name', mode =
       const recentBoards = boards.slice(-12);
       const action = chooseComputerAction(match, level, { random, recentBoards });
       boards.push(match.board);
-      match = applyAction(match, action); // Throws if the action is illegal
+      match = executeAction(match, action); // Throws if the action is illegal
     }
     expect(match.turnCount).toBeGreaterThanOrEqual(34);
   });
@@ -89,7 +88,7 @@ describe.each([GAME_MODES.threeKingdoms, GAME_MODES.classic])('In $name', mode =
       Math.random = createRandom(seed);
       let match = createInitialMatch(mode);
       for (let turn = 0; turn < 12; turn++) {
-        match = applyAction(match, chooseComputerAction(match, 'easy'));
+        match = executeAction(match, chooseComputerAction(match, 'easy'));
       }
       // Same position to the eye, with the hidden pieces in the opposite order
       const hidden = match.board.filter(p => p !== null && !p.isRevealed);
@@ -160,7 +159,7 @@ describe('Judgement', () => {
     const match = position(GAME_MODES.classic, { 0: rook, 30: king });
     const first = chooseComputerAction(match, 'normal', calm);
     expect(first.type).toBe('move');
-    const after = applyAction(match, first);
+    const after = executeAction(match, first);
     const second = chooseComputerAction(match, 'normal', { ...calm, recentBoards: [after.board] });
     expect(second).not.toEqual(first);
   });
@@ -187,7 +186,7 @@ it('should beat the easy level with the normal level', () => {
       const recentBoards = boards.slice(-12);
       const action = chooseComputerAction(match, level, { random, recentBoards });
       boards.push(match.board);
-      match = applyAction(match, action);
+      match = executeAction(match, action);
     }
     if (match.winner === match.playerFactionMap[seed % 2]) wins++;
   }

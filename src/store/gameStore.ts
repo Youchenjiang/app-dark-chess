@@ -8,7 +8,7 @@ import { Action, GameMode, Match } from '../core/types';
 import { createInitialMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerLevel } from '../core/ComputerPlayer';
-import { executeFlip, executeMove, executeCapture } from '../core/GameEngine';
+import { executeAction } from '../core/GameEngine';
 import { deserializeGame, serializeGame } from './savedGame';
 
 export type Opponent = 'computer' | 'people';
@@ -74,17 +74,6 @@ interface GameState {
   clearError: () => void;
 }
 
-export function applyAction(match: Match, action: Action): Match {
-  switch (action.type) {
-    case 'flip':
-      return executeFlip(match, action.pieceIndex);
-    case 'move':
-      return executeMove(match, action.fromIndex, action.toIndex);
-    case 'capture':
-      return executeCapture(match, action.fromIndex, action.toIndex);
-  }
-}
-
 /**
  * Where undo goes back to: the last time a person was about to play.
  * Returns -1 when there is nothing to undo, or when that play turned a piece over,
@@ -135,9 +124,12 @@ export const useGameStore = create<GameState>((set, get) => {
   };
 
   const saveGame = () => {
-    const { match, seats, matchLevel } = get();
+    const { match, history, seats, matchLevel } = get();
     const isWorthKeeping = match !== null && match.status !== 'ended';
-    remember(SAVED_GAME_KEY, isWorthKeeping ? serializeGame({ match, seats, matchLevel }) : null);
+    remember(
+      SAVED_GAME_KEY,
+      isWorthKeeping ? serializeGame({ match, history, seats, matchLevel }) : null
+    );
   };
 
   const start = (mode: GameMode, seats: Seat[], matchLevel: ComputerLevel) => {
@@ -186,18 +178,16 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ error: 'No match in progress' });
       return;
     }
+    let next: Match;
     try {
-      set({
-        match: applyAction(match, action),
-        history: [...history, match],
-        suggestion: null,
-        error: null,
-      });
-      saveGame();
-      recordResult();
+      next = executeAction(match, action);
     } catch (error) {
       set({ error: (error as Error).message });
+      return;
     }
+    set({ match: next, history: [...history, match], suggestion: null, error: null });
+    recordResult();
+    saveGame();
   };
 
   return {
@@ -247,7 +237,7 @@ export const useGameStore = create<GameState>((set, get) => {
         }
         const game = gameText ? deserializeGame(gameText) : null;
         if (game && !get().match) {
-          set({ ...game, history: [], error: null });
+          set({ ...game, error: null });
         }
       } catch (error) {
         console.warn('Could not restore the last game', error);

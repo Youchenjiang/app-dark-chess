@@ -3,7 +3,15 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import { Match, ValidationResult, WinResult, LegalMoveSet, LastAction, EndReason } from './types';
+import {
+  Action,
+  Match,
+  ValidationResult,
+  WinResult,
+  LegalMoveSet,
+  LastAction,
+  EndReason,
+} from './types';
 
 /** Moves without a capture before a Three Kingdoms match is drawn */
 export const DRAW_COUNTER_START = 60;
@@ -272,6 +280,18 @@ export function executeCapture(match: Match, fromIndex: number, toIndex: number)
       eliminatedFactionIds: isWipedOut ? [captured.factionId] : [],
     }
   );
+}
+
+/** Execute any action */
+export function executeAction(match: Match, action: Action): Match {
+  switch (action.type) {
+    case 'flip':
+      return executeFlip(match, action.pieceIndex);
+    case 'move':
+      return executeMove(match, action.fromIndex, action.toIndex);
+    case 'capture':
+      return executeCapture(match, action.fromIndex, action.toIndex);
+  }
 }
 
 /**
