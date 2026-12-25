@@ -19,7 +19,8 @@ import { RulesDialog } from '../components/RulesDialog';
 import { Toast } from '../components/Toast';
 import { TurnBanner } from '../components/TurnBanner';
 import {
-  describeKnockOut,
+  describeEvent,
+  describeOthersActions,
   describeSelection,
   describeSuggestion,
   errorMessage,
@@ -74,11 +75,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     else if (match?.lastAction?.captured) Vibration.vibrate(25);
   }, [match, vibrates]);
 
-  // Say it when a side is knocked out while the others play on
+  useEffect(() => setNotice(null), [gameId]);
+
+  // Say what the last action changed: who got which side, or who is out
   useEffect(() => {
-    const knockOut = match && describeKnockOut(match, seats);
-    if (knockOut) setNotice(knockOut);
-  }, [match, seats]);
+    const event = match && describeEvent(match, history[history.length - 1], seats);
+    if (event) setNotice(event);
+  }, [match, history, seats]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
@@ -111,7 +114,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         ? describeSuggestion(match, suggestion)
         : selectedPiece
           ? describeSelection(match, selectedPiece)
-          : undefined;
+          : (match.turnCount ?? 0) > match.mode.playerCount
+            ? (describeOthersActions(match, history, playerNames) ?? undefined)
+            : undefined;
 
   return (
     <View style={styles.screen}>

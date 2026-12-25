@@ -1,5 +1,5 @@
 /**
- * Toast - Short message near the bottom that goes away by itself
+ * Toast - Short message below the board that goes away by itself
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -39,7 +39,8 @@ export const Toast: React.FC<ToastProps> = ({ message, onDismiss, duration = 200
 const styles = StyleSheet.create({
   toast: {
     position: 'absolute',
-    bottom: 76,
+    // Over the captured pieces, never over the board
+    bottom: 8,
     alignSelf: 'center',
     maxWidth: '88%',
     paddingHorizontal: 18,

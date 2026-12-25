@@ -85,18 +85,48 @@ export function describeLastAction(match: Match, playerNames: string[]): string 
   return `${playerNames[action.playerIndex]}：${what}`;
 }
 
-/** Announcement for sides that were just knocked out, or null */
-export function describeKnockOut(match: Match, seats: Seat[]): string | null {
+/** Something the last action changed that players could miss, or null */
+export function describeEvent(
+  match: Match,
+  before: Match | undefined,
+  seats: Seat[]
+): string | null {
+  const action = match.lastAction;
+  if (!action || match.status === 'ended') return null;
   const names = getPlayerNames(seats);
-  const out = match.lastAction?.eliminatedFactionIds ?? [];
-  if (match.status === 'ended' || out.length === 0) return null;
-  return out
-    .map(id => {
-      const name = names[findPlayerByFaction(match, id)];
-      const { color } = match.factions.find(f => f.id === id)!;
-      return `${name}（${factionName(color)}）出局了`;
-    })
-    .join('，');
+  const nameSide = (factionId: string) =>
+    factionName(match.factions.find(f => f.id === factionId)!.color);
+
+  if (action.eliminatedFactionIds.length > 0) {
+    return action.eliminatedFactionIds
+      .map(id => `${names[findPlayerByFaction(match, id)]}（${nameSide(id)}）出局了`)
+      .join('，');
+  }
+
+  if (action.type === 'flip' && match.playerFactionMap[action.playerIndex] === null) {
+    return `${nameSide(action.piece.factionId)}已經有人了，${names[action.playerIndex]}下一輪再翻一次`;
+  }
+
+  const newSides = Object.entries(match.playerFactionMap)
+    .filter(([player, id]) => id && seats[Number(player)] === 'human')
+    .filter(([player]) => before && before.playerFactionMap[Number(player)] === null)
+    .map(([player, id]) => `${names[Number(player)]}是${nameSide(id!)}`);
+  return newSides.length > 0 ? newSides.join('，') : null;
+}
+
+/** What the others did since this player last played, oldest first, or null */
+export function describeOthersActions(
+  match: Match,
+  history: Match[],
+  playerNames: string[]
+): string | null {
+  const actions: string[] = [];
+  const recent = [...history, match].slice(-(match.mode.playerCount - 1)).reverse();
+  for (const state of recent) {
+    if (!state.lastAction || state.lastAction.playerIndex === match.currentPlayerIndex) break;
+    actions.unshift(describeLastAction(state, playerNames));
+  }
+  return actions.length > 0 ? actions.join('　') : null;
 }
 
 export function describeSuggestion(match: Match, action: Action): string {

@@ -320,6 +320,40 @@ describe('Side colours', () => {
   });
 });
 
+describe('Who has which side', () => {
+  it('should tell each person their side, and explain a side that is taken', async () => {
+    await openGame();
+    const indexOf = (factionId: string) =>
+      useGameStore
+        .getState()
+        .match!.board.findIndex(p => p && !p.isRevealed && p.factionId === factionId);
+    tap(indexOf('team-a'));
+    expect(screen.getByText('玩家一是綠方')).toBeTruthy();
+    tap(indexOf('team-a'));
+    expect(screen.getByText('綠方已經有人了，玩家二下一輪再翻一次')).toBeTruthy();
+    tap(indexOf('team-b')); // The last side goes to player two without another flip
+    expect(screen.getByText('玩家二是黑方，玩家三是紅方')).toBeTruthy();
+  });
+});
+
+describe('What the others did', () => {
+  it('should replace the general hint once the game is under way', async () => {
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        2: piece('Pawn', 'team-a'),
+        12: piece('Rook', 'team-b'),
+        44: piece('Rook', 'team-c'),
+      })
+    );
+    tap(0);
+    tap(1);
+    tap(12);
+    tap(2);
+    expect(screen.getByText('玩家一：走將　玩家二：俥吃卒')).toBeTruthy();
+  });
+});
+
 describe('Screen reader', () => {
   it('should read out what was played and whose turn it is', async () => {
     await openGame(
@@ -327,9 +361,7 @@ describe('Screen reader', () => {
     );
     tap(0);
     tap(1);
-    expect(
-      screen.getByLabelText('玩家一：走俥。輪到玩家二（黑方）。點自己的棋子，或翻一顆棋')
-    ).toBeTruthy();
+    expect(screen.getByLabelText('玩家一：走俥。輪到玩家二（黑方）。玩家一：走俥')).toBeTruthy();
     expect(screen.getByLabelText('第1排第2個，紅方俥')).toBeTruthy();
   });
 });

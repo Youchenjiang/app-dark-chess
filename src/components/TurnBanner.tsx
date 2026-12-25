@@ -66,13 +66,13 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             style={[styles.drawNumber, isDrawNear && styles.drawNearText]}
           >
-            {drawIn}
+            {`${drawIn} 步`}
           </Text>
           <Text
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             style={[styles.drawLabel, isDrawNear && styles.drawNearText]}
           >
-            步後和棋
+            沒吃子就和棋
           </Text>
         </View>
       )}

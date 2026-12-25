@@ -16,10 +16,13 @@ Not yet run on a physical phone.
 ### Added
 - Computer opponents for both modes, at three levels
 - Suggested action, legal targets, and one line on how the selected piece moves
-- Undo (a flip cannot be taken back), saved game, results record
+- Undo (a flip cannot be taken back), saved game (undo and review survive a restart), results record
 - Result dialog, step-by-step review of a finished game, rules for both modes
 - Tap another side's piece to see where it could go
 - A choice to stop or watch after being knocked out
+- A short introduction before the first game of each mode
+- Who got which side, what the other players just did, and a bounce for the winning pieces
+- Turn and piece descriptions for screen readers; layouts that hold at the largest text size
 - Vibration on captures and at the end, with a switch in the menu
 - Slide, flip and capture animations; app icon and splash image
 
