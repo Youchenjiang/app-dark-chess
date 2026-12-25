@@ -33,6 +33,8 @@ const SIDE_PADDING = 10;
 const COMPUTER_PAUSE_MS = 700;
 /** The winning pieces bounce before the result covers the board */
 const RESULT_DELAY_MS = 1500;
+/** Pace of a finished game played back by itself */
+const PLAYBACK_MS = 800;
 /** Everything except the board; only used until the real space has been measured */
 const ESTIMATED_CHROME = 240;
 
@@ -50,6 +52,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [showResult, setShowResult] = useState(false);
   /** Position shown while looking back at a finished game; null while its result is up */
   const [reviewStep, setReviewStep] = useState<number | null>(null);
+  const [isPlayingBack, setIsPlayingBack] = useState(false);
 
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && seats[match.currentPlayerIndex] === 'computer';
@@ -88,11 +91,23 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   // Let the last move be seen before the result covers the board
   useEffect(() => {
     setReviewStep(null);
+    setIsPlayingBack(false);
     setShowResult(false);
     if (!isEnded) return;
     const timer = setTimeout(() => setShowResult(true), RESULT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isEnded, gameId]);
+
+  // Play a finished game back one step at a time, up to its last position
+  useEffect(() => {
+    if (!isPlayingBack || reviewStep === null) return;
+    if (reviewStep >= history.length) {
+      setIsPlayingBack(false);
+      return;
+    }
+    const timer = setTimeout(() => setReviewStep(reviewStep + 1), PLAYBACK_MS);
+    return () => clearTimeout(timer);
+  }, [isPlayingBack, reviewStep, history.length]);
 
   if (!match) {
     return null;
@@ -105,6 +120,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   const isReviewing = isEnded && reviewStep !== null;
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
+
+  const stepTo = (step: number) => {
+    setIsPlayingBack(false);
+    setReviewStep(step);
+  };
+  const togglePlayback = () => {
+    if (!isPlayingBack && reviewStep === history.length) setReviewStep(0);
+    setIsPlayingBack(!isPlayingBack);
+  };
 
   const hint = isOut
     ? '你出局了，看電腦下完這一局'
@@ -123,8 +147,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       <View style={styles.header}>
         <Button compact label="選單" onPress={onHome} />
         <View style={styles.spacer} />
-        <Button compact label="悔棋" disabled={!canUndo} onPress={undo} />
-        <Button compact label="提示" disabled={isEnded || isComputerTurn} onPress={suggest} />
+        {isReviewing ? (
+          <>
+            <Button compact label="從頭" disabled={reviewStep === 0} onPress={() => stepTo(0)} />
+            <Button compact label={isPlayingBack ? '暫停' : '播放'} onPress={togglePlayback} />
+          </>
+        ) : (
+          <>
+            <Button compact label="悔棋" disabled={!canUndo} onPress={undo} />
+            <Button compact label="提示" disabled={isEnded || isComputerTurn} onPress={suggest} />
+          </>
+        )}
         <Button compact label="玩法" onPress={() => setShowRules(true)} />
         <Button
           compact
@@ -140,7 +173,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           playerNames={playerNames}
           step={reviewStep}
           stepCount={history.length}
-          onStep={setReviewStep}
+          onStep={stepTo}
         />
       ) : (
         <TurnBanner match={match} playerNames={playerNames} hint={isEnded ? undefined : hint} />

@@ -542,6 +542,48 @@ describe('Ending', () => {
     expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家一');
   });
 
+  it('should play the game back by itself, and pause when asked', async () => {
+    await openGame(
+      midGame(
+        GAME_MODES.classic,
+        { 0: piece('Rook', 'red'), 1: piece('Pawn', 'black'), 3: piece('Pawn', 'black') },
+        { turnCount: 0 }
+      )
+    );
+    tap(0);
+    tap(1);
+    tap(3);
+    tap(2);
+    tap(1);
+    tap(2);
+    waitForResult();
+    fireEvent.press(screen.getByText('回顧這一局'));
+    const playFor = (steps: number) => {
+      for (let i = 0; i < steps; i++) act(() => jest.advanceTimersByTime(800));
+    };
+
+    fireEvent.press(screen.getByText('播放')); // From the end, so it starts over
+    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
+    playFor(1);
+    expect(screen.getByText('第 1 步，共 3 步')).toBeTruthy();
+    fireEvent.press(screen.getByText('暫停'));
+    playFor(3);
+    expect(screen.getByText('第 1 步，共 3 步')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('播放')); // Goes on from here
+    playFor(4);
+    expect(screen.getByText('第 3 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('播放')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('播放'));
+    playFor(1);
+    fireEvent.press(screen.getByText('下一步')); // Stepping by hand stops it
+    playFor(3);
+    expect(screen.getByText('第 2 步，共 3 步')).toBeTruthy();
+    fireEvent.press(screen.getByText('從頭'));
+    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
+  });
+
   it('should let players look at the final board, which no longer reacts', async () => {
     await openGame(lastCapture());
     tap(0);
