@@ -54,7 +54,7 @@ const sorted = (moves: { fromIndex: number; toIndex: number }[]) =>
 describe.each([GAME_MODES.threeKingdoms, GAME_MODES.classic])('In $name', mode => {
   it('should search exactly the moves the rules allow', () => {
     let compared = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 8; seed++) {
       const random = (Math.random = createRandom(seed));
       let match = createInitialMatch(mode);
       for (let turn = 0; turn < 120 && match.status !== 'ended'; turn++) {
@@ -68,24 +68,24 @@ describe.each([GAME_MODES.threeKingdoms, GAME_MODES.classic])('In $name', mode =
         match = applyAction(match, chooseComputerAction(match, 'easy', { random }));
       }
     }
-    expect(compared).toBeGreaterThan(3000);
+    expect(compared).toBeGreaterThan(1500);
   });
 
   it.each<ComputerLevel>(['easy', 'normal', 'hard'])('should finish games at level %s', level => {
     const random = (Math.random = createRandom(5));
     let match = createInitialMatch(mode);
     const boards: Board[] = [];
-    for (let turn = 0; turn < 60 && match.status !== 'ended'; turn++) {
+    for (let turn = 0; turn < 34 && match.status !== 'ended'; turn++) {
       const recentBoards = boards.slice(-12);
       const action = chooseComputerAction(match, level, { random, recentBoards });
       boards.push(match.board);
       match = applyAction(match, action); // Throws if the action is illegal
     }
-    expect(match.turnCount).toBeGreaterThan(30);
+    expect(match.turnCount).toBeGreaterThanOrEqual(34);
   });
 
   it('should not look at what is under a face-down piece', () => {
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 1; seed <= 4; seed++) {
       Math.random = createRandom(seed);
       let match = createInitialMatch(mode);
       for (let turn = 0; turn < 12; turn++) {

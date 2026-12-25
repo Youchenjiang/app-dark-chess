@@ -27,14 +27,22 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
     const lift = useRef(new Animated.Value(1)).current;
     const [faceUp, setFaceUp] = useState(piece.isRevealed);
 
+    const drawnSize = useRef(size);
+
     useEffect(() => {
+      if (drawnSize.current !== size) {
+        // The board was measured again: stay in place instead of sliding there
+        drawnSize.current = size;
+        position.setValue({ x, y });
+        return;
+      }
       Animated.timing(position, {
         toValue: { x, y },
         duration: SLIDE_MS,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
-    }, [position, x, y]);
+    }, [position, size, x, y]);
 
     useEffect(() => {
       if (faceUp === piece.isRevealed) return;
@@ -105,6 +113,7 @@ export const CapturedPiece: React.FC<CapturedPieceProps> = ({ piece, color, x, y
 
   return (
     <Animated.View
+      testID="captured-piece"
       style={[
         styles.piece,
         {

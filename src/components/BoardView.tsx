@@ -5,7 +5,7 @@
  * Both are laid out on the same grid of tap areas, so only the lines differ.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useGameStore } from '../store/gameStore';
 import { getLegalMoves } from '../core/GameEngine';
@@ -33,6 +33,13 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
   // A selection never outlives the turn it was made in
   const turnKey = `${match?.mode.id}-${match?.turnCount}-${match?.status}`;
   useEffect(() => setSelectedIndex(null), [turnKey]);
+
+  // Only a capture that was just played fades out, not one brought back by undo or continue
+  const seenTurn = useRef(match?.turnCount ?? 0);
+  const freshTurn = useRef(-1);
+  const turnCount = match?.turnCount ?? 0;
+  if (turnCount === seenTurn.current + 1) freshTurn.current = turnCount;
+  seenTurn.current = turnCount;
 
   const targets = useMemo(() => {
     const result = new Map<number, 'move' | 'capture'>();
@@ -110,7 +117,7 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
           <Marker index={selectedIndex} cols={cols} cell={cell} style={styles.selected} />
         )}
 
-        {last?.captured && (
+        {last?.captured && freshTurn.current === turnCount && (
           <CapturedPiece
             key={`captured-${last.captured.id}`}
             piece={last.captured}

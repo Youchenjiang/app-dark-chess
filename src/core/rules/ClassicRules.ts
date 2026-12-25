@@ -161,14 +161,14 @@ export class ClassicRules implements RuleSet {
   checkWinCondition(match: Match): WinResult {
     // Check capture-all condition
     for (const factionId of match.activeFactions) {
-      const capturedByThisFaction = match.capturedByFaction[factionId] || [];
+      const capturedByThisFaction = match.capturedByFaction[factionId];
       if (capturedByThisFaction.length >= TOTAL_PIECES_PER_COLOR) {
         return { hasEnded: true, winner: factionId, reason: 'capture-all' };
       }
     }
 
     // Check stalemate (current player has no legal moves)
-    if (match.status === 'in-progress' && match.activeFactions.length > 0) {
+    if (match.status === 'in-progress') {
       const legalMoves = this.getLegalMoves(match);
       if (
         legalMoves.flips.length === 0 &&
@@ -178,9 +178,7 @@ export class ClassicRules implements RuleSet {
         // Current faction has no legal moves - opponent wins
         const currentFactionId = match.activeFactions[match.currentFactionIndex];
         const opponentFactionId = match.activeFactions.find(id => id !== currentFactionId);
-        if (opponentFactionId) {
-          return { hasEnded: true, winner: opponentFactionId, reason: 'stalemate' };
-        }
+        return { hasEnded: true, winner: opponentFactionId, reason: 'stalemate' };
       }
     }
 

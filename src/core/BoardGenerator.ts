@@ -89,15 +89,13 @@ function getThreeKingdomsInk(factionId: string, index: number, count: number): P
 /**
  * Create all pieces for a faction (Three Kingdoms mode)
  */
-function createThreeKingdomsPiecesForFaction(factionId: string): Piece[] {
+function createThreeKingdomsPiecesForFaction(
+  factionId: keyof typeof THREE_KINGDOMS_PIECE_COUNTS
+): Piece[] {
   const pieces: Piece[] = [];
   let pieceCounter = 1;
 
-  const pieceCounts =
-    THREE_KINGDOMS_PIECE_COUNTS[factionId as keyof typeof THREE_KINGDOMS_PIECE_COUNTS];
-  if (!pieceCounts) {
-    throw new Error(`Unknown faction ID: ${factionId}`);
-  }
+  const pieceCounts = THREE_KINGDOMS_PIECE_COUNTS[factionId];
 
   for (const [type, count] of Object.entries(pieceCounts) as [PieceType, number][]) {
     for (let i = 0; i < count; i++) {

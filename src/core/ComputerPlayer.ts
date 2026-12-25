@@ -140,7 +140,7 @@ class Position {
   /** Positions looked at so far, and where to give up on the current depth */
   nodes = 0;
   nodeLimit = Infinity;
-  isPastDeadline: () => boolean = () => false;
+  isPastDeadline?: () => boolean;
 
   constructor(match: Match, factionId: string) {
     const { rows, cols } = match.mode.gridDimensions;
@@ -176,7 +176,7 @@ class Position {
   }
 
   isOutOfBudget(): boolean {
-    return this.nodes > this.nodeLimit || this.isPastDeadline();
+    return this.nodes > this.nodeLimit || !!this.isPastDeadline?.();
   }
 
   score(): number {
@@ -469,12 +469,11 @@ export function chooseComputerAction(
     isRepeat: seenBoards.has(boardKeyAfter(match.board, fromIndex, toIndex)),
   }));
 
-  // Look one turn deeper at a time, best move first, until the budget is used
+  // Look one turn deeper at a time, best move first, until the budget is used.
+  // Depth 0 only follows captures, which never checks the budget, so it always finishes.
+  position.nodeLimit = settings.nodeBudget;
+  position.isPastDeadline = isPastDeadline;
   for (let depth = 0; depth <= settings.maxDepth; depth++) {
-    if (depth > 0) {
-      position.nodeLimit = settings.nodeBudget;
-      position.isPastDeadline = isPastDeadline;
-    }
     const scores: number[] = [];
     let alpha = -Infinity;
     for (const candidate of candidates) {
@@ -490,11 +489,11 @@ export function chooseComputerAction(
         1
       );
       position.undo(move, target);
-      if (position.isOutOfBudget()) break;
+      if (depth > 0 && position.isOutOfBudget()) break;
       scores.push(score);
       alpha = Math.max(alpha, score);
     }
-    if (position.isOutOfBudget()) break; // Keep the scores of the last finished depth
+    if (depth > 0 && position.isOutOfBudget()) break; // Keep the scores of the last finished depth
     candidates.forEach((candidate, i) => (candidate.score = scores[i]));
     candidates.sort((a, b) => b.score - a.score);
   }
@@ -520,8 +519,6 @@ export function chooseComputerAction(
     )
   );
 
-  position.nodeLimit = Infinity;
-  position.isPastDeadline = () => false;
   const pool = hiddenPool(match);
   shuffle(legal.flips, random)
     .slice(0, MAX_FLIPS)

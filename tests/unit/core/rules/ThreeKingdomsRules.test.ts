@@ -183,6 +183,20 @@ describe('ThreeKingdomsRules', () => {
   });
 
   describe('checkWinCondition (T041)', () => {
+    it('should give the win to the last opponent of a stuck player', () => {
+      const match = createTestMatch();
+      match.activeFactions = ['team-a', 'team-b'];
+      // The guard's only diagonal is taken by its own minister, which has nowhere to go either
+      [0, 6, 18, 26, 38].forEach((index, i) => {
+        match.board[index] = createPiece(`own-${i}`, i === 0 ? 'Guard' : 'Minister', 'team-a');
+      });
+      expect(tkRules.checkWinCondition(match)).toEqual({
+        hasEnded: true,
+        winner: 'team-b',
+        reason: 'stalemate',
+      });
+    });
+
     it('should detect elimination victory (only 1 faction remains)', () => {
       const match = createTestMatch();
       match.activeFactions = ['team-c']; // Only Team C remains

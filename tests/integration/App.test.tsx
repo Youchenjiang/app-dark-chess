@@ -227,6 +227,26 @@ describe('Against the computer', () => {
 });
 
 describe('Undo', () => {
+  it('should not replay an old capture when a later move is taken back', async () => {
+    await openGame(
+      midGame(GAME_MODES.classic, {
+        0: piece('Rook', 'red'),
+        1: piece('Pawn', 'black'),
+        20: piece('King', 'black'),
+      })
+    );
+    tap(0);
+    tap(1);
+    expect(screen.getByTestId('captured-piece')).toBeTruthy();
+    settle();
+    tap(20);
+    tap(21);
+    settle();
+    fireEvent.press(screen.getByText('悔棋'));
+    expect(useGameStore.getState().match?.lastAction?.type).toBe('capture');
+    expect(screen.queryByTestId('captured-piece')).toBeNull();
+  });
+
   it('should take back a move but never a flip', async () => {
     await openGame(
       midGame(GAME_MODES.classic, {

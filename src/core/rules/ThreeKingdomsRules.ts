@@ -304,7 +304,7 @@ export class ThreeKingdomsRules implements RuleSet {
 
     // Check capture-all condition (rare in 3-player, but possible)
     for (const factionId of match.activeFactions) {
-      const capturedByThisFaction = match.capturedByFaction[factionId] || [];
+      const capturedByThisFaction = match.capturedByFaction[factionId];
       // In 3-player, a faction wins if they captured all opponent pieces
       const totalOpponentPieces = match.factions
         .filter(f => f.id !== factionId)
@@ -475,9 +475,6 @@ export class ThreeKingdomsRules implements RuleSet {
    * Helper: Check if two indices are in straight line (same row or column)
    */
   private isInStraightLine(index1: number, index2: number): boolean {
-    if (!this.isValidIndex(index1) || !this.isValidIndex(index2)) {
-      return false;
-    }
     const { row: row1, col: col1 } = this.indexToRowCol(index1);
     const { row: row2, col: col2 } = this.indexToRowCol(index2);
 
