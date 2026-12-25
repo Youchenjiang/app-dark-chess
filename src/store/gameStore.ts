@@ -1,101 +1,209 @@
 /**
- * Zustand store for game state management (Multi-mode support)
+ * Zustand store: the match being played, who plays it, and what is remembered between launches
  */
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Match, GameMode } from '../core/types';
+import { Action, GameMode, Match } from '../core/types';
 import { createInitialMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
+import { chooseComputerAction, ComputerLevel } from '../core/ComputerPlayer';
 import { executeFlip, executeMove, executeCapture } from '../core/GameEngine';
+import { deserializeGame, serializeGame } from './savedGame';
+
+export type Opponent = 'computer' | 'people';
+export type Seat = 'human' | 'computer';
+
+const SETTINGS_KEY = '@dark-chess:settings';
+const SAVED_GAME_KEY = '@dark-chess:saved-game';
+/** Turns the computer remembers, to avoid repeating positions */
+const RECENT_TURNS = 12;
+/** Longest the computer may think, so slow phones stay responsive */
+const THINKING_LIMIT_MS = 400;
 
 interface GameState {
-  // Mode management (NEW)
+  // Choices for the next game
   currentMode: GameMode;
-  setMode: (mode: GameMode) => Promise<void>;
-  loadPersistedMode: () => Promise<void>;
+  opponent: Opponent;
+  level: ComputerLevel;
+  setMode: (mode: GameMode) => void;
+  setOpponent: (opponent: Opponent) => void;
+  setLevel: (level: ComputerLevel) => void;
+  /** Bring back the choices and the unfinished game from the last launch */
+  restore: () => Promise<void>;
 
-  // Match state
+  // The game being played
   match: Match | null;
+  seats: Seat[];
+  matchLevel: ComputerLevel;
+  /** Earlier states of this match, oldest first */
+  history: Match[];
   error: string | null;
 
-  // Actions
   newMatch: () => void;
   flipPiece: (pieceIndex: number) => void;
   movePiece: (fromIndex: number, toIndex: number) => void;
   capturePiece: (fromIndex: number, toIndex: number) => void;
+  playComputerTurn: () => void;
+  undo: () => void;
   reportError: (error: string) => void;
   clearError: () => void;
 }
 
-/**
- * Run an engine action. The engine owns turns, the draw counter and match endings;
- * an illegal action leaves the match untouched and only reports the reason.
- */
-function applyAction(
-  match: Match | null,
-  action: (match: Match) => Match
-): Pick<GameState, 'error'> & Partial<Pick<GameState, 'match'>> {
-  if (!match) {
-    return { error: 'No match in progress' };
-  }
-  try {
-    return { match: action(match), error: null };
-  } catch (error) {
-    return { error: (error as Error).message };
+export function applyAction(match: Match, action: Action): Match {
+  switch (action.type) {
+    case 'flip':
+      return executeFlip(match, action.pieceIndex);
+    case 'move':
+      return executeMove(match, action.fromIndex, action.toIndex);
+    case 'capture':
+      return executeCapture(match, action.fromIndex, action.toIndex);
   }
 }
 
-export const useGameStore = create<GameState>((set, get) => ({
-  // Three Kingdoms is the main mode
-  currentMode: GAME_MODES.threeKingdoms,
+/**
+ * Where undo goes back to: the last time a person was about to play.
+ * Returns -1 when there is nothing to undo, or when that play turned a piece over,
+ * because nobody can forget what they saw.
+ */
+export function findUndoIndex({ history, match, seats }: UndoState): number {
+  let index = history.length - 1;
+  while (index >= 0 && seats[history[index].currentPlayerIndex] === 'computer') index--;
+  if (index < 0) return -1;
+  const after = history[index + 1] ?? match;
+  return after?.lastAction?.type === 'flip' ? -1 : index;
+}
+type UndoState = Pick<GameState, 'history' | 'match' | 'seats'>;
 
-  // Set current game mode and persist to AsyncStorage
-  setMode: async (mode: GameMode) => {
-    set({ currentMode: mode });
-    try {
-      await AsyncStorage.setItem('@dark-chess:current-mode', mode.id);
-    } catch (error) {
-      console.error('Failed to persist game mode:', error);
+function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
+  return Array.from({ length: mode.playerCount }, (_, player) =>
+    opponent === 'computer' && player > 0 ? 'computer' : 'human'
+  );
+}
+
+/** Write in the background; the game goes on if the phone cannot store it */
+function remember(key: string, value: string | null): void {
+  const write = value === null ? AsyncStorage.removeItem(key) : AsyncStorage.setItem(key, value);
+  write.catch(error => console.warn('Could not save', key, error));
+}
+
+export const useGameStore = create<GameState>((set, get) => {
+  const saveSettings = () => {
+    const { currentMode, opponent, level } = get();
+    remember(SETTINGS_KEY, JSON.stringify({ modeId: currentMode.id, opponent, level }));
+  };
+
+  const saveGame = () => {
+    const { match, seats, matchLevel } = get();
+    const isWorthKeeping = match !== null && match.status !== 'ended';
+    remember(SAVED_GAME_KEY, isWorthKeeping ? serializeGame({ match, seats, matchLevel }) : null);
+  };
+
+  /**
+   * Run an action through the engine. The engine owns turns, the draw counter and endings;
+   * an illegal action leaves the match untouched and only reports the reason.
+   */
+  const play = (action: Action) => {
+    const { match, history } = get();
+    if (!match) {
+      set({ error: 'No match in progress' });
+      return;
     }
-  },
-
-  // Load persisted mode from AsyncStorage on app start
-  loadPersistedMode: async () => {
     try {
-      const modeId = await AsyncStorage.getItem('@dark-chess:current-mode');
-      if (modeId === 'classic') {
-        set({ currentMode: GAME_MODES.classic });
-      } else if (modeId === 'three-kingdoms') {
-        set({ currentMode: GAME_MODES.threeKingdoms });
+      set({ match: applyAction(match, action), history: [...history, match], error: null });
+      saveGame();
+    } catch (error) {
+      set({ error: (error as Error).message });
+    }
+  };
+
+  return {
+    currentMode: GAME_MODES.threeKingdoms,
+    opponent: 'computer',
+    level: 'normal',
+
+    setMode: currentMode => {
+      set({ currentMode });
+      saveSettings();
+    },
+    setOpponent: opponent => {
+      set({ opponent });
+      saveSettings();
+    },
+    setLevel: level => {
+      set({ level });
+      saveSettings();
+    },
+
+    restore: async () => {
+      try {
+        const [settingsText, gameText] = await Promise.all([
+          AsyncStorage.getItem(SETTINGS_KEY),
+          AsyncStorage.getItem(SAVED_GAME_KEY),
+        ]);
+        if (settingsText) {
+          const saved = JSON.parse(settingsText);
+          const mode = Object.values(GAME_MODES).find(m => m.id === saved.modeId);
+          set({
+            currentMode: mode ?? get().currentMode,
+            opponent: saved.opponent === 'people' ? 'people' : 'computer',
+            level: ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal',
+          });
+        }
+        const game = gameText ? deserializeGame(gameText) : null;
+        if (game && !get().match) {
+          set({ ...game, history: [], error: null });
+        }
+      } catch (error) {
+        console.warn('Could not restore the last game', error);
       }
-      // If invalid or not found, keep default (Classic)
-    } catch (error) {
-      console.error('Failed to load persisted game mode:', error);
-    }
-  },
+    },
 
-  match: null,
-  error: null,
+    match: null,
+    seats: [],
+    matchLevel: 'normal',
+    history: [],
+    error: null,
 
-  // Start new match using current game mode
-  newMatch: () => {
-    const mode = get().currentMode;
-    const match = createInitialMatch(mode);
-    set({ match, error: null });
-  },
+    newMatch: () => {
+      const { currentMode, opponent, level } = get();
+      set({
+        match: createInitialMatch(currentMode),
+        seats: seatsFor(currentMode, opponent),
+        matchLevel: level,
+        history: [],
+        error: null,
+      });
+      saveGame();
+    },
 
-  flipPiece: pieceIndex => set(state => applyAction(state.match, m => executeFlip(m, pieceIndex))),
+    flipPiece: pieceIndex => play({ type: 'flip', pieceIndex }),
+    movePiece: (fromIndex, toIndex) => play({ type: 'move', fromIndex, toIndex }),
+    capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
-  movePiece: (fromIndex, toIndex) =>
-    set(state => applyAction(state.match, m => executeMove(m, fromIndex, toIndex))),
+    playComputerTurn: () => {
+      const { match, seats, matchLevel, history } = get();
+      if (!match || match.status === 'ended') return;
+      if (seats[match.currentPlayerIndex] !== 'computer') return;
 
-  capturePiece: (fromIndex, toIndex) =>
-    set(state => applyAction(state.match, m => executeCapture(m, fromIndex, toIndex))),
+      const deadline = Date.now() + THINKING_LIMIT_MS;
+      play(
+        chooseComputerAction(match, matchLevel, {
+          recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
+          isPastDeadline: () => Date.now() > deadline,
+        })
+      );
+    },
 
-  reportError: error => set({ error }),
+    undo: () => {
+      const { history } = get();
+      const index = findUndoIndex(get());
+      if (index < 0) return;
+      set({ match: history[index], history: history.slice(0, index), error: null });
+      saveGame();
+    },
 
-  clearError: () => {
-    set({ error: null });
-  },
-}));
+    reportError: error => set({ error }),
+    clearError: () => set({ error: null }),
+  };
+});

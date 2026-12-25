@@ -1,0 +1,166 @@
+/**
+ * Settings, seats, undo against the computer, and saving between launches
+ */
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useGameStore } from '../../../src/store/gameStore';
+import { GAME_MODES } from '../../../src/core/GameModes';
+import { getLegalMoves } from '../../../src/core/GameEngine';
+
+const storage = new Map<string, string>();
+const store = () => useGameStore.getState();
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+beforeEach(() => {
+  storage.clear();
+  (AsyncStorage.getItem as jest.Mock).mockImplementation(async k => storage.get(k) ?? null);
+  (AsyncStorage.setItem as jest.Mock).mockImplementation(async (k, v) => void storage.set(k, v));
+  (AsyncStorage.removeItem as jest.Mock).mockImplementation(async k => void storage.delete(k));
+  useGameStore.setState({
+    currentMode: GAME_MODES.threeKingdoms,
+    opponent: 'computer',
+    level: 'easy',
+    match: null,
+    history: [],
+    error: null,
+  });
+});
+
+/** What a fresh launch starts with */
+const relaunch = () =>
+  useGameStore.setState({
+    currentMode: GAME_MODES.threeKingdoms,
+    opponent: 'computer',
+    level: 'normal',
+    match: null,
+    seats: [],
+    history: [],
+  });
+
+it('should seat one person with computers, or people only', () => {
+  store().newMatch();
+  expect(store().seats).toEqual(['human', 'computer', 'computer']);
+  store().setMode(GAME_MODES.classic);
+  store().newMatch();
+  expect(store().seats).toEqual(['human', 'computer']);
+  store().setOpponent('people');
+  store().newMatch();
+  expect(store().seats).toEqual(['human', 'human']);
+});
+
+it('should only play the computer on its own turn', () => {
+  store().playComputerTurn();
+  store().newMatch();
+  const before = store().match;
+  store().playComputerTurn();
+  expect(store().match).toBe(before);
+
+  store().flipPiece(0);
+  store().playComputerTurn();
+  expect(store().match?.turnCount).toBe(2);
+  expect(store().error).toBeNull();
+});
+
+it('should undo back to the person, past every computer turn', () => {
+  store().newMatch();
+  let undone = false;
+  // Play on until the person can move instead of flip, then take that move back
+  for (let turn = 0; turn < 400 && !undone; turn++) {
+    const { match, seats } = store();
+    if (match!.status === 'ended') {
+      store().newMatch();
+    } else if (seats[match!.currentPlayerIndex] === 'computer') {
+      store().playComputerTurn();
+    } else {
+      const { moves, flips } = getLegalMoves(match!);
+      if (moves.length === 0) {
+        store().flipPiece(flips[0]);
+        store().undo();
+        expect(store().match?.lastAction?.type).toBe('flip'); // A flip stays
+        continue;
+      }
+      store().movePiece(moves[0].fromIndex, moves[0].toIndex);
+      if (store().match!.status === 'ended') continue;
+      store().playComputerTurn();
+      if (store().match!.status === 'ended') continue;
+      store().undo();
+      expect(store().match).toBe(match);
+      undone = true;
+    }
+  }
+  expect(undone).toBe(true);
+});
+
+it('should bring back settings and the unfinished game after a relaunch', async () => {
+  store().setMode(GAME_MODES.classic);
+  store().setLevel('hard');
+  store().newMatch();
+  store().flipPiece(3);
+  const played = store().match!;
+  await flush();
+
+  relaunch();
+  await store().restore();
+  expect(store().currentMode).toBe(GAME_MODES.classic);
+  expect(store().level).toBe('hard');
+  expect(store().seats).toEqual(['human', 'computer']);
+  expect(store().match).toEqual(played);
+
+  // The restored match really plays
+  store().playComputerTurn();
+  expect(store().error).toBeNull();
+  expect(store().match?.turnCount).toBe(2);
+});
+
+it('should start clean when the saved data is damaged or from another version', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  storage.set('@dark-chess:saved-game', '{not json');
+  await store().restore();
+  expect(store().match).toBeNull();
+  expect(warn).toHaveBeenCalled();
+
+  storage.set('@dark-chess:saved-game', JSON.stringify({ version: 0, modeId: 'classic' }));
+  storage.set('@dark-chess:settings', JSON.stringify({ modeId: 'gone', level: 'gone' }));
+  await store().restore();
+  expect(store().match).toBeNull();
+  expect(store().currentMode).toBe(GAME_MODES.threeKingdoms);
+  expect(store().level).toBe('normal');
+  warn.mockRestore();
+});
+
+it('should keep playing when the phone cannot save', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  (AsyncStorage.setItem as jest.Mock).mockRejectedValue(new Error('full'));
+  store().newMatch();
+  store().flipPiece(0);
+  await flush();
+  expect(store().match?.turnCount).toBe(1);
+  expect(warn).toHaveBeenCalled();
+  warn.mockRestore();
+});
+
+it('should forget the saved game once it has ended', async () => {
+  store().newMatch();
+  await flush();
+  expect(storage.has('@dark-chess:saved-game')).toBe(true);
+  const match = store().match!;
+  const board = new Array(45).fill(null);
+  const [king, rook] = ['team-a', 'team-b'].map(
+    id => match.board.find(p => p?.factionId === id && ['King', 'Rook'].includes(p.type))!
+  );
+  board[0] = { ...king, isRevealed: true };
+  board[1] = { ...rook, isRevealed: true };
+  useGameStore.setState({
+    match: {
+      ...match,
+      board,
+      status: 'in-progress',
+      activeFactions: ['team-a', 'team-b'],
+      playerFactionMap: { 0: 'team-a', 1: 'team-b', 2: 'team-c' },
+    },
+  });
+  store().capturePiece(0, 1);
+  await flush();
+  expect(store().match?.winner).toBe('team-a');
+  expect(storage.has('@dark-chess:saved-game')).toBe(false);
+});

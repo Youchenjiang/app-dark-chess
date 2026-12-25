@@ -47,7 +47,14 @@ async function openGame(match?: Match) {
 
 beforeEach(() => {
   jest.useFakeTimers();
-  useGameStore.setState({ currentMode: GAME_MODES.threeKingdoms, match: null, error: null });
+  useGameStore.setState({
+    currentMode: GAME_MODES.threeKingdoms,
+    opponent: 'people',
+    level: 'normal',
+    match: null,
+    history: [],
+    error: null,
+  });
 });
 afterEach(() => jest.useRealTimers());
 
@@ -177,6 +184,72 @@ describe('Restarting', () => {
     fireEvent.press(screen.getByText('重新開始'));
     fireEvent.press(screen.getAllByText('重新開始')[1]);
     expect(useGameStore.getState().match?.turnCount ?? 0).toBe(0);
+  });
+});
+
+describe('Against the computer', () => {
+  it('should let both computers answer, then give the turn back', async () => {
+    useGameStore.setState({ opponent: 'computer' });
+    await openGame();
+    expect(screen.getByTestId('turn-text').props.children).toBe('輪到你');
+    tap(0);
+    expect(screen.getByText('電腦在想下一步…')).toBeTruthy();
+
+    // Taps do nothing while a computer is playing
+    tap(1);
+    expect(useGameStore.getState().match?.turnCount).toBe(1);
+
+    settle();
+    expect(useGameStore.getState().match?.turnCount).toBe(2);
+    settle();
+    expect(useGameStore.getState().match?.turnCount).toBe(3);
+    expect(useGameStore.getState().match?.currentPlayerIndex).toBe(0);
+    settle();
+    expect(useGameStore.getState().match?.turnCount).toBe(3);
+  });
+
+  it('should play the game out after the person is knocked out', async () => {
+    await openGame();
+    act(() =>
+      useGameStore.setState({
+        seats: ['human', 'computer', 'computer'],
+        match: midGame(
+          GAME_MODES.threeKingdoms,
+          { 0: piece('Rook', 'team-b'), 4: piece('Rook', 'team-c') },
+          { activeFactions: ['team-b', 'team-c'], currentPlayerIndex: 1, currentFactionIndex: 0 }
+        ),
+      })
+    );
+    expect(screen.getByText('你出局了，看電腦下完這一局')).toBeTruthy();
+    settle();
+    expect(screen.getByText('電腦一贏了！')).toBeTruthy();
+  });
+});
+
+describe('Undo', () => {
+  it('should take back a move but never a flip', async () => {
+    await openGame(
+      midGame(GAME_MODES.classic, {
+        0: piece('Rook', 'red'),
+        20: piece('King', 'black'),
+        31: piece('Pawn', 'black', false),
+      })
+    );
+    const undoButton = () => screen.getByRole('button', { name: '悔棋' });
+    expect(undoButton().props.accessibilityState.disabled).toBe(true);
+
+    tap(0);
+    tap(1);
+    settle();
+    expect(undoButton().props.accessibilityState.disabled).toBe(false);
+    fireEvent.press(undoButton());
+    settle();
+    expect(useGameStore.getState().match?.board[0]?.type).toBe('Rook');
+    expect(useGameStore.getState().match?.currentPlayerIndex).toBe(0);
+
+    tap(31);
+    settle();
+    expect(undoButton().props.accessibilityState.disabled).toBe(true);
   });
 });
 

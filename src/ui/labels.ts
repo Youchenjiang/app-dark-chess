@@ -14,6 +14,17 @@ export function factionName(color: FactionColor): string {
   return FACTION_NAMES[color];
 }
 
+/** What to call each player: people get numbers, the person facing the computer is 你 */
+export function getPlayerNames(seats: ('human' | 'computer')[]): string[] {
+  const numbers = ['一', '二', '三'];
+  const isAgainstComputer = seats.includes('computer');
+  const isOnlyComputer = seats.filter(seat => seat === 'computer').length === 1;
+  return seats.map((seat, player) => {
+    if (seat === 'computer') return isOnlyComputer ? '電腦' : `電腦${numbers[player - 1]}`;
+    return isAgainstComputer ? '你' : `玩家${numbers[player]}`;
+  });
+}
+
 export function getPlayerFaction(match: Match, playerIndex: number) {
   const factionId = match.playerFactionMap[playerIndex];
   return match.factions.find(f => f.id === factionId);

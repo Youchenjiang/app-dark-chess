@@ -8,16 +8,18 @@ import { useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
+import { ChoiceRow } from '../components/ChoiceRow';
 import { RulesDialog } from '../components/RulesDialog';
 import { COLORS } from '../ui/theme';
 
 const MODES: { mode: GameMode; note: string }[] = [
-  { mode: GAME_MODES.threeKingdoms, note: '3 人對戰・棋子不分大小' },
-  { mode: GAME_MODES.classic, note: '2 人對戰・大吃小' },
+  { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
+  { mode: GAME_MODES.classic, note: '兩方對戰・大吃小' },
 ];
 
 export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
-  const { currentMode, setMode, newMatch, match } = useGameStore();
+  const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
+    useGameStore();
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
@@ -54,6 +56,28 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
         })}
       </View>
 
+      <ChoiceRow
+        label="對手"
+        value={opponent}
+        onChange={setOpponent}
+        choices={[
+          { value: 'computer', label: '跟電腦玩' },
+          { value: 'people', label: '和朋友玩' },
+        ]}
+      />
+      {opponent === 'computer' && (
+        <ChoiceRow
+          label="難度"
+          value={level}
+          onChange={setLevel}
+          choices={[
+            { value: 'easy', label: '簡單' },
+            { value: 'normal', label: '普通' },
+            { value: 'hard', label: '困難' },
+          ]}
+        />
+      )}
+
       <View style={styles.actions}>
         {canContinue && (
           <Button kind="primary" label={`繼續上一局（${match.mode.name}）`} onPress={onPlay} />
@@ -76,12 +100,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: COLORS.text,
   },
-  subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 20 },
-  modes: { gap: 12 },
+  subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 12 },
+  modes: { gap: 10 },
   mode: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 18,
+    padding: 15,
     borderRadius: 14,
     borderWidth: 2,
     borderColor: COLORS.line,
@@ -100,5 +124,5 @@ const styles = StyleSheet.create({
   modeText: { flex: 1 },
   modeName: { fontSize: 21, fontWeight: 'bold', color: COLORS.text },
   modeNote: { fontSize: 15, color: COLORS.textMuted, marginTop: 3 },
-  actions: { marginTop: 16, gap: 10 },
+  actions: { marginTop: 12, gap: 10 },
 });

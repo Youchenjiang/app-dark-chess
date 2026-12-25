@@ -13,12 +13,12 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { COLORS } from './src/ui/theme';
 
 export default function App() {
-  const loadPersistedMode = useGameStore(state => state.loadPersistedMode);
+  const restore = useGameStore(state => state.restore);
   const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    loadPersistedMode();
-  }, [loadPersistedMode]);
+    restore();
+  }, [restore]);
 
   // Android back button: leave the board first, then the app
   useEffect(() => {
