@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useGameStore } from '../store/gameStore';
+import { GameRecord, NO_GAMES, recordKey, useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
@@ -17,9 +17,16 @@ const MODES: { mode: GameMode; note: string }[] = [
   { mode: GAME_MODES.classic, note: '兩方對戰・大吃小' },
 ];
 
+function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string {
+  return wins + losses + draws === 0
+    ? '這個難度還沒下過'
+    : `你的戰績：${wins} 勝 ${losses} 敗 ${draws} 和`;
+}
+
 export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
   const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
     useGameStore();
+  const records = useGameStore(state => state.records);
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
@@ -77,6 +84,11 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
           ]}
         />
       )}
+      {opponent === 'computer' && (
+        <Text testID="record" style={styles.record}>
+          {describeRecord(records[recordKey(currentMode.id, level)])}
+        </Text>
+      )}
 
       <View style={styles.actions}>
         {canContinue && (
@@ -124,5 +136,6 @@ const styles = StyleSheet.create({
   modeText: { flex: 1 },
   modeName: { fontSize: 21, fontWeight: 'bold', color: COLORS.text },
   modeNote: { fontSize: 15, color: COLORS.textMuted, marginTop: 3 },
-  actions: { marginTop: 12, gap: 10 },
+  record: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
+  actions: { marginTop: 8, gap: 10 },
 });

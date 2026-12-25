@@ -1,5 +1,5 @@
 module.exports = {
-  extends: ['expo', 'prettier'],
+  extends: ['expo'],
   parser: '@typescript-eslint/parser',
   plugins: ['@typescript-eslint', 'react', 'react-hooks'],
   rules: {
@@ -9,6 +9,6 @@ module.exports = {
     'no-console': ['warn', { allow: ['warn', 'error'] }],
   },
   env: {
-    'jest/globals': true,
+    jest: true,
   },
 };

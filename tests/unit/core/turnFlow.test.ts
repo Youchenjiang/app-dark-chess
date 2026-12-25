@@ -3,6 +3,7 @@
  */
 
 import {
+  checkWinCondition,
   executeCapture,
   executeFlip,
   executeMove,
@@ -203,6 +204,11 @@ describe('Three Kingdoms turn flow', () => {
 });
 
 describe('Classic endings', () => {
+  it('should not call a player stuck before sides are known', () => {
+    const match = classic({ 0: piece('Rook', 'red') }, { status: 'waiting-first-flip' });
+    expect(checkWinCondition(match)).toEqual({ hasEnded: false });
+  });
+
   it('should end when the last enemy piece is captured', () => {
     const match = executeCapture(
       classic({ 0: piece('Rook', 'red'), 1: piece('Pawn', 'black') }),

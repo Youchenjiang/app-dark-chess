@@ -351,8 +351,8 @@ export class ThreeKingdomsRules implements RuleSet {
    */
   getLegalMoves(match: Match): LegalMoveSet {
     const flips: number[] = [];
-    const moves: Array<{ fromIndex: number; toIndex: number }> = [];
-    const captures: Array<{ fromIndex: number; toIndex: number }> = [];
+    const moves: { fromIndex: number; toIndex: number }[] = [];
+    const captures: { fromIndex: number; toIndex: number }[] = [];
 
     if (match.status === 'ended' || match.activeFactions.length === 0) {
       return { flips, moves, captures };

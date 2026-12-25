@@ -6,15 +6,21 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "splash": {
+      "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F4E4C1"
+      "backgroundColor": "#F3E7D3"
     },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.darkchessapp"
     },
     "android": {
-      "package": "com.darkchessapp"
-    }
+      "package": "com.darkchessapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#E6BE85"
+      }
+    },
+    "icon": "./assets/icon.png"
   }
 }

@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useGameStore } from '../../../src/store/gameStore';
 import { GAME_MODES } from '../../../src/core/GameModes';
+import { createInitialMatch } from '../../../src/core/BoardGenerator';
 import { getLegalMoves } from '../../../src/core/GameEngine';
 
 const storage = new Map<string, string>();
@@ -163,4 +164,47 @@ it('should forget the saved game once it has ended', async () => {
   await flush();
   expect(store().match?.winner).toBe('team-a');
   expect(storage.has('@dark-chess:saved-game')).toBe(false);
+
+  // The win is on the record, and still there after a relaunch
+  const won = { 'three-kingdoms:easy': { wins: 1, losses: 0, draws: 0 } };
+  expect(store().records).toEqual(won);
+  useGameStore.setState({ records: {} });
+  await store().restore();
+  expect(store().records).toEqual(won);
+});
+
+it('should count losses and draws, but no games between people', () => {
+  const rookTakesLast = (seats: ('human' | 'computer')[], drawIn: number) => {
+    const fresh = createInitialMatch(GAME_MODES.threeKingdoms);
+    const board = new Array(45).fill(null);
+    const find = (id: string, type: string) =>
+      fresh.board.find(p => p?.factionId === id && p.type === type)!;
+    board[0] = { ...find('team-b', 'Rook'), isRevealed: true };
+    board[1] = { ...find('team-a', 'King'), isRevealed: true };
+    useGameStore.setState({
+      seats,
+      matchLevel: 'hard',
+      match: {
+        ...fresh,
+        board,
+        status: 'in-progress',
+        activeFactions: ['team-a', 'team-b'],
+        playerFactionMap: { 0: 'team-a', 1: 'team-b', 2: 'team-c' },
+        currentPlayerIndex: 1,
+        currentFactionIndex: 1,
+        movesWithoutCapture: drawIn,
+      },
+    });
+  };
+  const against = ['human', 'computer', 'computer'] as const;
+  useGameStore.setState({ records: {} });
+
+  rookTakesLast([...against], 30);
+  store().capturePiece(0, 1);
+  rookTakesLast([...against], 1);
+  store().movePiece(0, 5);
+  rookTakesLast(['human', 'human', 'human'], 30);
+  store().capturePiece(0, 1);
+
+  expect(store().records).toEqual({ 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } });
 });

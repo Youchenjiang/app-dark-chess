@@ -7,10 +7,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useGameStore } from '../store/gameStore';
+import { Seat, useGameStore } from '../store/gameStore';
 import { getLegalMoves } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
-import { Match, Piece } from '../core/types';
+import { LastAction, Match, Piece } from '../core/types';
 import { factionName } from '../ui/labels';
 import { COLORS } from '../ui/theme';
 import { BoardPiece, CapturedPiece } from './BoardPiece';
@@ -27,7 +27,7 @@ interface BoardViewProps {
 }
 
 export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = false }) => {
-  const { match, flipPiece, movePiece, capturePiece, reportError } = useGameStore();
+  const { match, history, seats, flipPiece, movePiece, capturePiece, reportError } = useGameStore();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   // A selection never outlives the turn it was made in
@@ -107,12 +107,18 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
       <View style={{ width: cols * cell, height: rows * cell }}>
         <GridLines match={match} cell={cell} />
 
-        {last && (
-          <>
-            <Marker index={last.fromIndex} cols={cols} cell={cell} style={styles.lastFrom} />
-            <Marker index={last.toIndex} cols={cols} cell={cell} style={styles.lastTo} />
-          </>
-        )}
+        {recentActions(match, history, seats).map(action => (
+          <React.Fragment key={action.playerIndex}>
+            <Marker index={action.fromIndex} cols={cols} cell={cell} style={styles.lastFrom} />
+            <Marker
+              testID={`last-action-${action.toIndex}`}
+              index={action.toIndex}
+              cols={cols}
+              cell={cell}
+              style={styles.lastTo}
+            />
+          </React.Fragment>
+        ))}
         {selectedIndex !== null && (
           <Marker index={selectedIndex} cols={cols} cell={cell} style={styles.selected} />
         )}
@@ -191,7 +197,23 @@ function describeCell(
   return `${where}，${factionName(color)}${getPieceGlyph(piece)}${hint}`;
 }
 
+/**
+ * What to mark as "just happened": the last action, and before it every action by other
+ * computers since a person last played, so nobody has to catch each one as it happens
+ */
+function recentActions(match: Match, history: Match[], seats: Seat[]): LastAction[] {
+  const actions: LastAction[] = [];
+  for (const state of [match, ...history.slice(-match.mode.playerCount).reverse()]) {
+    const action = state.lastAction;
+    if (!action || actions.some(a => a.playerIndex === action.playerIndex)) break;
+    if (actions.length > 0 && seats[action.playerIndex] !== 'computer') break;
+    actions.push(action);
+  }
+  return actions;
+}
+
 interface MarkerProps {
+  testID?: string;
   index: number;
   cols: number;
   cell: number;
@@ -199,8 +221,9 @@ interface MarkerProps {
 }
 
 /** Round highlight behind a position */
-const Marker: React.FC<MarkerProps> = ({ index, cols, cell, style }) => (
+const Marker: React.FC<MarkerProps> = ({ testID, index, cols, cell, style }) => (
   <View
+    testID={testID}
     style={[
       styles.marker,
       dot(cell),

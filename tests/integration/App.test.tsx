@@ -204,6 +204,9 @@ describe('Against the computer', () => {
     settle();
     expect(useGameStore.getState().match?.turnCount).toBe(3);
     expect(useGameStore.getState().match?.currentPlayerIndex).toBe(0);
+    // Both computers' actions stay marked, the person's own no longer
+    expect(screen.getAllByTestId(/^last-action-/)).toHaveLength(2);
+    expect(screen.queryByTestId('last-action-0')).toBeNull();
     settle();
     expect(useGameStore.getState().match?.turnCount).toBe(3);
   });

@@ -14,6 +14,19 @@ import { deserializeGame, serializeGame } from './savedGame';
 export type Opponent = 'computer' | 'people';
 export type Seat = 'human' | 'computer';
 
+/** Results of a person's games against the computer */
+export interface GameRecord {
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export const NO_GAMES: GameRecord = { wins: 0, losses: 0, draws: 0 };
+
+/** Records are kept apart for every mode and level */
+export const recordKey = (modeId: string, level: ComputerLevel) => `${modeId}:${level}`;
+
+const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
 const SAVED_GAME_KEY = '@dark-chess:saved-game';
 /** Turns the computer remembers, to avoid repeating positions */
@@ -31,6 +44,8 @@ interface GameState {
   setLevel: (level: ComputerLevel) => void;
   /** Bring back the choices and the unfinished game from the last launch */
   restore: () => Promise<void>;
+
+  records: Record<string, GameRecord>;
 
   // The game being played
   match: Match | null;
@@ -99,6 +114,19 @@ export const useGameStore = create<GameState>((set, get) => {
     remember(SAVED_GAME_KEY, isWorthKeeping ? serializeGame({ match, seats, matchLevel }) : null);
   };
 
+  /** Count a finished game against the computer; the person always sits first */
+  const recordResult = () => {
+    const { match, seats, matchLevel, records } = get();
+    if (match?.status !== 'ended' || !seats.includes('computer')) return;
+    const key = recordKey(match.mode.id, matchLevel);
+    const record = { ...(records[key] ?? NO_GAMES) };
+    if (match.winner === null) record.draws += 1;
+    else if (match.winner === match.playerFactionMap[0]) record.wins += 1;
+    else record.losses += 1;
+    set({ records: { ...records, [key]: record } });
+    remember(RECORDS_KEY, JSON.stringify(get().records));
+  };
+
   /**
    * Run an action through the engine. The engine owns turns, the draw counter and endings;
    * an illegal action leaves the match untouched and only reports the reason.
@@ -112,6 +140,7 @@ export const useGameStore = create<GameState>((set, get) => {
     try {
       set({ match: applyAction(match, action), history: [...history, match], error: null });
       saveGame();
+      recordResult();
     } catch (error) {
       set({ error: (error as Error).message });
     }
@@ -121,6 +150,7 @@ export const useGameStore = create<GameState>((set, get) => {
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'computer',
     level: 'normal',
+    records: {},
 
     setMode: currentMode => {
       set({ currentMode });
@@ -137,9 +167,10 @@ export const useGameStore = create<GameState>((set, get) => {
 
     restore: async () => {
       try {
-        const [settingsText, gameText] = await Promise.all([
+        const [settingsText, gameText, recordsText] = await Promise.all([
           AsyncStorage.getItem(SETTINGS_KEY),
           AsyncStorage.getItem(SAVED_GAME_KEY),
+          AsyncStorage.getItem(RECORDS_KEY),
         ]);
         if (settingsText) {
           const saved = JSON.parse(settingsText);
@@ -149,6 +180,9 @@ export const useGameStore = create<GameState>((set, get) => {
             opponent: saved.opponent === 'people' ? 'people' : 'computer',
             level: ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal',
           });
+        }
+        if (recordsText) {
+          set({ records: JSON.parse(recordsText) });
         }
         const game = gameText ? deserializeGame(gameText) : null;
         if (game && !get().match) {

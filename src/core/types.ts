@@ -51,7 +51,7 @@ export interface Piece {
   glyph?: string; // Character printed on the piece (red/black variants differ)
 }
 
-export type Board = Array<Piece | null>; // Dynamic size (32 for Classic, 45 for Three Kingdoms)
+export type Board = (Piece | null)[]; // Dynamic size (32 for Classic, 45 for Three Kingdoms)
 
 // MODIFIED: Match structure for multi-mode support
 export interface Match {
@@ -117,6 +117,6 @@ export interface WinResult {
 
 export interface LegalMoveSet {
   flips: number[];
-  moves: Array<{ fromIndex: number; toIndex: number }>;
-  captures: Array<{ fromIndex: number; toIndex: number }>;
+  moves: { fromIndex: number; toIndex: number }[];
+  captures: { fromIndex: number; toIndex: number }[];
 }
