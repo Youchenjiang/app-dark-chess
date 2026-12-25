@@ -18,9 +18,8 @@ export const COLORS = {
   board: '#E6BE85',
   boardLine: '#8C5A2B',
 
-  pieceFace: '#FBEFD6',
+  pieceFace: '#F5DFB6',
   pieceBack: '#A5692F',
-  pieceBackRing: '#D9A566',
 
   select: '#F2A900',
   move: '#2F7D5B',
@@ -33,6 +32,8 @@ export const COLORS = {
 export const MAX_FONT_SCALE = 1.25;
 /** Largest system text size followed in the menu and dialogs, which scroll */
 export const MAX_READING_SCALE = 1.5;
+/** Below this height, decoration gives way to what people came for */
+export const SHORT_SCREEN = 640;
 /** Widest the layout grows on tablets */
 export const MAX_CONTENT_WIDTH = 620;
 

@@ -3,15 +3,16 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GameRecord, NO_GAMES, recordKey, useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
 import { ChoiceRow } from '../components/ChoiceRow';
+import { SampleDisc } from '../components/PieceDisc';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
-import { COLORS, MAX_READING_SCALE } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
 
 const MODES: { mode: GameMode; note: string }[] = [
   { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
@@ -28,6 +29,7 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
   const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
     useGameStore();
   const { records, vibrates, setVibrates } = useGameStore();
+  const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
@@ -39,6 +41,14 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
+      {!isShort && (
+        <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
+          <SampleDisc type="King" color="green" glyph="帥" size={52} />
+          <SampleDisc type="Rook" color="red" glyph="俥" size={52} />
+          <SampleDisc type="Pawn" color="black" size={52} />
+          <SampleDisc type="Horse" color="black" glyph="馬" size={52} />
+        </View>
+      )}
       <Text
         maxFontSizeMultiplier={MAX_READING_SCALE}
         accessibilityRole="header"
@@ -138,6 +148,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 10,
   },
+  pieces: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
   title: {
     fontSize: 50,
     fontWeight: 'bold',

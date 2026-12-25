@@ -4,27 +4,12 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FactionColor, Piece, PieceType } from '../core/types';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { PieceDisc } from './PieceDisc';
+import { SampleDisc } from './PieceDisc';
 
 const SIZE = 40;
-
-const sample = (type: PieceType, isRevealed = true): Piece => ({
-  id: type,
-  type,
-  factionId: 'team-c',
-  isRevealed,
-  isDead: false,
-});
-
-const Disc: React.FC<{ type: PieceType; color: FactionColor; glyph: string }> = ({
-  type,
-  color,
-  glyph,
-}) => <PieceDisc piece={{ ...sample(type), glyph }} color={color} size={SIZE} />;
 
 interface IntroDialogProps {
   modeId: string;
@@ -47,26 +32,26 @@ export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, onStart, onRul
       }
     >
       <Step text="點一顆蓋著的棋把它翻開。第一次翻到哪一方，你就是哪一方。">
-        <PieceDisc piece={sample('Rook', false)} color="black" size={SIZE} />
-        <Disc type="Rook" color="red" glyph="俥" />
+        <SampleDisc type="Rook" color="black" size={SIZE} />
+        <SampleDisc type="Rook" color="red" glyph="俥" size={SIZE} />
       </Step>
       <Step text="點自己的棋。綠點是能走的地方，紅圈是能吃的棋。">
         <View style={styles.move}>
           <View style={styles.moveDot} />
         </View>
         <View style={styles.capture}>
-          <PieceDisc piece={{ ...sample('Horse'), glyph: '馬' }} color="black" size={SIZE - 6} />
+          <SampleDisc type="Horse" color="black" glyph="馬" size={SIZE - 8} />
         </View>
       </Step>
       {isThreeKingdoms ? (
         <Step text="棋子不分大小，兵也能吃車。吃光另外兩方就贏。">
-          <Disc type="Pawn" color="green" glyph="兵" />
-          <Disc type="Rook" color="black" glyph="車" />
+          <SampleDisc type="Pawn" color="green" glyph="兵" size={SIZE} />
+          <SampleDisc type="Rook" color="black" glyph="車" size={SIZE} />
         </Step>
       ) : (
         <Step text="大的吃小的，但兵卒能吃帥將。吃光對手就贏。">
-          <Disc type="King" color="black" glyph="將" />
-          <Disc type="Pawn" color="red" glyph="兵" />
+          <SampleDisc type="King" color="black" glyph="將" size={SIZE} />
+          <SampleDisc type="Pawn" color="red" glyph="兵" size={SIZE} />
         </Step>
       )}
     </Dialog>

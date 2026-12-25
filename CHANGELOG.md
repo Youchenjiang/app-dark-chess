@@ -24,6 +24,7 @@ Not yet run on a physical phone.
 - Who got which side, what the other players just did, and a bounce for the winning pieces
 - Turn and piece descriptions for screen readers; layouts that hold at the largest text size
 - Vibration on captures and at the end, with a switch in the menu
+- Wooden board and carved pieces, drawn for this app
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed

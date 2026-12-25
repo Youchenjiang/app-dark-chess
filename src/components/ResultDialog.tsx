@@ -3,12 +3,17 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Match } from '../core/types';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Match, Piece } from '../core/types';
 import { END_REASONS, countPieces, factionName, findPlayerByFaction } from '../ui/labels';
-import { COLORS, FACTION_INK, MAX_READING_SCALE } from '../ui/theme';
+import { COLORS, FACTION_INK, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { PieceDisc } from './PieceDisc';
+
+const PIECE_SIZE = 40;
+/** As many as fit on one line of the narrowest phone */
+const MAX_PIECES = 5;
 
 interface ResultDialogProps {
   match: Match;
@@ -25,9 +30,16 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   onHome,
   onViewBoard,
 }) => {
+  const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const nameOf = (factionId: string) =>
     playerNames[findPlayerByFaction(match, factionId)] ?? '沒有人';
   const title = match.winner ? `${nameOf(match.winner)}贏了！` : '這局和棋';
+
+  // The winner's last pieces, or for a draw one piece of everyone still playing
+  const left = match.board.filter((p): p is Piece => p !== null);
+  const pieces = match.winner
+    ? left.filter(p => p.factionId === match.winner && p.isRevealed).slice(0, MAX_PIECES)
+    : match.activeFactions.flatMap(id => left.find(p => p.factionId === id && p.isRevealed) ?? []);
 
   return (
     <Dialog
@@ -41,6 +53,16 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         </>
       }
     >
+      <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
+        {(isShort ? [] : pieces).map(piece => (
+          <PieceDisc
+            key={piece.id}
+            piece={piece}
+            color={match.factions.find(f => f.id === piece.factionId)!.color}
+            size={PIECE_SIZE}
+          />
+        ))}
+      </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
         {`${END_REASONS[match.endReason ?? 'draw']}，共 ${match.turnCount ?? 0} 步`}
       </Text>
@@ -65,6 +87,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
 };
 
 const styles = StyleSheet.create({
+  pieces: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 10 },
   reason: { fontSize: 16, color: COLORS.textMuted, textAlign: 'center', marginBottom: 12 },
   row: {
     flexDirection: 'row',

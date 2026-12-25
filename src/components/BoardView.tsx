@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Seat, useGameStore } from '../store/gameStore';
 import { getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
@@ -15,7 +15,8 @@ import { factionName } from '../ui/labels';
 import { COLORS } from '../ui/theme';
 import { BoardPiece, CapturedPiece } from './BoardPiece';
 
-const FRAME = 8;
+const WOOD = require('../../assets/game/board.jpg');
+const FRAME = 12;
 const MAX_CELL = 110;
 
 interface BoardViewProps {
@@ -119,6 +120,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
   return (
     <View style={styles.frame}>
+      <View style={styles.wood}>
+        <Image source={WOOD} fadeDuration={0} resizeMode="cover" style={styles.woodPicture} />
+      </View>
       <View style={{ width: cols * cell, height: rows * cell }}>
         <GridLines match={match} cell={cell} />
 
@@ -139,7 +143,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
             index={selectedIndex}
             cols={cols}
             cell={cell}
-            style={isInspecting ? styles.inspected : styles.selected}
+            style={[styles.picked, isInspecting ? styles.inspected : styles.selected]}
           />
         )}
 
@@ -306,16 +310,35 @@ const GridLines: React.FC<{ match: Match; cell: number }> = ({ match, cell }) =>
 
 const styles = StyleSheet.create({
   frame: {
-    padding: FRAME - 3,
-    borderWidth: 3,
-    borderColor: COLORS.boardFrame,
-    borderRadius: 10,
+    padding: FRAME,
+    borderRadius: 12,
+    backgroundColor: COLORS.boardFrame,
+    // A thin light edge and a shadow lift the board off the table
+    borderTopWidth: 1,
+    borderTopColor: '#A9713C',
+    elevation: 6,
+    shadowColor: '#2B1808',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+  },
+  wood: {
+    position: 'absolute',
+    top: FRAME - 6,
+    bottom: FRAME - 6,
+    left: FRAME - 6,
+    right: FRAME - 6,
+    borderRadius: 6,
+    overflow: 'hidden',
     backgroundColor: COLORS.board,
   },
-  line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.55 },
+  woodPicture: { width: '100%', height: '100%' },
+  line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.6 },
   marker: { position: 'absolute' },
   lastFrom: { backgroundColor: 'rgba(255, 246, 214, 0.55)' },
   lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.95)' },
+  /** Wider than the lifted piece, so the ring stays in view */
+  picked: { transform: [{ scale: 1.1 }] },
   selected: { backgroundColor: COLORS.select },
   inspected: { backgroundColor: COLORS.inspect },
   tapArea: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
