@@ -208,7 +208,7 @@ it('should count losses and draws, but no games between people', () => {
 
   expect(store().records).toEqual({ 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } });
 
-  // Out before the others drew: that is a loss, not a draw
+  // Out earlier: the loss was counted then, so the others' draw adds nothing
   rookTakesLast([...against], 1);
   useGameStore.setState({
     match: {
@@ -218,5 +218,23 @@ it('should count losses and draws, but no games between people', () => {
     },
   });
   store().movePiece(0, 5);
+  expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 1, draws: 1 });
+
+  // Knocked out while two computers play on: counted at once, and cannot be undone
+  rookTakesLast([...against], 30);
+  useGameStore.setState({
+    match: {
+      ...store().match!,
+      activeFactions: ['team-a', 'team-b', 'team-c'],
+      board: store().match!.board.map((p, index) =>
+        index === 44 ? { ...store().match!.board[0]!, id: 'black', factionId: 'team-c' } : p
+      ),
+    },
+  });
+  store().capturePiece(0, 1);
+  const { match } = store();
+  expect(match?.status).toBe('in-progress');
   expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 2, draws: 1 });
+  store().undo();
+  expect(store().match).toBe(match);
 });

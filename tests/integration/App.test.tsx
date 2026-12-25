@@ -259,6 +259,11 @@ describe('Against the computer', () => {
         ),
       })
     );
+    // The computers wait until the person has chosen to watch
+    settle();
+    expect(screen.getByText('你出局了')).toBeTruthy();
+    expect(useGameStore.getState().match?.status).toBe('in-progress');
+    fireEvent.press(screen.getByText('看電腦下完'));
     expect(screen.getByText('你出局了，看電腦下完這一局')).toBeTruthy();
     settle();
     settle();

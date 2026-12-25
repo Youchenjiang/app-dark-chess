@@ -4,11 +4,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { findUndoIndex, useGameStore } from '../store/gameStore';
+import { findUndoIndex, isPersonOut, useGameStore } from '../store/gameStore';
 import { Piece } from '../core/types';
 import { BoardView } from '../components/BoardView';
 import { Button } from '../components/Button';
 import { CapturedTray } from '../components/CapturedTray';
+import { KnockedOutDialog } from '../components/KnockedOutDialog';
 import { PlayerStrip } from '../components/PlayerStrip';
 import { ReviewBar } from '../components/ReviewBar';
 import { ResultDialog } from '../components/ResultDialog';
@@ -41,25 +42,23 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [askRestart, setAskRestart] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [watchedGameId, setWatchedGameId] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
   /** Position shown while looking back at a finished game; null while its result is up */
   const [reviewStep, setReviewStep] = useState<number | null>(null);
 
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && seats[match.currentPlayerIndex] === 'computer';
-  const ownFactionId = match?.playerFactionMap[0] ?? null;
-  const isPersonOut =
-    !!match &&
-    seats.includes('computer') &&
-    ownFactionId !== null &&
-    !match.activeFactions.includes(ownFactionId);
+  const isOut = isPersonOut({ match, seats });
+  /** Knocked out, and not yet asked whether to watch the rest */
+  const isAskingToWatch = isOut && !isEnded && watchedGameId !== gameId;
 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
-    if (!isComputerTurn) return;
-    const timer = setTimeout(playComputerTurn, isPersonOut ? 300 : COMPUTER_PAUSE_MS);
+    if (!isComputerTurn || isAskingToWatch) return;
+    const timer = setTimeout(playComputerTurn, isOut ? 300 : COMPUTER_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [match, isComputerTurn, isPersonOut, playComputerTurn]);
+  }, [match, isComputerTurn, isAskingToWatch, isOut, playComputerTurn]);
 
   // Say it when a side is knocked out while the others play on
   useEffect(() => {
@@ -90,7 +89,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isReviewing = isEnded && reviewStep !== null;
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
 
-  const hint = isPersonOut
+  const hint = isOut
     ? '你出局了，看電腦下完這一局'
     : isComputerTurn
       ? '電腦在想下一步…'
@@ -111,7 +110,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <Button
           compact
           label={isEnded ? '再玩' : '重來'}
-          onPress={isEnded || !match.turnCount ? rematch : () => setAskRestart(true)}
+          onPress={isEnded || isOut || !match.turnCount ? rematch : () => setAskRestart(true)}
         />
       </View>
 
@@ -148,8 +147,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
       <CapturedTray match={shown} width={contentWidth} />
 
-      {notice && !error && <Toast message={notice} onDismiss={dismissNotice} />}
+      {notice && !error && !isAskingToWatch && <Toast message={notice} onDismiss={dismissNotice} />}
       {error && <Toast message={errorMessage(error)} onDismiss={clearError} />}
+      {isAskingToWatch && (
+        <KnockedOutDialog
+          onRematch={rematch}
+          onWatch={() => setWatchedGameId(gameId)}
+          onHome={onHome}
+        />
+      )}
       {askRestart && (
         <RestartDialog
           onConfirm={() => {

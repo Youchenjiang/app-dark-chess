@@ -89,6 +89,7 @@ export function applyAction(match: Match, action: Action): Match {
  * because nobody can forget what they saw.
  */
 export function findUndoIndex({ history, match, seats }: UndoState): number {
+  if (isPersonOut({ match, seats })) return -1; // Their game is already counted as lost
   let index = history.length - 1;
   while (index >= 0 && seats[history[index].currentPlayerIndex] === 'computer') index--;
   if (index < 0) return -1;
@@ -96,6 +97,14 @@ export function findUndoIndex({ history, match, seats }: UndoState): number {
   return after?.lastAction?.type === 'flip' ? -1 : index;
 }
 type UndoState = Pick<GameState, 'history' | 'match' | 'seats'>;
+
+/** Has the person facing computers been knocked out? */
+export function isPersonOut({ match, seats }: Pick<GameState, 'match' | 'seats'>): boolean {
+  const ownFactionId = match?.playerFactionMap[0];
+  return (
+    !!ownFactionId && seats.includes('computer') && !match!.activeFactions.includes(ownFactionId)
+  );
+}
 
 function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
   return Array.from({ length: mode.playerCount }, (_, player) =>
@@ -142,19 +151,25 @@ export const useGameStore = create<GameState>((set, get) => {
     saveGame();
   };
 
-  /** Count a finished game against the computer; the person always sits first */
+  /**
+   * Count a game against the computer once it is decided for the person, who always sits
+   * first: when they are knocked out, or when they win or draw
+   */
   const recordResult = () => {
     const { match, seats, matchLevel, records } = get();
-    if (match?.status !== 'ended' || !seats.includes('computer')) return;
+    const ownFactionId = match?.playerFactionMap[0];
+    if (!match || !ownFactionId || !seats.includes('computer')) return;
+
+    const isOutNow = match.lastAction?.eliminatedFactionIds.includes(ownFactionId);
+    const isEndedWithPerson =
+      match.status === 'ended' && match.activeFactions.includes(ownFactionId);
+    if (!isOutNow && !isEndedWithPerson) return;
+
     const key = recordKey(match.mode.id, matchLevel);
     const record = { ...(records[key] ?? NO_GAMES) };
-    const ownFactionId = match.playerFactionMap[0]!;
-    if (match.winner === ownFactionId) record.wins += 1;
-    else if (match.winner === null && match.activeFactions.includes(ownFactionId)) {
-      record.draws += 1;
-    } else {
-      record.losses += 1; // Knocked out counts as lost, even if the others then drew
-    }
+    if (isOutNow) record.losses += 1;
+    else if (match.winner === null) record.draws += 1;
+    else record.wins += 1;
     set({ records: { ...records, [key]: record } });
     remember(RECORDS_KEY, JSON.stringify(get().records));
   };
