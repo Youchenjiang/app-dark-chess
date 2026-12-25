@@ -7,6 +7,7 @@ import {
   executeCapture,
   executeFlip,
   executeMove,
+  getPieceReach,
   validateMove,
 } from '../../../src/core/GameEngine';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
@@ -200,6 +201,23 @@ describe('Three Kingdoms turn flow', () => {
     match.board[2] = piece('Pawn', 'team-a');
     expect(validateMove(match, 0, 3).isValid).toBe(false);
     expect(validateMove(match, 0, 6).isValid).toBe(false);
+  });
+});
+
+describe('getPieceReach', () => {
+  it('should tell where any side could go, whoever is playing', () => {
+    const match = threeKingdoms(
+      {
+        0: piece('King', 'team-a'),
+        2: piece('Rook', 'team-b'),
+        7: piece('Pawn', 'team-c', false),
+      },
+      { status: 'waiting-first-flip', playerFactionMap: { 0: null, 1: null, 2: null } }
+    );
+    expect(getPieceReach(match, 2)).toEqual({ moves: [1, 3, 4], captures: [0] });
+    expect(getPieceReach(match, 7)).toEqual({ moves: [], captures: [] });
+    expect(getPieceReach(match, 9)).toEqual({ moves: [], captures: [] });
+    expect(getPieceReach({ ...match, status: 'ended' }, 2)).toEqual({ moves: [], captures: [] });
   });
 });
 

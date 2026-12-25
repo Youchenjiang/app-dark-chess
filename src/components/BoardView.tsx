@@ -8,7 +8,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Seat, useGameStore } from '../store/gameStore';
-import { getLegalMoves } from '../core/GameEngine';
+import { getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
 import { Action, LastAction, Match, Piece } from '../core/types';
 import { factionName } from '../ui/labels';
@@ -37,8 +37,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   onSelect,
   locked = false,
 }) => {
-  const { seats, suggestion, flipPiece, movePiece, capturePiece, reportError, ...game } =
-    useGameStore();
+  const { seats, suggestion, flipPiece, movePiece, capturePiece, ...game } = useGameStore();
   const isReviewing = reviewStep !== undefined && reviewStep < game.history.length;
   const match = isReviewing ? game.history[reviewStep] : game.match;
   const history = isReviewing ? game.history.slice(0, reviewStep) : game.history;
@@ -61,13 +60,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const targets = useMemo(() => {
     const result = new Map<number, 'move' | 'capture'>();
     if (!match || selectedIndex === null) return result;
-    const legal = getLegalMoves(match);
-    legal.moves
-      .filter(m => m.fromIndex === selectedIndex)
-      .forEach(m => result.set(m.toIndex, 'move'));
-    legal.captures
-      .filter(m => m.fromIndex === selectedIndex)
-      .forEach(m => result.set(m.toIndex, 'capture'));
+    const reach = getPieceReach(match, selectedIndex);
+    reach.moves.forEach(index => result.set(index, 'move'));
+    reach.captures.forEach(index => result.set(index, 'capture'));
     return result;
   }, [match, selectedIndex]);
 
@@ -88,24 +83,27 @@ export const BoardView: React.FC<BoardViewProps> = ({
   });
   const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
 
+  const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
+  // Other sides' pieces can be picked up too, only to see where they could go
+  const isInspecting = selectedPiece !== null && selectedPiece.factionId !== ownFactionId;
+
   const handleTap = (index: number) => {
     if (locked || isReviewing || match.status === 'ended') return;
 
     const piece = match.board[index];
-    const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
     const isOwn = piece !== null && piece.isRevealed && piece.factionId === ownFactionId;
 
     if (index === selectedIndex) {
       setSelectedIndex(null);
     } else if (isOwn) {
       setSelectedIndex(index);
-    } else if (selectedIndex === null) {
-      if (piece !== null && !piece.isRevealed) {
+    } else if (selectedIndex === null || isInspecting) {
+      if (piece === null) {
+        setSelectedIndex(null);
+      } else if (piece.isRevealed) {
+        setSelectedIndex(index);
+      } else {
         flipPiece(index);
-      } else if (piece !== null) {
-        reportError(
-          ownFactionId === null ? 'Must flip a piece first' : "Not current faction's turn"
-        );
       }
     } else if (piece === null) {
       movePiece(selectedIndex, index);
@@ -137,7 +135,12 @@ export const BoardView: React.FC<BoardViewProps> = ({
           </React.Fragment>
         ))}
         {selectedIndex !== null && (
-          <Marker index={selectedIndex} cols={cols} cell={cell} style={styles.selected} />
+          <Marker
+            index={selectedIndex}
+            cols={cols}
+            cell={cell}
+            style={isInspecting ? styles.inspected : styles.selected}
+          />
         )}
 
         {last?.captured && freshTurn.current === turnCount && (
@@ -187,10 +190,16 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 <View testID={`suggested-${index}`} style={[styles.suggested, dot(cell)]} />
               )}
               {target === 'move' && (
-                <View testID={`target-${index}`} style={[styles.moveDot, dot(cell * 0.3)]} />
+                <View
+                  testID={`target-${index}`}
+                  style={[styles.moveDot, dot(cell * 0.3), isInspecting && styles.inspectDot]}
+                />
               )}
               {target === 'capture' && (
-                <View testID={`target-${index}`} style={[styles.captureRing, dot(cell * 0.98)]} />
+                <View
+                  testID={`target-${index}`}
+                  style={[styles.captureRing, dot(cell * 0.98), isInspecting && styles.inspectRing]}
+                />
               )}
             </Pressable>
           );
@@ -217,7 +226,7 @@ function describeCell(
   target?: 'move' | 'capture'
 ): string {
   const where = `第${Math.floor(index / cols) + 1}排第${(index % cols) + 1}個`;
-  const hint = target === 'move' ? '，可以走' : target === 'capture' ? '，可以吃' : '';
+  const hint = target === 'move' ? '，走得到' : target === 'capture' ? '，吃得到' : '';
   if (piece === null) return `${where}，空位${hint}`;
   if (!piece.isRevealed) return `${where}，還沒翻開`;
   const color = match.factions.find(f => f.id === piece.factionId)!.color;
@@ -307,12 +316,15 @@ const styles = StyleSheet.create({
   lastFrom: { backgroundColor: 'rgba(255, 246, 214, 0.55)' },
   lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.95)' },
   selected: { backgroundColor: COLORS.select },
+  inspected: { backgroundColor: COLORS.inspect },
   tapArea: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
   moveDot: {
     backgroundColor: COLORS.move,
     borderWidth: 2,
     borderColor: COLORS.pieceFace,
   },
+  inspectDot: { backgroundColor: COLORS.inspect },
+  inspectRing: { borderColor: COLORS.inspect },
   suggested: { position: 'absolute', borderWidth: 4, borderColor: COLORS.suggest },
   captureRing: { borderWidth: 4, borderColor: COLORS.capture },
 });

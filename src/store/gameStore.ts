@@ -69,7 +69,6 @@ interface GameState {
   playComputerTurn: () => void;
   undo: () => void;
   suggest: () => void;
-  reportError: (error: string) => void;
   clearError: () => void;
 }
 
@@ -281,7 +280,6 @@ export const useGameStore = create<GameState>((set, get) => {
       saveGame();
     },
 
-    reportError: error => set({ error }),
     clearError: () => set({ error: null }),
   };
 });

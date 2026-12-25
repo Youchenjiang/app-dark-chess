@@ -26,6 +26,7 @@ export const COLORS = {
   move: '#2F7D5B',
   capture: '#D23B2E',
   suggest: '#1F6FB5',
+  inspect: '#7A5C99',
 };
 
 /** Largest system text size followed next to the board, where space is fixed. Dialogs follow it fully. */

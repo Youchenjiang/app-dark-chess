@@ -18,7 +18,7 @@ import { Toast } from '../components/Toast';
 import { TurnBanner } from '../components/TurnBanner';
 import {
   describeKnockOut,
-  describeMoves,
+  describeSelection,
   describeSuggestion,
   errorMessage,
   getPlayerNames,
@@ -97,7 +97,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       : suggestion
         ? describeSuggestion(match, suggestion)
         : selectedPiece
-          ? describeMoves(match.mode.id, selectedPiece)
+          ? describeSelection(match, selectedPiece)
           : undefined;
 
   return (

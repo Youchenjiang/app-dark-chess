@@ -41,7 +41,9 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         </>
       }
     >
-      <Text style={styles.reason}>{END_REASONS[match.endReason ?? 'draw']}</Text>
+      <Text style={styles.reason}>
+        {`${END_REASONS[match.endReason ?? 'draw']}，共 ${match.turnCount ?? 0} 步`}
+      </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>
           <Text style={[styles.side, { color: FACTION_INK[faction.color] }]}>

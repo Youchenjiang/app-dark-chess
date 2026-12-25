@@ -14,10 +14,12 @@ import { COLORS } from './src/ui/theme';
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
+  const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    restore();
+    // Wait, so the menu does not jump when the saved game turns up
+    restore().finally(() => setIsReady(true));
   }, [restore]);
 
   // Android back button: leave the board first, then the app
@@ -33,7 +35,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
-      {isPlaying ? (
+      {!isReady ? null : isPlaying ? (
         <GameScreen onHome={() => setIsPlaying(false)} />
       ) : (
         <HomeScreen onPlay={() => setIsPlaying(true)} />

@@ -299,3 +299,26 @@ export function checkWinCondition(
 export function getLegalMoves(match: Match): LegalMoveSet {
   return match.mode.ruleSet.getLegalMoves(match);
 }
+
+/**
+ * Where any face-up piece could go if it were its side's turn, whoever is playing now
+ */
+export function getPieceReach(
+  match: Match,
+  index: number
+): { moves: number[]; captures: number[] } {
+  const piece = match.board[index];
+  if (!piece?.isRevealed || match.status === 'ended') return { moves: [], captures: [] };
+
+  // Look at the board as if that side were the only one to play
+  const { moves, captures } = getLegalMoves({
+    ...match,
+    status: 'in-progress',
+    activeFactions: [piece.factionId],
+    currentFactionIndex: 0,
+    playerFactionMap: { [match.currentPlayerIndex]: piece.factionId },
+  });
+  const targetsOf = (list: { fromIndex: number; toIndex: number }[]) =>
+    list.filter(m => m.fromIndex === index).map(m => m.toIndex);
+  return { moves: targetsOf(moves), captures: targetsOf(captures) };
+}

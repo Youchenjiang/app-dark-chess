@@ -64,10 +64,12 @@ const CLASSIC_MOVES: Record<PieceType, string> = {
   Pawn: '走一格，能吃帥將和兵卒',
 };
 
-/** One line on how a piece moves and captures */
-export function describeMoves(modeId: string, piece: Piece): string {
-  const moves = modeId === 'classic' ? CLASSIC_MOVES : THREE_KINGDOMS_MOVES;
-  return `${getPieceGlyph(piece)}：${moves[piece.type]}`;
+/** One line on how the picked-up piece moves and captures, and whose it is if not one's own */
+export function describeSelection(match: Match, piece: Piece): string {
+  const moves = match.mode.id === 'classic' ? CLASSIC_MOVES : THREE_KINGDOMS_MOVES;
+  const isOwn = match.playerFactionMap[match.currentPlayerIndex] === piece.factionId;
+  const side = match.factions.find(f => f.id === piece.factionId)!;
+  return `${isOwn ? '' : factionName(side.color)}${getPieceGlyph(piece)}：${moves[piece.type]}`;
 }
 
 /** What just happened, for example 「電腦一：俥吃包」 */

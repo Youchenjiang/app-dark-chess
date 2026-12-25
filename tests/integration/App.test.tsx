@@ -178,12 +178,32 @@ describe('Playing', () => {
     expect(useGameStore.getState().match?.board[1]?.isRevealed).toBe(false);
   });
 
-  it('should say who an enemy piece belongs to when it is not your turn', async () => {
+  it('should show where an enemy piece could go without letting it be played', async () => {
     await openGame(
-      midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 9: piece('Pawn', 'black') })
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        2: piece('Horse', 'team-b'),
+        11: piece('Pawn', 'team-a'),
+        30: piece('Rook', 'team-c', false),
+      })
     );
-    tap(9);
-    expect(screen.getByText('這不是你的棋子')).toBeTruthy();
+    const before = useGameStore.getState().match;
+    tap(2);
+    expect(screen.getByText('紅方傌：走日字，旁邊有棋也不會擋')).toBeTruthy();
+    expect(screen.getByTestId('target-11')).toBeTruthy(); // It threatens the pawn
+    expect(screen.getByTestId('target-13')).toBeTruthy();
+    tap(13);
+    expect(screen.queryByTestId('target-11')).toBeNull();
+    expect(useGameStore.getState().match).toBe(before);
+
+    // From looking at an enemy straight to one's own piece, or to a flip
+    tap(2);
+    tap(0);
+    expect(screen.getByTestId('target-1')).toBeTruthy();
+    tap(0);
+    tap(2);
+    tap(30);
+    expect(useGameStore.getState().match?.board[30]?.isRevealed).toBe(true);
   });
 });
 
@@ -401,7 +421,7 @@ describe('Ending', () => {
     tap(1);
     settle();
     expect(screen.getByText('玩家一贏了！')).toBeTruthy();
-    expect(screen.getByText('吃光了對手的棋子')).toBeTruthy();
+    expect(screen.getByText('吃光了對手的棋子，共 11 步')).toBeTruthy();
 
     fireEvent.press(screen.getByText('再來一局'));
     expect(useGameStore.getState().match?.status).toBe('waiting-first-flip');
