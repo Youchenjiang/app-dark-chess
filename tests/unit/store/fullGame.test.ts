@@ -18,7 +18,7 @@ function createRandom(seed: number): () => number {
 }
 
 function expectConsistent(match: Match): void {
-  const onBoard = match.board.filter((p) => p !== null).length;
+  const onBoard = match.board.filter(p => p !== null).length;
   const captured = Object.values(match.capturedByFaction).reduce((n, list) => n + list.length, 0);
   // Plain checks instead of expect(): this runs tens of thousands of times
   if (onBoard + captured !== 32) throw new Error('Pieces were lost or duplicated');
@@ -41,12 +41,10 @@ function playRandomGame(mode: GameMode, random: () => number, maxTurns: number):
 
     const legal = getLegalMoves(match!);
     const actions = [
-      ...legal.flips.map((i) => () => flipPiece(i)),
-      ...legal.moves.map((m) => () => movePiece(m.fromIndex, m.toIndex)),
+      ...legal.flips.map(i => () => flipPiece(i)),
+      ...legal.moves.map(m => () => movePiece(m.fromIndex, m.toIndex)),
       // Captures are weighted so games reach eliminations
-      ...legal.captures.flatMap((m) =>
-        Array(6).fill(() => capturePiece(m.fromIndex, m.toIndex))
-      ),
+      ...legal.captures.flatMap(m => Array(6).fill(() => capturePiece(m.fromIndex, m.toIndex))),
     ];
     if (actions.length === 0) throw new Error('Current player is stuck');
 

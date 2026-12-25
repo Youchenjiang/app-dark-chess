@@ -24,6 +24,7 @@ interface GameState {
   flipPiece: (pieceIndex: number) => void;
   movePiece: (fromIndex: number, toIndex: number) => void;
   capturePiece: (fromIndex: number, toIndex: number) => void;
+  reportError: (error: string) => void;
   clearError: () => void;
 }
 
@@ -46,8 +47,8 @@ function applyAction(
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
-  // Default to Classic mode
-  currentMode: GAME_MODES.classic,
+  // Three Kingdoms is the main mode
+  currentMode: GAME_MODES.threeKingdoms,
 
   // Set current game mode and persist to AsyncStorage
   setMode: async (mode: GameMode) => {
@@ -84,13 +85,15 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ match, error: null });
   },
 
-  flipPiece: (pieceIndex) => set((state) => applyAction(state.match, (m) => executeFlip(m, pieceIndex))),
+  flipPiece: pieceIndex => set(state => applyAction(state.match, m => executeFlip(m, pieceIndex))),
 
   movePiece: (fromIndex, toIndex) =>
-    set((state) => applyAction(state.match, (m) => executeMove(m, fromIndex, toIndex))),
+    set(state => applyAction(state.match, m => executeMove(m, fromIndex, toIndex))),
 
   capturePiece: (fromIndex, toIndex) =>
-    set((state) => applyAction(state.match, (m) => executeCapture(m, fromIndex, toIndex))),
+    set(state => applyAction(state.match, m => executeCapture(m, fromIndex, toIndex))),
+
+  reportError: error => set({ error }),
 
   clearError: () => {
     set({ error: null });

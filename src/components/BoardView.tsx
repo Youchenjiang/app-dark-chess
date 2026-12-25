@@ -1,105 +1,260 @@
 /**
- * BoardView - Main game board container (T063)
- * Conditionally renders ClassicBoardRenderer or IntersectionBoardRenderer based on game mode
+ * BoardView - The playable board for every mode
+ *
+ * Classic pieces sit inside cells; Three Kingdoms pieces sit on line crossings.
+ * Both are laid out on the same grid of tap areas, so only the lines differ.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useGameStore } from '../store/gameStore';
-import { ClassicBoardRenderer } from './ClassicBoardRenderer';
-import { IntersectionBoardRenderer } from './IntersectionBoardRenderer';
+import { getLegalMoves } from '../core/GameEngine';
+import { getPieceGlyph } from '../core/glyphs';
+import { Match, Piece } from '../core/types';
+import { factionName } from '../ui/labels';
+import { COLORS } from '../ui/theme';
+import { BoardPiece, CapturedPiece } from './BoardPiece';
 
-export const BoardView: React.FC = () => {
-  const { match, flipPiece, movePiece, capturePiece } = useGameStore();
+const FRAME = 8;
+const MAX_CELL = 88;
+
+interface BoardViewProps {
+  /** Space the board may use, frame included */
+  width: number;
+  height: number;
+  /** Ignore taps, for example while the computer plays */
+  locked?: boolean;
+}
+
+export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = false }) => {
+  const { match, flipPiece, movePiece, capturePiece, reportError } = useGameStore();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  // A selection never outlives the turn it was made in
+  const turnKey = `${match?.mode.id}-${match?.turnCount}-${match?.status}`;
+  useEffect(() => setSelectedIndex(null), [turnKey]);
+
+  const targets = useMemo(() => {
+    const result = new Map<number, 'move' | 'capture'>();
+    if (!match || selectedIndex === null) return result;
+    const legal = getLegalMoves(match);
+    legal.moves
+      .filter(m => m.fromIndex === selectedIndex)
+      .forEach(m => result.set(m.toIndex, 'move'));
+    legal.captures
+      .filter(m => m.fromIndex === selectedIndex)
+      .forEach(m => result.set(m.toIndex, 'capture'));
+    return result;
+  }, [match, selectedIndex]);
 
   if (!match) {
     return null;
   }
 
-  const handleCellTap = (index: number) => {
+  const { rows, cols } = match.mode.gridDimensions;
+  const cell = Math.max(
+    1,
+    Math.floor(Math.min((width - FRAME * 2) / cols, (height - FRAME * 2) / rows, MAX_CELL))
+  );
+  const pieceSize = Math.floor(cell * 0.86);
+  const inset = (cell - pieceSize) / 2;
+  const place = (index: number) => ({
+    x: (index % cols) * cell + inset,
+    y: Math.floor(index / cols) * cell + inset,
+  });
+  const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
+
+  const handleTap = (index: number) => {
+    if (locked || match.status === 'ended') return;
+
     const piece = match.board[index];
-    const currentPlayerFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
+    const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
+    const isOwn = piece !== null && piece.isRevealed && piece.factionId === ownFactionId;
 
-    // If match is ended, do nothing
-    if (match.status === 'ended') {
-      return;
-    }
-
-    // If no piece is selected yet
-    if (selectedIndex === null) {
-      // If tapped on a face-down piece, flip it
-      if (piece !== null && !piece.isRevealed) {
-        flipPiece(index);
-        return;
-      }
-
-      // If tapped on a face-up own piece, select it
-      if (
-        piece !== null &&
-        piece.isRevealed &&
-        currentPlayerFactionId !== null &&
-        piece.factionId === currentPlayerFactionId
-      ) {
-        setSelectedIndex(index);
-        return;
-      }
-
-      // Otherwise, do nothing
-      return;
-    }
-
-    // If a piece is already selected
-    const selectedPiece = match.board[selectedIndex]!;
-
-    // If tapped on the same cell, deselect
     if (index === selectedIndex) {
       setSelectedIndex(null);
-      return;
-    }
-
-    // If tapped on an empty cell, try to move
-    if (piece === null) {
-      movePiece(selectedIndex, index);
-      setSelectedIndex(null);
-      return;
-    }
-
-    // If tapped on an enemy piece, try to capture
-    if (piece.isRevealed && piece.factionId !== selectedPiece.factionId) {
-      capturePiece(selectedIndex, index);
-      setSelectedIndex(null);
-      return;
-    }
-
-    // If tapped on another own piece, switch selection
-    if (piece.isRevealed && piece.factionId === selectedPiece.factionId) {
+    } else if (isOwn) {
       setSelectedIndex(index);
-      return;
+    } else if (selectedIndex === null) {
+      if (piece !== null && !piece.isRevealed) {
+        flipPiece(index);
+      } else if (piece !== null) {
+        reportError(
+          ownFactionId === null ? 'Must flip a piece first' : "Not current faction's turn"
+        );
+      }
+    } else if (piece === null) {
+      movePiece(selectedIndex, index);
+    } else if (piece.isRevealed) {
+      capturePiece(selectedIndex, index);
+    } else {
+      // Tapping a face-down piece only drops the selection, so a slip never flips it
+      setSelectedIndex(null);
     }
-
-    // Otherwise (face-down piece), deselect
-    setSelectedIndex(null);
   };
 
-  // Conditionally render board based on game mode
-  if (match.mode.id === 'classic') {
-    return (
-      <ClassicBoardRenderer
-        board={match.board}
-        selectedIndex={selectedIndex}
-        onCellTap={handleCellTap}
-      />
-    );
-  } else if (match.mode.id === 'three-kingdoms') {
-    return (
-      <IntersectionBoardRenderer
-        board={match.board}
-        factions={match.factions}
-        selectedIndex={selectedIndex}
-        onCellTap={handleCellTap}
-      />
-    );
-  }
+  const last = match.lastAction;
 
-  return null;
+  return (
+    <View style={styles.frame}>
+      <View style={{ width: cols * cell, height: rows * cell }}>
+        <GridLines match={match} cell={cell} />
+
+        {last && (
+          <>
+            <Marker index={last.fromIndex} cols={cols} cell={cell} style={styles.lastFrom} />
+            <Marker index={last.toIndex} cols={cols} cell={cell} style={styles.lastTo} />
+          </>
+        )}
+        {selectedIndex !== null && (
+          <Marker index={selectedIndex} cols={cols} cell={cell} style={styles.selected} />
+        )}
+
+        {last?.captured && (
+          <CapturedPiece
+            key={`captured-${last.captured.id}`}
+            piece={last.captured}
+            color={colorOf(last.captured)}
+            size={pieceSize}
+            {...place(last.toIndex)}
+          />
+        )}
+        {match.board.map(
+          (piece, index) =>
+            piece && (
+              <BoardPiece
+                key={piece.id}
+                piece={piece}
+                color={colorOf(piece)}
+                size={pieceSize}
+                isOnTop={index === last?.toIndex || index === selectedIndex}
+                isSelected={index === selectedIndex}
+                {...place(index)}
+              />
+            )
+        )}
+
+        {match.board.map((piece, index) => {
+          const target = targets.get(index);
+          return (
+            <Pressable
+              key={`tap-${index}`}
+              testID={`cell-${index}`}
+              accessibilityRole="button"
+              accessibilityLabel={describeCell(match, piece, index, cols, target)}
+              onPress={() => handleTap(index)}
+              style={[
+                styles.tapArea,
+                {
+                  width: cell,
+                  height: cell,
+                  left: (index % cols) * cell,
+                  top: Math.floor(index / cols) * cell,
+                },
+              ]}
+            >
+              {target === 'move' && (
+                <View testID={`target-${index}`} style={[styles.moveDot, dot(cell * 0.3)]} />
+              )}
+              {target === 'capture' && (
+                <View testID={`target-${index}`} style={[styles.captureRing, dot(cell * 0.98)]} />
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 };
+
+const dot = (size: number) => ({ width: size, height: size, borderRadius: size / 2 });
+
+function describeCell(
+  match: Match,
+  piece: Piece | null,
+  index: number,
+  cols: number,
+  target?: 'move' | 'capture'
+): string {
+  const where = `第${Math.floor(index / cols) + 1}排第${(index % cols) + 1}個`;
+  const hint = target === 'move' ? '，可以走' : target === 'capture' ? '，可以吃' : '';
+  if (piece === null) return `${where}，空位${hint}`;
+  if (!piece.isRevealed) return `${where}，還沒翻開`;
+  const color = match.factions.find(f => f.id === piece.factionId)!.color;
+  return `${where}，${factionName(color)}${getPieceGlyph(piece)}${hint}`;
+}
+
+interface MarkerProps {
+  index: number;
+  cols: number;
+  cell: number;
+  style: object;
+}
+
+/** Round highlight behind a position */
+const Marker: React.FC<MarkerProps> = ({ index, cols, cell, style }) => (
+  <View
+    style={[
+      styles.marker,
+      dot(cell),
+      { left: (index % cols) * cell, top: Math.floor(index / cols) * cell },
+      style,
+    ]}
+  />
+);
+
+const GridLines: React.FC<{ match: Match; cell: number }> = ({ match, cell }) => {
+  const { rows, cols } = match.mode.gridDimensions;
+  // Crossings: lines run through the middle of the tap areas. Cells: lines run between them.
+  const onCrossings = match.mode.id === 'three-kingdoms';
+  const offset = onCrossings ? cell / 2 : 0;
+  const rowLines = onCrossings ? rows : rows + 1;
+  const colLines = onCrossings ? cols : cols + 1;
+  const lineWidth = (colLines - 1) * cell;
+  const lineHeight = (rowLines - 1) * cell;
+
+  return (
+    <>
+      {Array.from({ length: rowLines }, (_, row) => (
+        <View
+          key={`row-${row}`}
+          style={[
+            styles.line,
+            { left: offset, top: offset + row * cell - 1, width: lineWidth, height: 2 },
+          ]}
+        />
+      ))}
+      {Array.from({ length: colLines }, (_, col) => (
+        <View
+          key={`col-${col}`}
+          style={[
+            styles.line,
+            { top: offset, left: offset + col * cell - 1, height: lineHeight, width: 2 },
+          ]}
+        />
+      ))}
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  frame: {
+    padding: FRAME - 3,
+    borderWidth: 3,
+    borderColor: COLORS.boardFrame,
+    borderRadius: 10,
+    backgroundColor: COLORS.board,
+  },
+  line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.55 },
+  marker: { position: 'absolute' },
+  lastFrom: { backgroundColor: 'rgba(255, 246, 214, 0.55)' },
+  lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.95)' },
+  selected: { backgroundColor: COLORS.select },
+  tapArea: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
+  moveDot: {
+    backgroundColor: COLORS.move,
+    borderWidth: 2,
+    borderColor: COLORS.pieceFace,
+  },
+  captureRing: { borderWidth: 4, borderColor: COLORS.capture },
+});

@@ -23,31 +23,31 @@ import {
  */
 const THREE_KINGDOMS_PIECE_COUNTS = {
   'team-a': {
-    King: 2,    // 2 Generals (將/帥)
-    Guard: 0,   // 0 Advisors
+    King: 2, // 2 Generals (將/帥)
+    Guard: 0, // 0 Advisors
     Minister: 0, // 0 Ministers
-    Rook: 0,    // 0 Rooks
-    Horse: 0,   // 0 Horses
-    Cannon: 0,  // 0 Cannons
-    Pawn: 10,   // 10 Soldiers (兵/卒)
+    Rook: 0, // 0 Rooks
+    Horse: 0, // 0 Horses
+    Cannon: 0, // 0 Cannons
+    Pawn: 10, // 10 Soldiers (兵/卒)
   },
   'team-b': {
-    King: 0,    // 0 Generals (Team B has no Generals)
-    Guard: 2,   // 2 Advisors (士)
+    King: 0, // 0 Generals (Team B has no Generals)
+    Guard: 2, // 2 Advisors (士)
     Minister: 2, // 2 Ministers (相)
-    Rook: 2,    // 2 Rooks (車)
-    Horse: 2,   // 2 Horses (馬)
-    Cannon: 2,  // 2 Cannons (炮)
-    Pawn: 0,    // 0 Soldiers (Team B has no Soldiers)
+    Rook: 2, // 2 Rooks (車)
+    Horse: 2, // 2 Horses (馬)
+    Cannon: 2, // 2 Cannons (炮)
+    Pawn: 0, // 0 Soldiers (Team B has no Soldiers)
   },
   'team-c': {
-    King: 0,    // 0 Generals (Team C has no Generals)
-    Guard: 2,   // 2 Advisors (士)
+    King: 0, // 0 Generals (Team C has no Generals)
+    Guard: 2, // 2 Advisors (士)
     Minister: 2, // 2 Ministers (象)
-    Rook: 2,    // 2 Rooks (車)
-    Horse: 2,   // 2 Horses (馬)
-    Cannon: 2,  // 2 Cannons (包)
-    Pawn: 0,    // 0 Soldiers (Team C has no Soldiers)
+    Rook: 2, // 2 Rooks (車)
+    Horse: 2, // 2 Horses (馬)
+    Cannon: 2, // 2 Cannons (包)
+    Pawn: 0, // 0 Soldiers (Team C has no Soldiers)
   },
 };
 
@@ -93,7 +93,8 @@ function createThreeKingdomsPiecesForFaction(factionId: string): Piece[] {
   const pieces: Piece[] = [];
   let pieceCounter = 1;
 
-  const pieceCounts = THREE_KINGDOMS_PIECE_COUNTS[factionId as keyof typeof THREE_KINGDOMS_PIECE_COUNTS];
+  const pieceCounts =
+    THREE_KINGDOMS_PIECE_COUNTS[factionId as keyof typeof THREE_KINGDOMS_PIECE_COUNTS];
   if (!pieceCounts) {
     throw new Error(`Unknown faction ID: ${factionId}`);
   }
@@ -176,7 +177,7 @@ function createClassicMatch(mode: GameMode): Match {
 /**
  * Create "Four Corners" (四角) layout for Three Kingdoms mode
  * Portrait 5×9 grid: 4 corner blocks (2×4 each), 13 empty center positions
- * 
+ *
  * Grid Layout (Portrait, 5 cols × 9 rows):
  * ◆ ◆ ○ ◆ ◆  ← Row 0 (Top)
  * ◆ ◆ ○ ◆ ◆  ← Row 1
@@ -187,13 +188,11 @@ function createClassicMatch(mode: GameMode): Match {
  * ◆ ◆ ○ ◆ ◆  ← Row 6
  * ◆ ◆ ○ ◆ ◆  ← Row 7
  * ◆ ◆ ○ ◆ ◆  ← Row 8 (Bottom)
- * 
+ *
  * @param pieces - 32 shuffled pieces to distribute into 4 corners
  * @returns Board with pieces in corners (45 elements, 32 pieces + 13 nulls)
  */
 function createFourCornersLayout(pieces: Piece[]): Board {
-  const GRID_COLS = 5;
-  const GRID_ROWS = 9;
   const BOARD_SIZE = 45;
 
   // Initialize board with all nulls
@@ -201,37 +200,53 @@ function createFourCornersLayout(pieces: Piece[]): Board {
 
   // Define corner region indices for Portrait 5×9 grid
   // Index = row * GRID_COLS + col
-  
+
   // Top-Left corner (Rows 0-3, Cols 0-1): 8 pieces
   const topLeft = [
-    0, 1,      // Row 0
-    5, 6,      // Row 1
-    10, 11,    // Row 2
-    15, 16,    // Row 3
+    0,
+    1, // Row 0
+    5,
+    6, // Row 1
+    10,
+    11, // Row 2
+    15,
+    16, // Row 3
   ];
 
   // Top-Right corner (Rows 0-3, Cols 3-4): 8 pieces
   const topRight = [
-    3, 4,      // Row 0
-    8, 9,      // Row 1
-    13, 14,    // Row 2
-    18, 19,    // Row 3
+    3,
+    4, // Row 0
+    8,
+    9, // Row 1
+    13,
+    14, // Row 2
+    18,
+    19, // Row 3
   ];
 
   // Bottom-Left corner (Rows 5-8, Cols 0-1): 8 pieces
   const bottomLeft = [
-    25, 26,    // Row 5
-    30, 31,    // Row 6
-    35, 36,    // Row 7
-    40, 41,    // Row 8
+    25,
+    26, // Row 5
+    30,
+    31, // Row 6
+    35,
+    36, // Row 7
+    40,
+    41, // Row 8
   ];
 
   // Bottom-Right corner (Rows 5-8, Cols 3-4): 8 pieces
   const bottomRight = [
-    28, 29,    // Row 5
-    33, 34,    // Row 6
-    38, 39,    // Row 7
-    43, 44,    // Row 8
+    28,
+    29, // Row 5
+    33,
+    34, // Row 6
+    38,
+    39, // Row 7
+    43,
+    44, // Row 8
   ];
 
   // Combine all corner indices (32 total)

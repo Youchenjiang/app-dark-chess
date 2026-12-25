@@ -3,7 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import { PieceType, Piece, PieceColor } from './types';
+import { PieceType } from './types';
 
 /**
  * Piece ranks (higher number = higher rank)

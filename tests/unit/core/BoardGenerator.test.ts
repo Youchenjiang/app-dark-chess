@@ -12,12 +12,12 @@ describe('BoardGenerator', () => {
     it('should create a match with 32 pieces', () => {
       const match = createInitialMatch();
       expect(match.board.length).toBe(BOARD_SIZE);
-      expect(match.board.filter((p) => p !== null).length).toBe(BOARD_SIZE);
+      expect(match.board.filter(p => p !== null).length).toBe(BOARD_SIZE);
     });
 
     it('should have all pieces face-down initially', () => {
       const match = createInitialMatch();
-      match.board.forEach((piece) => {
+      match.board.forEach(piece => {
         if (piece !== null) {
           expect(piece.isRevealed).toBe(false);
           expect(piece.isDead).toBe(false);
@@ -27,26 +27,26 @@ describe('BoardGenerator', () => {
 
     it('should have exactly 16 red and 16 black pieces', () => {
       const match = createInitialMatch();
-      const redCount = match.board.filter((p) => p?.factionId === 'red').length;
-      const blackCount = match.board.filter((p) => p?.factionId === 'black').length;
+      const redCount = match.board.filter(p => p?.factionId === 'red').length;
+      const blackCount = match.board.filter(p => p?.factionId === 'black').length;
       expect(redCount).toBe(TOTAL_PIECES_PER_COLOR);
       expect(blackCount).toBe(TOTAL_PIECES_PER_COLOR);
     });
 
     it('should have correct piece type distribution for each faction', () => {
       const match = createInitialMatch();
-      const redPieces = match.board.filter((p) => p?.factionId === 'red');
-      const blackPieces = match.board.filter((p) => p?.factionId === 'black');
+      const redPieces = match.board.filter(p => p?.factionId === 'red');
+      const blackPieces = match.board.filter(p => p?.factionId === 'black');
 
       // Check red pieces
       for (const [type, count] of Object.entries(PIECE_COUNTS) as [PieceType, number][]) {
-        const redTypeCount = redPieces.filter((p) => p?.type === type).length;
+        const redTypeCount = redPieces.filter(p => p?.type === type).length;
         expect(redTypeCount).toBe(count);
       }
 
       // Check black pieces
       for (const [type, count] of Object.entries(PIECE_COUNTS) as [PieceType, number][]) {
-        const blackTypeCount = blackPieces.filter((p) => p?.type === type).length;
+        const blackTypeCount = blackPieces.filter(p => p?.type === type).length;
         expect(blackTypeCount).toBe(count);
       }
     });
@@ -66,7 +66,7 @@ describe('BoardGenerator', () => {
 
     it('should have unique piece IDs', () => {
       const match = createInitialMatch();
-      const ids = match.board.map((p) => p?.id).filter((id) => id !== undefined) as string[];
+      const ids = match.board.map(p => p?.id).filter(id => id !== undefined) as string[];
       const uniqueIds = new Set(ids);
       expect(uniqueIds.size).toBe(ids.length);
     });
@@ -75,15 +75,6 @@ describe('BoardGenerator', () => {
       const match1 = createInitialMatch();
       const match2 = createInitialMatch();
 
-      // Get first 5 piece types from each match
-      const types1 = match1.board.slice(0, 5).map((p) => p?.type);
-      const types2 = match2.board.slice(0, 5).map((p) => p?.type);
-
-      // Should be very unlikely to have same first 5 pieces in same order
-      // (Not 100% guaranteed due to randomness, but highly unlikely)
-      const same = types1.every((t, i) => t === types2[i]);
-      // We allow for the rare case where they are the same
-      // This test is more about verifying shuffle exists than guaranteeing randomness
       expect(match1.board).not.toBe(match2.board); // Different instances
     });
   });
@@ -98,12 +89,12 @@ describe('BoardGenerator', () => {
 
     it('should have exactly 32 pieces (12 Team A + 10 Team B + 10 Team C)', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
-      const pieces = match.board.filter((p) => p !== null);
+      const pieces = match.board.filter(p => p !== null);
       expect(pieces.length).toBe(32);
 
-      const teamA = pieces.filter((p) => p?.factionId === 'team-a');
-      const teamB = pieces.filter((p) => p?.factionId === 'team-b');
-      const teamC = pieces.filter((p) => p?.factionId === 'team-c');
+      const teamA = pieces.filter(p => p?.factionId === 'team-a');
+      const teamB = pieces.filter(p => p?.factionId === 'team-b');
+      const teamC = pieces.filter(p => p?.factionId === 'team-c');
 
       expect(teamA.length).toBe(12);
       expect(teamB.length).toBe(10);
@@ -112,16 +103,16 @@ describe('BoardGenerator', () => {
 
     it('should have Team A (Green) with ONLY 2 Generals + 10 Soldiers', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
-      const teamAPieces = match.board.filter((p) => p?.factionId === 'team-a');
+      const teamAPieces = match.board.filter(p => p?.factionId === 'team-a');
 
       // Count piece types
-      const generals = teamAPieces.filter((p) => p?.type === 'King').length;
-      const soldiers = teamAPieces.filter((p) => p?.type === 'Pawn').length;
-      const advisors = teamAPieces.filter((p) => p?.type === 'Guard').length;
-      const ministers = teamAPieces.filter((p) => p?.type === 'Minister').length;
-      const rooks = teamAPieces.filter((p) => p?.type === 'Rook').length;
-      const horses = teamAPieces.filter((p) => p?.type === 'Horse').length;
-      const cannons = teamAPieces.filter((p) => p?.type === 'Cannon').length;
+      const generals = teamAPieces.filter(p => p?.type === 'King').length;
+      const soldiers = teamAPieces.filter(p => p?.type === 'Pawn').length;
+      const advisors = teamAPieces.filter(p => p?.type === 'Guard').length;
+      const ministers = teamAPieces.filter(p => p?.type === 'Minister').length;
+      const rooks = teamAPieces.filter(p => p?.type === 'Rook').length;
+      const horses = teamAPieces.filter(p => p?.type === 'Horse').length;
+      const cannons = teamAPieces.filter(p => p?.type === 'Cannon').length;
 
       expect(generals).toBe(2);
       expect(soldiers).toBe(10);
@@ -134,16 +125,16 @@ describe('BoardGenerator', () => {
 
     it('should have Team B (Red) with ONLY 2 of each support piece type (no Generals, no Soldiers)', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
-      const teamBPieces = match.board.filter((p) => p?.factionId === 'team-b');
+      const teamBPieces = match.board.filter(p => p?.factionId === 'team-b');
 
       // Count piece types
-      const generals = teamBPieces.filter((p) => p?.type === 'King').length;
-      const soldiers = teamBPieces.filter((p) => p?.type === 'Pawn').length;
-      const advisors = teamBPieces.filter((p) => p?.type === 'Guard').length;
-      const ministers = teamBPieces.filter((p) => p?.type === 'Minister').length;
-      const rooks = teamBPieces.filter((p) => p?.type === 'Rook').length;
-      const horses = teamBPieces.filter((p) => p?.type === 'Horse').length;
-      const cannons = teamBPieces.filter((p) => p?.type === 'Cannon').length;
+      const generals = teamBPieces.filter(p => p?.type === 'King').length;
+      const soldiers = teamBPieces.filter(p => p?.type === 'Pawn').length;
+      const advisors = teamBPieces.filter(p => p?.type === 'Guard').length;
+      const ministers = teamBPieces.filter(p => p?.type === 'Minister').length;
+      const rooks = teamBPieces.filter(p => p?.type === 'Rook').length;
+      const horses = teamBPieces.filter(p => p?.type === 'Horse').length;
+      const cannons = teamBPieces.filter(p => p?.type === 'Cannon').length;
 
       expect(generals).toBe(0);
       expect(soldiers).toBe(0);
@@ -156,16 +147,16 @@ describe('BoardGenerator', () => {
 
     it('should have Team C (Black) with same distribution as Team B', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
-      const teamCPieces = match.board.filter((p) => p?.factionId === 'team-c');
+      const teamCPieces = match.board.filter(p => p?.factionId === 'team-c');
 
       // Count piece types
-      const generals = teamCPieces.filter((p) => p?.type === 'King').length;
-      const soldiers = teamCPieces.filter((p) => p?.type === 'Pawn').length;
-      const advisors = teamCPieces.filter((p) => p?.type === 'Guard').length;
-      const ministers = teamCPieces.filter((p) => p?.type === 'Minister').length;
-      const rooks = teamCPieces.filter((p) => p?.type === 'Rook').length;
-      const horses = teamCPieces.filter((p) => p?.type === 'Horse').length;
-      const cannons = teamCPieces.filter((p) => p?.type === 'Cannon').length;
+      const generals = teamCPieces.filter(p => p?.type === 'King').length;
+      const soldiers = teamCPieces.filter(p => p?.type === 'Pawn').length;
+      const advisors = teamCPieces.filter(p => p?.type === 'Guard').length;
+      const ministers = teamCPieces.filter(p => p?.type === 'Minister').length;
+      const rooks = teamCPieces.filter(p => p?.type === 'Rook').length;
+      const horses = teamCPieces.filter(p => p?.type === 'Horse').length;
+      const cannons = teamCPieces.filter(p => p?.type === 'Cannon').length;
 
       expect(generals).toBe(0);
       expect(soldiers).toBe(0);
@@ -178,7 +169,7 @@ describe('BoardGenerator', () => {
 
     it('should have 13 empty positions (45 - 32)', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
-      const emptyPositions = match.board.filter((p) => p === null);
+      const emptyPositions = match.board.filter(p => p === null);
       expect(emptyPositions.length).toBe(13);
     });
   });

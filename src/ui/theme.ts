@@ -1,0 +1,35 @@
+/**
+ * Shared colours for the wooden, minimalist look
+ */
+
+import { FactionColor } from '../core/types';
+
+export const COLORS = {
+  background: '#F3E7D3',
+  surface: '#FFFAF1',
+  line: '#D9C6A5',
+  text: '#3B2A1A',
+  textMuted: '#7B664D',
+  accent: '#8A4B1F',
+  accentText: '#FFF6E6',
+  warning: '#B4530A',
+
+  boardFrame: '#7A4A21',
+  board: '#E6BE85',
+  boardLine: '#8C5A2B',
+
+  pieceFace: '#FBEFD6',
+  pieceBack: '#A5692F',
+  pieceBackRing: '#D9A566',
+
+  select: '#F2A900',
+  move: '#2F7D5B',
+  capture: '#D23B2E',
+};
+
+/** Ink for each faction. Always shown together with the faction's name, never colour alone. */
+export const FACTION_INK: Record<FactionColor, string> = {
+  green: '#1F7A3A',
+  red: '#C02A21',
+  black: '#262321',
+};

@@ -4,14 +4,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import {
-  Match,
-  ValidationResult,
-  WinResult,
-  LegalMoveSet,
-  Piece,
-  RuleSet,
-} from '../types';
+import { Match, ValidationResult, WinResult, LegalMoveSet, Piece, RuleSet } from '../types';
 import { isCannonCapture } from '../rules';
 
 /**
@@ -63,7 +56,7 @@ export class ThreeKingdomsRules implements RuleSet {
 
     const currentFactionId = match.activeFactions[match.currentFactionIndex];
     if (fromPiece.factionId !== currentFactionId) {
-      return { isValid: false, error: 'Not current faction\'s turn' };
+      return { isValid: false, error: "Not current faction's turn" };
     }
 
     if (match.board[toIndex] !== null) {
@@ -88,26 +81,26 @@ export class ThreeKingdomsRules implements RuleSet {
     toIndex: number
   ): boolean {
     const adjacentIndices = this.getAdjacentIndices(fromIndex, TK_BOARD_SIZE);
-    
+
     switch (piece.type) {
       case 'King': // General (將/帥) - infinite straight movement like Rook
         return this.isInfiniteStraitMove(fromIndex, toIndex, board);
-      
+
       case 'Minister': // Minister (相/象) - jump 2 diagonals WITHOUT blocking
         return this.isMinisterJump(fromIndex, toIndex);
-      
+
       case 'Horse': // Horse (馬) - L-shape WITHOUT blocking
         return this.isHorseMove(fromIndex, toIndex);
-      
+
       case 'Rook': // Rook (車) - infinite straight
         return this.isInfiniteStraitMove(fromIndex, toIndex, board);
-      
+
       case 'Guard': // Guard (士) - one step DIAGONAL (Army Chess style)
         return this.isOneDiagonalStep(fromIndex, toIndex);
-      
+
       case 'Cannon': // Cannon (炮) - infinite straight (FR-023); capture needs a screen
         return this.isInfiniteStraitMove(fromIndex, toIndex, board);
-      
+
       case 'Pawn': // Pawn (兵/卒) - one step orthogonal
       default:
         // Standard adjacent move (orthogonal)
@@ -126,17 +119,17 @@ export class ThreeKingdomsRules implements RuleSet {
     if (!this.isInStraightLine(fromIndex, toIndex)) {
       return false;
     }
-    
+
     // Check if path is clear
     const { row: fromRow, col: fromCol } = this.indexToRowCol(fromIndex);
     const { row: toRow, col: toCol } = this.indexToRowCol(toIndex);
-    
-    const rowStep = fromRow === toRow ? 0 : (toRow > fromRow ? 1 : -1);
-    const colStep = fromCol === toCol ? 0 : (toCol > fromCol ? 1 : -1);
-    
+
+    const rowStep = fromRow === toRow ? 0 : toRow > fromRow ? 1 : -1;
+    const colStep = fromCol === toCol ? 0 : toCol > fromCol ? 1 : -1;
+
     let currentRow = fromRow + rowStep;
     let currentCol = fromCol + colStep;
-    
+
     while (currentRow !== toRow || currentCol !== toCol) {
       const index = this.rowColToIndex(currentRow, currentCol);
       if (board[index] !== null) {
@@ -145,7 +138,7 @@ export class ThreeKingdomsRules implements RuleSet {
       currentRow += rowStep;
       currentCol += colStep;
     }
-    
+
     return true;
   }
 
@@ -155,10 +148,10 @@ export class ThreeKingdomsRules implements RuleSet {
   private isMinisterJump(fromIndex: number, toIndex: number): boolean {
     const { row: fromRow, col: fromCol } = this.indexToRowCol(fromIndex);
     const { row: toRow, col: toCol } = this.indexToRowCol(toIndex);
-    
+
     const rowDiff = Math.abs(toRow - fromRow);
     const colDiff = Math.abs(toCol - fromCol);
-    
+
     // Must be exactly 2 steps diagonal
     return rowDiff === 2 && colDiff === 2;
   }
@@ -169,10 +162,10 @@ export class ThreeKingdomsRules implements RuleSet {
   private isHorseMove(fromIndex: number, toIndex: number): boolean {
     const { row: fromRow, col: fromCol } = this.indexToRowCol(fromIndex);
     const { row: toRow, col: toCol } = this.indexToRowCol(toIndex);
-    
+
     const rowDiff = Math.abs(toRow - fromRow);
     const colDiff = Math.abs(toCol - fromCol);
-    
+
     // L-shape: (2,1) or (1,2)
     return (rowDiff === 2 && colDiff === 1) || (rowDiff === 1 && colDiff === 2);
   }
@@ -183,10 +176,10 @@ export class ThreeKingdomsRules implements RuleSet {
   private isOneDiagonalStep(fromIndex: number, toIndex: number): boolean {
     const { row: fromRow, col: fromCol } = this.indexToRowCol(fromIndex);
     const { row: toRow, col: toCol } = this.indexToRowCol(toIndex);
-    
+
     const rowDiff = Math.abs(toRow - fromRow);
     const colDiff = Math.abs(toCol - fromCol);
-    
+
     // Must be exactly 1 step diagonal
     return rowDiff === 1 && colDiff === 1;
   }
@@ -221,7 +214,7 @@ export class ThreeKingdomsRules implements RuleSet {
 
     const currentFactionId = match.activeFactions[match.currentFactionIndex];
     if (attacker.factionId !== currentFactionId) {
-      return { isValid: false, error: 'Not current faction\'s turn' };
+      return { isValid: false, error: "Not current faction's turn" };
     }
 
     const target = match.board[toIndex];
@@ -273,23 +266,23 @@ export class ThreeKingdomsRules implements RuleSet {
     toIndex: number
   ): boolean {
     const adjacentIndices = this.getAdjacentIndices(fromIndex, TK_BOARD_SIZE);
-    
+
     switch (piece.type) {
       case 'King': // General - infinite straight capture
         return this.isInfiniteStraitMove(fromIndex, toIndex, board);
-      
+
       case 'Minister': // Minister - 2 diagonal jump capture
         return this.isMinisterJump(fromIndex, toIndex);
-      
+
       case 'Horse': // Horse - L-shape capture
         return this.isHorseMove(fromIndex, toIndex);
-      
+
       case 'Rook': // Rook - infinite straight capture
         return this.isInfiniteStraitMove(fromIndex, toIndex, board);
-      
+
       case 'Guard': // Guard - one step diagonal capture
         return this.isOneDiagonalStep(fromIndex, toIndex);
-      
+
       case 'Pawn': // Pawn - adjacent only
       default:
         return adjacentIndices.includes(toIndex);
@@ -316,7 +309,7 @@ export class ThreeKingdomsRules implements RuleSet {
       const totalOpponentPieces = match.factions
         .filter(f => f.id !== factionId)
         .reduce((sum, f) => sum + f.pieceCount, 0);
-      
+
       if (capturedByThisFaction.length >= totalOpponentPieces) {
         return { hasEnded: true, winner: factionId, reason: 'capture-all' };
       }
@@ -335,7 +328,7 @@ export class ThreeKingdomsRules implements RuleSet {
         // The game continues with remaining factions
         const currentFactionId = match.activeFactions[match.currentFactionIndex];
         const remainingFactions = match.activeFactions.filter(id => id !== currentFactionId);
-        
+
         if (remainingFactions.length === 1) {
           return { hasEnded: true, winner: remainingFactions[0], reason: 'stalemate' };
         }
@@ -409,7 +402,7 @@ export class ThreeKingdomsRules implements RuleSet {
   /**
    * Get adjacent indices for a given position (9x5 grid)
    */
-  getAdjacentIndices(index: number, boardSize: number): number[] {
+  getAdjacentIndices(index: number, _boardSize: number): number[] {
     if (!this.isValidIndex(index)) {
       return [];
     }
@@ -444,7 +437,7 @@ export class ThreeKingdomsRules implements RuleSet {
    * Check if attacker piece can capture target piece
    * Three Kingdoms: NO rank hierarchy (any piece can capture any piece)
    */
-  canPieceCapture(attacker: Piece, target: Piece): boolean {
+  canPieceCapture(attacker: Piece, _target: Piece): boolean {
     // Cannon ignores rank (handled separately in validateCapture)
     if (isCannonCapture(attacker.type)) {
       return true;
@@ -487,7 +480,7 @@ export class ThreeKingdomsRules implements RuleSet {
     }
     const { row: row1, col: col1 } = this.indexToRowCol(index1);
     const { row: row2, col: col2 } = this.indexToRowCol(index2);
-    
+
     // Same row or same column
     return row1 === row2 || col1 === col2;
   }
@@ -502,14 +495,14 @@ export class ThreeKingdomsRules implements RuleSet {
   ): boolean {
     const { row: fromRow, col: fromCol } = this.indexToRowCol(cannonIndex);
     const { row: toRow, col: toCol } = this.indexToRowCol(targetIndex);
-    
-    const rowStep = fromRow === toRow ? 0 : (toRow > fromRow ? 1 : -1);
-    const colStep = fromCol === toCol ? 0 : (toCol > fromCol ? 1 : -1);
-    
+
+    const rowStep = fromRow === toRow ? 0 : toRow > fromRow ? 1 : -1;
+    const colStep = fromCol === toCol ? 0 : toCol > fromCol ? 1 : -1;
+
     let count = 0;
     let currentRow = fromRow + rowStep;
     let currentCol = fromCol + colStep;
-    
+
     while (currentRow !== toRow || currentCol !== toCol) {
       const index = this.rowColToIndex(currentRow, currentCol);
       if (board[index] !== null) {
@@ -518,7 +511,7 @@ export class ThreeKingdomsRules implements RuleSet {
       currentRow += rowStep;
       currentCol += colStep;
     }
-    
+
     return count === 1;
   }
 }

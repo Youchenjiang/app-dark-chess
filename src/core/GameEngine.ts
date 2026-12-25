@@ -3,14 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import {
-  Match,
-  ValidationResult,
-  WinResult,
-  LegalMoveSet,
-  LastAction,
-  EndReason,
-} from './types';
+import { Match, ValidationResult, WinResult, LegalMoveSet, LastAction, EndReason } from './types';
 
 /** Moves without a capture before a Three Kingdoms match is drawn */
 export const DRAW_COUNTER_START = 60;
@@ -56,8 +49,8 @@ function assignFactions(match: Match, flippedFactionId: string): Record<number, 
 
   const unassigned = Object.keys(map)
     .map(Number)
-    .filter((player) => map[player] === null);
-  const remaining = match.factions.map((f) => f.id).filter((id) => !isTaken(id));
+    .filter(player => map[player] === null);
+  const remaining = match.factions.map(f => f.id).filter(id => !isTaken(id));
 
   if (unassigned.length === 1 && remaining.length === 1) {
     map[unassigned[0]] = remaining[0];
@@ -131,7 +124,7 @@ function finishAction(match: Match, action: LastAction): Match {
   // A player with no legal action at all is out (classic: the opponent wins at once)
   while (next.status === 'in-progress' && !hasAnyAction(next)) {
     const stuckFactionId = next.activeFactions[next.currentFactionIndex];
-    const activeFactions = next.activeFactions.filter((id) => id !== stuckFactionId);
+    const activeFactions = next.activeFactions.filter(id => id !== stuckFactionId);
     next = {
       ...next,
       activeFactions,
@@ -173,7 +166,7 @@ export function executeFlip(match: Match, pieceIndex: number): Match {
   if (match.status === 'waiting-first-flip') {
     // Flips that pick sides do not use up the draw counter
     const playerFactionMap = assignFactions(match, piece.factionId);
-    const allAssigned = Object.values(playerFactionMap).every((id) => id !== null);
+    const allAssigned = Object.values(playerFactionMap).every(id => id !== null);
     next = {
       ...next,
       playerFactionMap,
@@ -254,7 +247,7 @@ export function executeCapture(match: Match, fromIndex: number, toIndex: number)
   board[fromIndex] = null;
 
   // A faction with no pieces left (face-down ones count) is out
-  const isWipedOut = !board.some((p) => p !== null && p.factionId === captured.factionId);
+  const isWipedOut = !board.some(p => p !== null && p.factionId === captured.factionId);
 
   return finishAction(
     {
@@ -265,7 +258,7 @@ export function executeCapture(match: Match, fromIndex: number, toIndex: number)
         [piece.factionId]: [...match.capturedByFaction[piece.factionId], captured],
       },
       activeFactions: isWipedOut
-        ? match.activeFactions.filter((id) => id !== captured.factionId)
+        ? match.activeFactions.filter(id => id !== captured.factionId)
         : match.activeFactions,
       movesWithoutCapture: match.movesWithoutCapture === null ? null : DRAW_COUNTER_START,
     },

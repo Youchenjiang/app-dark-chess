@@ -1,10 +1,9 @@
 /**
- * Toast - Floating toast notification component
- * Displays error messages at the bottom of screen without blocking content
+ * Toast - Short message near the bottom that goes away by itself
  */
 
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text } from 'react-native';
 
 interface ToastProps {
   message: string;
@@ -12,66 +11,38 @@ interface ToastProps {
   duration?: number;
 }
 
-export const Toast: React.FC<ToastProps> = ({ message, onDismiss, duration = 3000 }) => {
-  const opacity = React.useRef(new Animated.Value(0)).current;
+export const Toast: React.FC<ToastProps> = ({ message, onDismiss, duration = 2000 }) => {
+  const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Fade in
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-
-    // Auto dismiss after duration
-    const timer = setTimeout(() => {
-      // Fade out
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start(() => {
-        onDismiss();
-      });
-    }, duration);
-
+    const fade = (toValue: number) =>
+      Animated.timing(opacity, { toValue, duration: 150, useNativeDriver: true });
+    fade(1).start();
+    const timer = setTimeout(() => fade(0).start(onDismiss), duration);
     return () => clearTimeout(timer);
   }, [message, duration, opacity, onDismiss]);
 
   return (
-    <Animated.View style={[styles.toastContainer, { opacity }]}>
-      <View style={styles.toast}>
-        <Text style={styles.toastText}>{message}</Text>
-      </View>
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      pointerEvents="none"
+      style={[styles.toast, { opacity }]}
+    >
+      <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  toastContainer: {
-    position: 'absolute',
-    bottom: 80,
-    left: 20,
-    right: 20,
-    alignItems: 'center',
-    zIndex: 9999,
-  },
   toast: {
-    backgroundColor: 'rgba(198, 40, 40, 0.95)', // Semi-transparent dark red
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 8,
-    maxWidth: '90%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 8,
+    position: 'absolute',
+    bottom: 76,
+    alignSelf: 'center',
+    maxWidth: '88%',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 22,
+    backgroundColor: 'rgba(45, 30, 16, 0.94)',
   },
-  toastText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
+  text: { color: '#FFFFFF', fontSize: 15, textAlign: 'center' },
 });

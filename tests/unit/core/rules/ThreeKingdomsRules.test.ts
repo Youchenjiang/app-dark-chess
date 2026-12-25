@@ -15,7 +15,7 @@ describe('ThreeKingdomsRules', () => {
 
   beforeEach(() => {
     tkRules = new ThreeKingdomsRules();
-    
+
     // Create test GameMode
     testMode = {
       id: 'three-kingdoms',
@@ -207,7 +207,7 @@ describe('ThreeKingdomsRules', () => {
       // Simulate that Team A and Team C have been eliminated, only Team B remains
       match.activeFactions = ['team-b'];
       match.currentFactionIndex = 0; // Team B's turn (only one left)
-      
+
       match.board[10] = createPiece('team-b-pawn', 'Pawn', 'team-b');
       match.board[11] = null; // Team B has legal moves
 
@@ -349,13 +349,13 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Guard at index 22 (row=4, col=2) - center
       match.board[22] = createPiece('team-a-guard', 'Guard', 'team-a');
-      
+
       // Diagonal positions from 22: (3,1)=16, (3,3)=18, (5,1)=26, (5,3)=28
       // Orthogonal positions from 22: (3,2)=17, (4,1)=21, (4,3)=23, (5,2)=27
-      
+
       // Empty diagonal target (5,3) = index 28
       match.board[28] = null;
       // Empty orthogonal target (5,2) = index 27
@@ -374,15 +374,15 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Minister at (4, 2) - center (index = 4*5+2 = 22)
       match.board[22] = createPiece('team-a-minister', 'Minister', 'team-a');
-      
+
       // Place obstacle between Minister and target (blocking position for Classic, but NOT for Army Chess)
       // Target: (2, 0) - index = 2*5+0 = 10 (2 diagonal steps up-left)
       // Blocking position would be (3, 1) - index = 3*5+1 = 16 (in Classic, this would block)
       match.board[16] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Empty target
       match.board[10] = null;
 
@@ -395,15 +395,15 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Horse at (4, 2) - center (index = 4*5+2 = 22)
       match.board[22] = createPiece('team-a-horse', 'Horse', 'team-a');
-      
+
       // Place obstacle in the "pivot" position (would block in Classic Chess)
       // Target: (3, 0) - index = 3*5+0 = 15 (L-shape: 1 up, 2 left)
       // Pivot position would be (4, 1) or (3, 2) - index 21 or 17 (in Classic, this would block)
       match.board[21] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Empty target
       match.board[15] = null;
 
@@ -416,15 +416,15 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place General at (4, 2) - center (index 22)
       match.board[22] = createPiece('team-a-king', 'King', 'team-a'); // General = King type
-      
+
       // Place obstacle between General and target
       // Target: (0, 2) - index 2 (4 steps up)
       // Blocking position: (2, 2) - index 12 (in the path)
       match.board[12] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Empty target
       match.board[2] = null;
 
@@ -438,15 +438,15 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Rook at (4, 2) - center (index 22)
       match.board[22] = createPiece('team-a-rook', 'Rook', 'team-a');
-      
+
       // Place obstacle between Rook and target
       // Target: (4, 0) - index 20 (2 steps left)
       // Blocking position: (4, 1) - index 21 (in the path)
       match.board[21] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Empty target
       match.board[20] = null;
 
@@ -460,14 +460,14 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Cannon at (4, 2) - center (index 22)
       match.board[22] = createPiece('team-a-cannon', 'Cannon', 'team-a');
-      
+
       // Place exactly one screen between Cannon and target
       // Target: (4, 4) - index 24 (2 steps right, enemy piece)
       match.board[24] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Screen: (4, 3) - index 23 (1 step right)
       match.board[23] = createPiece('team-c-pawn', 'Pawn', 'team-c');
 
@@ -480,10 +480,10 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Cannon at (4, 2) - center (index 22)
       match.board[22] = createPiece('team-a-cannon', 'Cannon', 'team-a');
-      
+
       // Place adjacent enemy (no screen)
       // Target: (4, 3) - index 23 (1 step right, adjacent)
       match.board[23] = createPiece('team-b-pawn', 'Pawn', 'team-b');
@@ -498,14 +498,14 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Cannon at (4, 0) - index 20
       match.board[20] = createPiece('team-a-cannon', 'Cannon', 'team-a');
-      
+
       // Place two screens between Cannon and target
       // Target: (4, 4) - index 24 (4 steps right, enemy piece)
       match.board[24] = createPiece('team-b-pawn', 'Pawn', 'team-b');
-      
+
       // Screen 1: (4, 1) - index 21
       match.board[21] = createPiece('team-c-pawn', 'Pawn', 'team-c');
       // Screen 2: (4, 3) - index 23
@@ -521,14 +521,14 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Minister at (4, 2) - center (index = 4*5+2 = 22)
       match.board[22] = createPiece('team-a-minister', 'Minister', 'team-a');
-      
+
       // Place obstacle in diagonal path (would block in Classic)
       // Blocking position: (3, 1) - index = 3*5+1 = 16
       match.board[16] = createPiece('team-c-pawn', 'Pawn', 'team-c');
-      
+
       // Place enemy at 2-diagonal target (2, 0) - index = 2*5+0 = 10
       match.board[10] = createPiece('team-b-pawn', 'Pawn', 'team-b');
 
@@ -541,14 +541,14 @@ describe('ThreeKingdomsRules', () => {
       const match = createTestMatch();
       match.playerFactionMap = { 0: 'team-a', 1: 'team-b', 2: 'team-c' };
       match.currentPlayerIndex = 0;
-      
+
       // Place Horse at (4, 2) - center (index = 4*5+2 = 22)
       match.board[22] = createPiece('team-a-horse', 'Horse', 'team-a');
-      
+
       // Place obstacle in "pivot" position (would block in Classic)
       // Pivot: (4, 1) - index = 4*5+1 = 21
       match.board[21] = createPiece('team-c-pawn', 'Pawn', 'team-c');
-      
+
       // Place enemy at L-shape target (3, 0) - index = 3*5+0 = 15
       match.board[15] = createPiece('team-b-pawn', 'Pawn', 'team-b');
 

@@ -4,21 +4,13 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import {
-  Match,
-  ValidationResult,
-  WinResult,
-  LegalMoveSet,
-  Piece,
-  RuleSet,
-} from '../types';
+import { Match, ValidationResult, WinResult, LegalMoveSet, Piece, RuleSet } from '../types';
 import {
   isValidIndex,
   isAdjacent,
   hasExactlyOneScreen,
   isInStraightLine,
   getStraightLineIndices,
-  BOARD_SIZE,
   indexToRowCol,
 } from '../boardUtils';
 import {
@@ -70,7 +62,7 @@ export class ClassicRules implements RuleSet {
     // Check if it's the current faction's turn
     const currentFactionId = match.activeFactions[match.currentFactionIndex];
     if (fromPiece.factionId !== currentFactionId) {
-      return { isValid: false, error: 'Not current faction\'s turn' };
+      return { isValid: false, error: "Not current faction's turn" };
     }
 
     if (!isAdjacent(fromIndex, toIndex)) {
@@ -114,7 +106,7 @@ export class ClassicRules implements RuleSet {
 
     const currentFactionId = match.activeFactions[match.currentFactionIndex];
     if (attacker.factionId !== currentFactionId) {
-      return { isValid: false, error: 'Not current faction\'s turn' };
+      return { isValid: false, error: "Not current faction's turn" };
     }
 
     const target = match.board[toIndex];
@@ -199,7 +191,7 @@ export class ClassicRules implements RuleSet {
    * Check if game should end in a draw
    * Classic mode has no draw condition
    */
-  checkDrawCondition(match: Match): boolean {
+  checkDrawCondition(_match: Match): boolean {
     return false; // Classic mode has no draw counter
   }
 
@@ -275,7 +267,7 @@ export class ClassicRules implements RuleSet {
   /**
    * Get adjacent indices for a given position (8x4 grid)
    */
-  getAdjacentIndices(index: number, boardSize: number): number[] {
+  getAdjacentIndices(index: number, _boardSize: number): number[] {
     if (!isValidIndex(index)) {
       return [];
     }

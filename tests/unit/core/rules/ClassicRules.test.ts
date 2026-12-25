@@ -14,7 +14,7 @@ describe('ClassicRules', () => {
 
   beforeEach(() => {
     classicRules = new ClassicRules();
-    
+
     // Create test GameMode
     testMode = {
       id: 'classic',
@@ -110,13 +110,13 @@ describe('ClassicRules', () => {
       expect(result).toEqual({ isValid: false, error: 'Piece not revealed' });
     });
 
-    it('should reject move when not current faction\'s turn', () => {
+    it("should reject move when not current faction's turn", () => {
       const match = createTestMatch();
       match.currentFactionIndex = 0; // Red's turn
       match.board[10] = createPiece('black-pawn-1', 'Pawn', 'black'); // Black piece
 
       const result = classicRules.validateMove(match, 10, 11);
-      expect(result).toEqual({ isValid: false, error: 'Not current faction\'s turn' });
+      expect(result).toEqual({ isValid: false, error: "Not current faction's turn" });
     });
 
     it('should reject move to non-adjacent cell', () => {
@@ -242,7 +242,7 @@ describe('ClassicRules', () => {
       for (let i = 0; i < 32; i++) {
         match.board[i] = createPiece(`filler-${i}`, 'Guard', 'black');
       }
-      
+
       match.board[10] = createPiece('red-king', 'King', 'red'); // Row 2, Col 2
       // Adjacent cells are all black Pawns (King CANNOT capture Pawns, special rule!)
       match.board[6] = createPiece('black-pawn-up', 'Pawn', 'black'); // Up

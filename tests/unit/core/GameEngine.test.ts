@@ -170,7 +170,7 @@ describe('GameEngine', () => {
     it('should reject move to non-adjacent cell', () => {
       // Ensure index 8 is empty first
       inProgressMatch.board[8] = null;
-      
+
       const result = validateMove(inProgressMatch, 0, 8); // Not adjacent (different row)
       expect(result.isValid).toBe(false);
       expect(result.error).toBe('Destination not adjacent');
@@ -389,7 +389,7 @@ describe('GameEngine', () => {
       // Note: This test uses getLegalMoves to validate Cannon capture
       // since validateCapture rejects adjacent captures by design
       const legalMoves = getLegalMoves(inProgressMatch);
-      const cannonCapture = legalMoves.captures.find((c) => c.fromIndex === 0 && c.toIndex === 2);
+      const cannonCapture = legalMoves.captures.find(c => c.fromIndex === 0 && c.toIndex === 2);
 
       expect(cannonCapture).toBeDefined();
     });
@@ -432,7 +432,7 @@ describe('GameEngine', () => {
       };
 
       const legalMoves = getLegalMoves(inProgressMatch);
-      const cannonCapture = legalMoves.captures.find((c) => c.fromIndex === 0 && c.toIndex === 3);
+      const cannonCapture = legalMoves.captures.find(c => c.fromIndex === 0 && c.toIndex === 3);
 
       expect(cannonCapture).toBeUndefined();
     });
@@ -561,7 +561,7 @@ describe('GameEngine', () => {
       const legalMoves = getLegalMoves(inProgressMatch);
 
       // Should find capture
-      const capture = legalMoves.captures.find((c) => c.fromIndex === 0 && c.toIndex === 1);
+      const capture = legalMoves.captures.find(c => c.fromIndex === 0 && c.toIndex === 1);
       expect(capture).toBeDefined();
     });
 
@@ -621,7 +621,7 @@ describe('GameEngine', () => {
 
       // Red pawn cannot capture rooks (rank too low) and has no empty adjacent cells
       // No face-down pieces to flip
-      
+
       const result = checkWinCondition(stalemateMatch);
 
       expect(result.hasEnded).toBe(true);
@@ -736,7 +736,7 @@ describe('GameEngine', () => {
 
     it('should assign Player 0 to flipped faction on first flip', () => {
       // Find a piece and flip it
-      const firstPieceIndex = tkMatch.board.findIndex((p) => p !== null)!;
+      const firstPieceIndex = tkMatch.board.findIndex(p => p !== null)!;
       const flippedPiece = tkMatch.board[firstPieceIndex]!;
 
       const newMatch = executeFlip(tkMatch, firstPieceIndex);
@@ -754,7 +754,7 @@ describe('GameEngine', () => {
 
     it('should NOT assign player if flipped faction already taken', () => {
       // Player 0 flips a piece
-      const firstPieceIndex = tkMatch.board.findIndex((p) => p !== null)!;
+      const firstPieceIndex = tkMatch.board.findIndex(p => p !== null)!;
       const firstPiece = tkMatch.board[firstPieceIndex]!;
       let currentMatch = executeFlip(tkMatch, firstPieceIndex);
 
@@ -763,7 +763,7 @@ describe('GameEngine', () => {
 
       // Player 1 tries to flip a piece of the SAME faction
       const sameFactory = currentMatch.board.findIndex(
-        (p) => p !== null && !p.isRevealed && p.factionId === firstPiece.factionId
+        p => p !== null && !p.isRevealed && p.factionId === firstPiece.factionId
       );
 
       if (sameFactory !== -1) {
@@ -778,14 +778,14 @@ describe('GameEngine', () => {
 
     it('should auto-assign remaining faction and transition to in-progress when 2 factions chosen', () => {
       // Player 0 flips first piece (team-a)
-      const teamAPieceIdx = tkMatch.board.findIndex((p) => p !== null && p.factionId === 'team-a')!;
+      const teamAPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-a')!;
       let currentMatch = executeFlip(tkMatch, teamAPieceIdx);
       expect(currentMatch.playerFactionMap[0]).toBe('team-a');
       expect(currentMatch.status).toBe('waiting-first-flip');
 
       // Player 1 flips second piece (team-b)
       const teamBPieceIdx = currentMatch.board.findIndex(
-        (p) => p !== null && !p.isRevealed && p.factionId === 'team-b'
+        p => p !== null && !p.isRevealed && p.factionId === 'team-b'
       );
       if (teamBPieceIdx !== -1) {
         currentMatch = executeFlip(currentMatch, teamBPieceIdx);
@@ -807,17 +807,17 @@ describe('GameEngine', () => {
 
     it('should rotate player index correctly during assignment phase', () => {
       // Player 0 flips
-      const firstIdx = tkMatch.board.findIndex((p) => p !== null)!;
+      const firstIdx = tkMatch.board.findIndex(p => p !== null)!;
       let currentMatch = executeFlip(tkMatch, firstIdx);
       expect(currentMatch.currentPlayerIndex).toBe(1);
 
       // Player 1 flips (may or may not get assigned, doesn't matter for rotation)
-      const secondIdx = currentMatch.board.findIndex((p) => p !== null && !p.isRevealed)!;
+      const secondIdx = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
       currentMatch = executeFlip(currentMatch, secondIdx);
       expect(currentMatch.currentPlayerIndex).toBe(2);
 
       // Player 2 flips
-      const thirdIdx = currentMatch.board.findIndex((p) => p !== null && !p.isRevealed)!;
+      const thirdIdx = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
       currentMatch = executeFlip(currentMatch, thirdIdx);
 
       // If not all assigned yet, should rotate back to Player 0
@@ -828,40 +828,40 @@ describe('GameEngine', () => {
 
     it('should NOT change faction if player is already assigned (FACTION LOCKING)', () => {
       // Player 0 flips a team-a piece
-      const teamAPieceIdx = tkMatch.board.findIndex((p) => p !== null && p.factionId === 'team-a')!;
+      const teamAPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-a')!;
       let currentMatch = executeFlip(tkMatch, teamAPieceIdx);
-      
+
       // Player 0 is now assigned to team-a
       expect(currentMatch.playerFactionMap[0]).toBe('team-a');
       expect(currentMatch.currentPlayerIndex).toBe(1);
 
       // Player 1 flips a team-b piece
       const teamBPieceIdx = currentMatch.board.findIndex(
-        (p) => p !== null && !p.isRevealed && p.factionId === 'team-b'
+        p => p !== null && !p.isRevealed && p.factionId === 'team-b'
       )!;
       currentMatch = executeFlip(currentMatch, teamBPieceIdx);
-      
+
       // Player 1 is now assigned to team-b
       expect(currentMatch.playerFactionMap[1]).toBe('team-b');
       expect(currentMatch.currentPlayerIndex).toBe(2);
 
       // Player 2 flips a team-c piece
       const teamCPieceIdx = currentMatch.board.findIndex(
-        (p) => p !== null && !p.isRevealed && p.factionId === 'team-c'
+        p => p !== null && !p.isRevealed && p.factionId === 'team-c'
       )!;
       currentMatch = executeFlip(currentMatch, teamCPieceIdx);
-      
+
       // Player 2 is now assigned to team-c
       expect(currentMatch.playerFactionMap[2]).toBe('team-c');
-      
+
       // Game should transition to in-progress
       expect(currentMatch.status).toBe('in-progress');
-      
+
       // Now back to Player 0's turn (via rotation logic)
       // Player 0 is currently assigned to team-a
       // Player 0 tries to flip a team-b piece (different faction)
       // This should NOT change Player 0's faction from team-a to team-b
-      
+
       // We need to simulate the game continuing to a point where Player 0 gets another turn
       // For simplicity, let's manually test the executeFlip logic with a modified match
       const testMatch = {
@@ -874,18 +874,18 @@ describe('GameEngine', () => {
           2: null, // Player 2 not assigned (for this test scenario)
         },
       };
-      
+
       // Player 0 (already assigned to team-a) tries to flip a team-b piece
       const anotherTeamBPiece = testMatch.board.findIndex(
-        (p) => p !== null && !p.isRevealed && p.factionId === 'team-b'
+        p => p !== null && !p.isRevealed && p.factionId === 'team-b'
       );
-      
+
       if (anotherTeamBPiece !== -1) {
         const resultMatch = executeFlip(testMatch, anotherTeamBPiece);
-        
+
         // Player 0's faction should STILL be team-a (not changed to team-b)
         expect(resultMatch.playerFactionMap[0]).toBe('team-a');
-        
+
         // Turn should move to Player 1
         expect(resultMatch.currentPlayerIndex).toBe(1);
       }
@@ -893,35 +893,35 @@ describe('GameEngine', () => {
 
     it('[Phase 7 Bug Fix] should implement strict player rotation (0->1->2->0) in Three Kingdoms', () => {
       const tkMatch = createInitialMatch(GAME_MODES.threeKingdoms);
-      
+
       // Setup: Assign all 3 players to factions
       // Player 0 -> team-a, Player 1 -> team-b, Player 2 -> team-c
       const teamAPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-a')!;
       const teamBPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-b')!;
       const teamCPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-c')!;
-      
+
       let currentMatch = executeFlip(tkMatch, teamAPieceIdx);
       expect(currentMatch.playerFactionMap[0]).toBe('team-a');
       expect(currentMatch.currentPlayerIndex).toBe(1); // Next player
-      
+
       currentMatch = executeFlip(currentMatch, teamBPieceIdx);
       expect(currentMatch.playerFactionMap[1]).toBe('team-b');
       expect(currentMatch.currentPlayerIndex).toBe(2); // Next player
-      
+
       currentMatch = executeFlip(currentMatch, teamCPieceIdx);
       expect(currentMatch.playerFactionMap[2]).toBe('team-c');
       expect(currentMatch.status).toBe('in-progress');
       expect(currentMatch.currentPlayerIndex).toBe(0); // Back to Player 0
-      
+
       // Now test strict rotation in 'in-progress' mode by flipping another piece
       // Player 0 (team-a) flips
       const unrevealedPiece = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
-      
+
       currentMatch = executeFlip(currentMatch, unrevealedPiece);
-      
+
       // Turn should rotate to Player 1 (not necessarily faction index 1)
       expect(currentMatch.currentPlayerIndex).toBe(1);
-      
+
       // Player 1's faction should be active
       const player1Faction = currentMatch.playerFactionMap[1];
       expect(currentMatch.activeFactions[currentMatch.currentFactionIndex]).toBe(player1Faction);
@@ -931,22 +931,22 @@ describe('GameEngine', () => {
   describe('Classic Mode Dynamic Assignment (Phase 7 Bug Fix)', () => {
     it('[Phase 7 Bug Fix] should assign P1 to flipped faction and P2 to opposite faction', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // Initial state: both players unassigned
       expect(classicMatch.playerFactionMap[0]).toBeNull();
       expect(classicMatch.playerFactionMap[1]).toBeNull();
       expect(classicMatch.status).toBe('waiting-first-flip');
-      
+
       // Player 1 flips a red piece
       const redPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'red')!;
       const resultMatch = executeFlip(classicMatch, redPieceIdx);
-      
+
       // Player 1 should be assigned to red
       expect(resultMatch.playerFactionMap[0]).toBe('red');
-      
+
       // Player 2 should be assigned to black (opposite)
       expect(resultMatch.playerFactionMap[1]).toBe('black');
-      
+
       // After first flip, turn should pass to Player 2 (black faction)
       expect(resultMatch.status).toBe('in-progress');
       expect(resultMatch.currentPlayerIndex).toBe(1);
@@ -955,17 +955,19 @@ describe('GameEngine', () => {
 
     it('[Phase 7 Bug Fix] should assign P1 to black if they flip black first', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // Player 1 flips a black piece
-      const blackPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'black')!;
+      const blackPieceIdx = classicMatch.board.findIndex(
+        p => p !== null && p.factionId === 'black'
+      )!;
       const resultMatch = executeFlip(classicMatch, blackPieceIdx);
-      
+
       // Player 1 should be assigned to black
       expect(resultMatch.playerFactionMap[0]).toBe('black');
-      
+
       // Player 2 should be assigned to red (opposite)
       expect(resultMatch.playerFactionMap[1]).toBe('red');
-      
+
       // After first flip, turn should pass to Player 2 (red faction)
       expect(resultMatch.status).toBe('in-progress');
       expect(resultMatch.currentPlayerIndex).toBe(1);
@@ -976,29 +978,29 @@ describe('GameEngine', () => {
   describe('Classic Mode Turn Rotation', () => {
     it('should rotate player index (0->1->0) in Classic mode after flip', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // First flip: assign factions and start game
       const redPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'red')!;
       let currentMatch = executeFlip(classicMatch, redPieceIdx);
-      
+
       // After first flip: P2 (index 1) should be current player (opposite faction)
       expect(currentMatch.currentPlayerIndex).toBe(1);
       expect(currentMatch.playerFactionMap[0]).toBe('red');
       expect(currentMatch.playerFactionMap[1]).toBe('black');
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('black'));
-      
+
       // Second flip: should rotate to P1 (index 0)
       const secondPieceIdx = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
       currentMatch = executeFlip(currentMatch, secondPieceIdx);
-      
+
       // Should rotate to Player 0 (index 0)
       expect(currentMatch.currentPlayerIndex).toBe(0);
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('red'));
-      
+
       // Third flip: should rotate back to P2 (index 1)
       const thirdPieceIdx = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
       currentMatch = executeFlip(currentMatch, thirdPieceIdx);
-      
+
       // Should rotate back to Player 1 (index 1)
       expect(currentMatch.currentPlayerIndex).toBe(1);
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('black'));
@@ -1006,33 +1008,33 @@ describe('GameEngine', () => {
 
     it('should rotate player index (0->1->0) in Classic mode after move', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // First flip: assign factions and start game
       const redPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'red')!;
       let currentMatch = executeFlip(classicMatch, redPieceIdx);
-      
+
       // After first flip, it's P2's turn (black). Setup: Place a black piece at index 0, empty at index 1 (adjacent)
       const blackPiece = currentMatch.board.find(p => p !== null && p.factionId === 'black')!;
       currentMatch.board[0] = { ...blackPiece, isRevealed: true };
       currentMatch.board[1] = null;
       // currentPlayerIndex is already 1 (P2) after first flip
       // currentFactionIndex is already black after first flip
-      
+
       // Move: should rotate to P2 (index 1)
       currentMatch = executeMove(currentMatch, 0, 1);
-      
+
       // Should rotate to Player 0 (index 0) - P1's turn now
       expect(currentMatch.currentPlayerIndex).toBe(0);
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('red'));
-      
+
       // Setup for second move: Place a red piece at index 2, empty at index 3
       const redPiece = currentMatch.board.find(p => p !== null && p.factionId === 'red')!;
       currentMatch.board[2] = { ...redPiece, isRevealed: true };
       currentMatch.board[3] = null;
-      
+
       // Move: should rotate back to P2 (index 1)
       currentMatch = executeMove(currentMatch, 2, 3);
-      
+
       // Should rotate back to Player 1 (index 1)
       expect(currentMatch.currentPlayerIndex).toBe(1);
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('black'));
@@ -1040,11 +1042,11 @@ describe('GameEngine', () => {
 
     it('should rotate player index (0->1->0) in Classic mode after capture', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // First flip: assign factions and start game
       const redPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'red')!;
       let currentMatch = executeFlip(classicMatch, redPieceIdx);
-      
+
       // After first flip, it's P2's turn (black). Setup: Place a black Rook (rank 4) at index 0, red Pawn (rank 1) at index 1 (adjacent)
       const blackRook: Piece = {
         id: 'black-rook-1',
@@ -1064,10 +1066,10 @@ describe('GameEngine', () => {
       currentMatch.board[1] = redPawn;
       // currentPlayerIndex is already 1 (P2) after first flip
       // currentFactionIndex is already black after first flip
-      
+
       // Capture: should rotate to P1 (index 0)
       currentMatch = executeCapture(currentMatch, 0, 1);
-      
+
       // Should rotate to Player 0 (index 0)
       expect(currentMatch.currentPlayerIndex).toBe(0);
       expect(currentMatch.currentFactionIndex).toBe(currentMatch.activeFactions.indexOf('red'));
@@ -1077,32 +1079,32 @@ describe('GameEngine', () => {
   describe('Green Player Move Validation (Phase 7 Bug Fix)', () => {
     it('[Phase 7 Bug Fix] should allow green player to move green pieces', () => {
       const tkMatch = createInitialMatch(GAME_MODES.threeKingdoms);
-      
+
       // Assign Player 0 to team-a (green)
       const teamAPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-a')!;
       const teamBPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-b')!;
       const teamCPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-c')!;
-      
+
       let currentMatch = executeFlip(tkMatch, teamAPieceIdx);
       currentMatch = executeFlip(currentMatch, teamBPieceIdx);
       currentMatch = executeFlip(currentMatch, teamCPieceIdx);
-      
+
       // Now Player 0 (team-a/green) should be able to flip more pieces
       expect(currentMatch.status).toBe('in-progress');
       expect(currentMatch.currentPlayerIndex).toBe(0);
       expect(currentMatch.playerFactionMap[0]).toBe('team-a');
-      
+
       // Find an unrevealed piece (any faction)
       const unrevealedIdx = currentMatch.board.findIndex(p => p !== null && !p.isRevealed)!;
-      
+
       // Validate flip should succeed (Player 0 can flip during their turn)
       const validation = validateFlip(currentMatch, unrevealedIdx);
       expect(validation.isValid).toBe(true);
-      
+
       // Execute flip should succeed and rotate turn
       const resultMatch = executeFlip(currentMatch, unrevealedIdx);
       expect(resultMatch.board[unrevealedIdx]?.isRevealed).toBe(true);
-      
+
       // Turn should rotate to Player 1
       expect(resultMatch.currentPlayerIndex).toBe(1);
     });
@@ -1111,21 +1113,21 @@ describe('GameEngine', () => {
   describe('Movement Permission (Phase 8 Bug Fix)', () => {
     it('[Phase 8 Bug Fix] should allow assigned player to move even when status is waiting-first-flip', () => {
       const classicMatch = createInitialMatch(GAME_MODES.classic);
-      
+
       // Player 1 flips a red piece to get assigned
       const redPieceIdx = classicMatch.board.findIndex(p => p !== null && p.factionId === 'red')!;
       let currentMatch = executeFlip(classicMatch, redPieceIdx);
-      
+
       // Now P1 is assigned to red, P2 is assigned to black
       expect(currentMatch.playerFactionMap[0]).toBe('red');
       expect(currentMatch.playerFactionMap[1]).toBe('black');
       expect(currentMatch.status).toBe('in-progress');
-      
+
       // P1 (red) should be able to move the revealed red piece
       const revealedRedPiece = currentMatch.board.findIndex(
         p => p !== null && p.isRevealed && p.factionId === 'red'
       )!;
-      
+
       // Find an empty adjacent cell
       const adjacentEmpty = currentMatch.board.findIndex((p, idx) => {
         if (p !== null) return false;
@@ -1134,12 +1136,12 @@ describe('GameEngine', () => {
         const colDiff = Math.abs((idx % 4) - (revealedRedPiece % 4));
         return (rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1);
       });
-      
+
       if (adjacentEmpty !== -1) {
         // Validation should succeed
         const validation = validateMove(currentMatch, revealedRedPiece, adjacentEmpty);
         expect(validation.isValid).toBe(true);
-        
+
         // Execute move should succeed
         const resultMatch = executeMove(currentMatch, revealedRedPiece, adjacentEmpty);
         expect(resultMatch.board[adjacentEmpty]).not.toBeNull();
@@ -1149,21 +1151,21 @@ describe('GameEngine', () => {
 
     it('[Phase 8 Bug Fix] should deny movement if current player is not assigned', () => {
       const tkMatch = createInitialMatch(GAME_MODES.threeKingdoms);
-      
+
       // Player 0 flips a team-a piece to get assigned
       const teamAPieceIdx = tkMatch.board.findIndex(p => p !== null && p.factionId === 'team-a')!;
       let currentMatch = executeFlip(tkMatch, teamAPieceIdx);
-      
+
       // Player 0 is assigned, but Player 1 is NOT assigned
       expect(currentMatch.playerFactionMap[0]).toBe('team-a');
       expect(currentMatch.playerFactionMap[1]).toBeNull();
       expect(currentMatch.currentPlayerIndex).toBe(1); // Player 1's turn
       expect(currentMatch.status).toBe('waiting-first-flip');
-      
+
       // Player 1 (unassigned) tries to move a revealed piece - should fail
       const revealedPiece = currentMatch.board.findIndex(p => p !== null && p.isRevealed)!;
       const emptyIdx = currentMatch.board.findIndex(p => p === null)!;
-      
+
       const validation = validateMove(currentMatch, revealedPiece, emptyIdx);
       expect(validation.isValid).toBe(false);
       expect(validation.error).toBe('Must flip a piece first');

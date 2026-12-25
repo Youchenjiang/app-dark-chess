@@ -3,7 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import { Board, Piece } from './types';
+import { Board } from './types';
 
 /**
  * Board dimensions
@@ -100,7 +100,7 @@ export function getLineIndices(startIndex: number, endIndex: number): number[] {
  */
 export function countPiecesBetween(board: Board, startIndex: number, endIndex: number): number {
   const lineIndices = getLineIndices(startIndex, endIndex);
-  return lineIndices.filter((idx) => board[idx] !== null).length;
+  return lineIndices.filter(idx => board[idx] !== null).length;
 }
 
 /**
@@ -123,7 +123,7 @@ export function isInStraightLine(index1: number, index2: number): boolean {
   }
   const { row: row1, col: col1 } = indexToRowCol(index1);
   const { row: row2, col: col2 } = indexToRowCol(index2);
-  
+
   // Same row or same column
   return row1 === row2 || col1 === col2;
 }
@@ -136,23 +136,23 @@ export function getStraightLineIndices(startIndex: number): number[] {
   if (!isValidIndex(startIndex)) {
     return [];
   }
-  
+
   const { row, col } = indexToRowCol(startIndex);
   const indices: number[] = [];
-  
+
   // Same row
   for (let c = 0; c < BOARD_COLS; c++) {
     if (c !== col) {
       indices.push(rowColToIndex(row, c));
     }
   }
-  
+
   // Same column
   for (let r = 0; r < BOARD_ROWS; r++) {
     if (r !== row) {
       indices.push(rowColToIndex(r, col));
     }
   }
-  
+
   return indices;
 }

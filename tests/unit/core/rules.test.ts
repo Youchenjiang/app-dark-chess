@@ -8,7 +8,6 @@ import {
   isKingVsPawn,
   canKingCapturePawn,
   isCannonCapture,
-  PIECE_RANKS,
 } from '../../../src/core/rules';
 
 describe('rules', () => {
