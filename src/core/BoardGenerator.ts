@@ -3,8 +3,9 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import { Match, Piece, Board, GameMode } from './types';
-import { PieceType, PIECE_COUNTS } from './rules';
+import { Match, Piece, PieceColor, PieceType, Board, GameMode } from './types';
+import { getGlyph } from './glyphs';
+import { PIECE_COUNTS } from './rules';
 import {
   GAME_MODES,
   RED_FACTION,
@@ -65,11 +66,24 @@ function createClassicPiecesForFaction(factionId: string): Piece[] {
         factionId,
         isRevealed: false,
         isDead: false,
+        glyph: getGlyph(type, factionId === 'red' ? 'red' : 'black'),
       });
     }
   }
 
   return pieces;
+}
+
+/**
+ * Which character set a Three Kingdoms piece uses.
+ * The Generals' Army is made of both generals and both colours of soldiers,
+ * so its first half reads 帥/兵 and its second half 將/卒.
+ */
+function getThreeKingdomsInk(factionId: string, index: number, count: number): PieceColor {
+  if (factionId === 'team-a') {
+    return index < count / 2 ? 'red' : 'black';
+  }
+  return factionId === 'team-b' ? 'red' : 'black';
 }
 
 /**
@@ -92,6 +106,7 @@ function createThreeKingdomsPiecesForFaction(factionId: string): Piece[] {
         factionId,
         isRevealed: false,
         isDead: false,
+        glyph: getGlyph(type, getThreeKingdomsInk(factionId, i, count)),
       });
     }
   }

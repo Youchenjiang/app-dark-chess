@@ -48,6 +48,7 @@ export interface Piece {
   factionId: string; // References Faction.id
   isRevealed: boolean;
   isDead: boolean;
+  glyph?: string; // Character printed on the piece (red/black variants differ)
 }
 
 export type Board = Array<Piece | null>; // Dynamic size (32 for Classic, 45 for Three Kingdoms)
@@ -65,6 +66,21 @@ export interface Match {
   board: Board;
   capturedByFaction: Record<string, Piece[]>; // Captured pieces per faction
   movesWithoutCapture: number | null; // Draw counter (null for Classic, 60 for Three Kingdoms)
+  endReason?: EndReason | null; // Why the match ended (null while playing)
+  lastAction?: LastAction | null; // Most recent action, for board highlights
+  turnCount?: number; // Number of actions played so far
+}
+
+export type EndReason = 'capture-all' | 'elimination' | 'stalemate' | 'draw';
+
+export interface LastAction {
+  type: ActionType;
+  playerIndex: number;
+  fromIndex: number; // Equal to toIndex for a flip
+  toIndex: number;
+  piece: Piece; // The piece that acted (revealed)
+  captured?: Piece;
+  eliminatedFactionIds: string[]; // Factions knocked out by this action
 }
 
 export type ActionType = 'flip' | 'move' | 'capture';

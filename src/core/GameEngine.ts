@@ -8,7 +8,12 @@ import {
   ValidationResult,
   WinResult,
   LegalMoveSet,
+  LastAction,
+  EndReason,
 } from './types';
+
+/** Moves without a capture before a Three Kingdoms match is drawn */
+export const DRAW_COUNTER_START = 60;
 
 /**
  * Validate if a flip action is legal
@@ -35,146 +40,157 @@ export function validateFlip(match: Match, pieceIndex: number): ValidationResult
 }
 
 /**
+ * Assign factions after a flip while at least one player has no faction yet.
+ *
+ * - Classic: the flipper gets the flipped faction, the opponent gets the other one.
+ * - Three Kingdoms: the flipper gets the flipped faction unless someone already holds it.
+ *   Once two factions are taken, the last player receives the remaining one.
+ */
+function assignFactions(match: Match, flippedFactionId: string): Record<number, string | null> {
+  const map = { ...match.playerFactionMap };
+  const isTaken = (id: string) => Object.values(map).includes(id);
+
+  if (map[match.currentPlayerIndex] === null && !isTaken(flippedFactionId)) {
+    map[match.currentPlayerIndex] = flippedFactionId;
+  }
+
+  const unassigned = Object.keys(map)
+    .map(Number)
+    .filter((player) => map[player] === null);
+  const remaining = match.factions.map((f) => f.id).filter((id) => !isTaken(id));
+
+  if (unassigned.length === 1 && remaining.length === 1) {
+    map[unassigned[0]] = remaining[0];
+  }
+
+  return map;
+}
+
+/** Is this player still taking turns? (unassigned players are, until every faction is taken) */
+function isPlayerInRotation(match: Match, playerIndex: number): boolean {
+  const factionId = match.playerFactionMap[playerIndex];
+  return factionId === null || match.activeFactions.includes(factionId);
+}
+
+/** Give the turn to a player and keep currentFactionIndex pointing at that player's faction */
+function setTurn(match: Match, playerIndex: number): Match {
+  const factionId = match.playerFactionMap[playerIndex];
+  return {
+    ...match,
+    currentPlayerIndex: playerIndex,
+    currentFactionIndex: factionId === null ? 0 : match.activeFactions.indexOf(factionId),
+  };
+}
+
+/** Next player after `playerIndex` who still takes turns */
+function nextPlayerIndex(match: Match, playerIndex: number): number {
+  const count = match.mode.playerCount;
+  let next = (playerIndex + 1) % count;
+  while (next !== playerIndex && !isPlayerInRotation(match, next)) {
+    next = (next + 1) % count;
+  }
+  return next;
+}
+
+function hasAnyAction(match: Match): boolean {
+  const legal = getLegalMoves(match);
+  return legal.flips.length + legal.moves.length + legal.captures.length > 0;
+}
+
+function endMatch(match: Match, winner: string | null, endReason: EndReason): Match {
+  return { ...match, status: 'ended', winner, endReason };
+}
+
+/**
+ * Finish an action: record it, detect the end of the match, and pass the turn.
+ *
+ * This is the only place that rotates turns, so flips, moves and captures all skip
+ * eliminated players the same way.
+ */
+function finishAction(match: Match, action: LastAction): Match {
+  let next: Match = {
+    ...match,
+    lastAction: action,
+    turnCount: (match.turnCount ?? 0) + 1,
+  };
+
+  if (next.activeFactions.length === 1) {
+    const reason = next.mode.playerCount > 2 ? 'elimination' : 'capture-all';
+    return endMatch(next, next.activeFactions[0], reason);
+  }
+
+  const result = checkWinCondition(next, { skipStalemate: true });
+  if (result.hasEnded) {
+    return result.winner
+      ? endMatch(next, result.winner, result.reason!)
+      : endMatch(next, null, 'draw');
+  }
+
+  next = setTurn(next, nextPlayerIndex(next, action.playerIndex));
+
+  // A player with no legal action at all is out (classic: the opponent wins at once)
+  while (next.status === 'in-progress' && !hasAnyAction(next)) {
+    const stuckFactionId = next.activeFactions[next.currentFactionIndex];
+    const activeFactions = next.activeFactions.filter((id) => id !== stuckFactionId);
+    next = {
+      ...next,
+      activeFactions,
+      lastAction: {
+        ...action,
+        eliminatedFactionIds: [...next.lastAction!.eliminatedFactionIds, stuckFactionId],
+      },
+    };
+    if (activeFactions.length === 1) {
+      return endMatch(next, activeFactions[0], 'stalemate');
+    }
+    next = setTurn(next, nextPlayerIndex(next, next.currentPlayerIndex));
+  }
+
+  return next;
+}
+
+/** Draw counter after an action without a capture */
+function tickDrawCounter(match: Match): number | null {
+  return match.movesWithoutCapture === null ? null : Math.max(0, match.movesWithoutCapture - 1);
+}
+
+/**
  * Execute a flip action and return new match state
- * For Three Kingdoms: implements dynamic faction assignment (First Flip Rule)
+ * Handles faction assignment while players are still picking sides (First Flip Rule)
  */
 export function executeFlip(match: Match, pieceIndex: number): Match {
   const validation = validateFlip(match, pieceIndex);
   if (!validation.isValid) {
-    throw new Error(validation.error || 'Invalid flip action');
+    throw new Error(validation.error);
   }
 
-  const piece = match.board[pieceIndex]!;
-  const newBoard = [...match.board];
-  newBoard[pieceIndex] = { ...piece, isRevealed: true };
+  const piece = { ...match.board[pieceIndex]!, isRevealed: true };
+  const board = [...match.board];
+  board[pieceIndex] = piece;
 
-  let newStatus: Match['status'] = match.status;
-  let newCurrentFactionIndex = match.currentFactionIndex;
-  let newCurrentPlayerIndex = match.currentPlayerIndex;
-  let newPlayerFactionMap = { ...match.playerFactionMap };
-  let newMovesWithoutCapture = match.movesWithoutCapture;
-
-  // Check if this is Three Kingdoms mode
-  const isThreeKingdoms = match.mode.id === 'three-kingdoms';
+  let next: Match = { ...match, board };
 
   if (match.status === 'waiting-first-flip') {
-    if (isThreeKingdoms) {
-      // Three Kingdoms: Dynamic faction assignment via First Flip Rule
-      const flippedFactionId = piece.factionId;
-      const currentPlayer = match.currentPlayerIndex;
-      const currentPlayerFaction = match.playerFactionMap[currentPlayer];
-
-      // FACTION LOCKING: If current player is already assigned, DO NOT change their faction
-      if (currentPlayerFaction === null) {
-        // Player NOT assigned yet - execute First Flip assignment logic
-        // Check if this faction is already taken by another player
-        const isFactionTaken = Object.entries(match.playerFactionMap).some(
-          ([playerIdx, factionId]) =>
-            Number(playerIdx) !== currentPlayer && factionId === flippedFactionId
-        );
-
-        if (!isFactionTaken) {
-          // Assign this faction to the current player
-          newPlayerFactionMap[currentPlayer] = flippedFactionId;
-        }
-        // Note: If faction is taken, player remains unassigned (retry next turn)
-      }
-      // If player IS assigned, skip assignment logic (faction is locked)
-
-      // AUTO-ASSIGN REMAINING FACTION:
-      // Once two distinct factions are taken, the last unassigned player
-      // automatically receives the remaining faction. They no longer need
-      // to "choose" a faction via flip.
-      const unassignedPlayers = Object.entries(newPlayerFactionMap)
-        .filter(([, factionId]) => factionId === null)
-        .map(([playerIdx]) => Number(playerIdx));
-
-      const assignedFactions = Array.from(
-        new Set(
-          Object.values(newPlayerFactionMap).filter(
-            (factionId): factionId is string => factionId !== null
-          )
-        )
-      );
-
-      if (unassignedPlayers.length === 1 && assignedFactions.length >= 2) {
-        const remainingFaction = match.activeFactions.find(
-          (factionId) => !assignedFactions.includes(factionId)
-        );
-
-        if (remainingFaction) {
-          newPlayerFactionMap[unassignedPlayers[0]] = remainingFaction;
-        }
-      }
-
-      // Move to next player (rotate 0 -> 1 -> 2 -> 0)
-      newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-
-      // Check if all players are now assigned
-      const allAssigned = Object.values(newPlayerFactionMap).every((f) => f !== null);
-      if (allAssigned) {
-        // Transition to 'in-progress' and set first faction
-        newStatus = 'in-progress';
-        // Start with the faction of Player 0
-        const firstFactionId = newPlayerFactionMap[0]!;
-        newCurrentFactionIndex = match.activeFactions.indexOf(firstFactionId);
-      }
-    } else {
-      // Classic: Dynamic faction assignment via First Flip
-      // P1 flips -> P1 gets that faction, P2 gets opposite faction
-      const flippedFactionId = piece.factionId;
-      const oppositeFactionId = flippedFactionId === 'red' ? 'black' : 'red';
-      
-      // Assign P1 to flipped faction, P2 to opposite
-      newPlayerFactionMap[0] = flippedFactionId;
-      newPlayerFactionMap[1] = oppositeFactionId;
-      
-      // After first flip, turn passes to P2 (opposite faction)
-      newStatus = 'in-progress';
-      newCurrentPlayerIndex = 1; // P2's turn after first flip
-      newCurrentFactionIndex = match.activeFactions.indexOf(oppositeFactionId);
-      
-      if (newCurrentFactionIndex === -1) {
-        newCurrentFactionIndex = 0; // Fallback
-      }
-    }
-  } else if (match.status === 'in-progress') {
-    // Subsequent flip: rotate turn based on mode
-    if (isThreeKingdoms) {
-      // Three Kingdoms: rotate player (0 -> 1 -> 2 -> 0)
-      newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-      // Update faction index based on the new player's assigned faction
-      const nextPlayerFaction = newPlayerFactionMap[newCurrentPlayerIndex];
-      if (nextPlayerFaction) {
-        newCurrentFactionIndex = match.activeFactions.indexOf(nextPlayerFaction);
-      }
-    } else {
-      // Classic: rotate player (0 -> 1 -> 0)
-      newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-      // Update faction index based on the new player's assigned faction
-      const nextPlayerFaction = newPlayerFactionMap[newCurrentPlayerIndex];
-      if (nextPlayerFaction) {
-        newCurrentFactionIndex = match.activeFactions.indexOf(nextPlayerFaction);
-      } else {
-        // Fallback: rotate faction directly if player faction not found
-        newCurrentFactionIndex = getNextFactionIndex(match);
-      }
-    }
-    // Decrement draw counter if applicable
-    if (newMovesWithoutCapture !== null && newMovesWithoutCapture > 0) {
-      newMovesWithoutCapture -= 1;
-    }
+    // Flips that pick sides do not use up the draw counter
+    const playerFactionMap = assignFactions(match, piece.factionId);
+    const allAssigned = Object.values(playerFactionMap).every((id) => id !== null);
+    next = {
+      ...next,
+      playerFactionMap,
+      status: allAssigned ? 'in-progress' : 'waiting-first-flip',
+    };
+  } else {
+    next = { ...next, movesWithoutCapture: tickDrawCounter(match) };
   }
 
-  return {
-    ...match,
-    status: newStatus,
-    currentFactionIndex: newCurrentFactionIndex,
-    currentPlayerIndex: newCurrentPlayerIndex,
-    playerFactionMap: newPlayerFactionMap,
-    board: newBoard,
-    movesWithoutCapture: newMovesWithoutCapture,
-  };
+  return finishAction(next, {
+    type: 'flip',
+    playerIndex: match.currentPlayerIndex,
+    fromIndex: pieceIndex,
+    toIndex: pieceIndex,
+    piece,
+    eliminatedFactionIds: [],
+  });
 }
 
 /**
@@ -190,52 +206,25 @@ export function validateMove(match: Match, fromIndex: number, toIndex: number): 
 export function executeMove(match: Match, fromIndex: number, toIndex: number): Match {
   const validation = validateMove(match, fromIndex, toIndex);
   if (!validation.isValid) {
-    throw new Error(validation.error || 'Invalid move action');
+    throw new Error(validation.error);
   }
 
-  const newBoard = [...match.board];
-  newBoard[toIndex] = newBoard[fromIndex];
-  newBoard[fromIndex] = null;
+  const piece = match.board[fromIndex]!;
+  const board = [...match.board];
+  board[toIndex] = piece;
+  board[fromIndex] = null;
 
-  let newMovesWithoutCapture = match.movesWithoutCapture;
-  // Decrement draw counter if applicable
-  if (newMovesWithoutCapture !== null && newMovesWithoutCapture > 0) {
-    newMovesWithoutCapture -= 1;
-  }
-
-  // Rotate turn based on mode
-  let newCurrentFactionIndex = match.currentFactionIndex;
-  let newCurrentPlayerIndex = match.currentPlayerIndex;
-  const isThreeKingdoms = match.mode.id === 'three-kingdoms';
-
-  if (isThreeKingdoms) {
-    // Three Kingdoms: rotate player (0 -> 1 -> 2 -> 0)
-    newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-    // Update faction index based on the new player's assigned faction
-    const nextPlayerFaction = match.playerFactionMap[newCurrentPlayerIndex];
-    if (nextPlayerFaction) {
-      newCurrentFactionIndex = match.activeFactions.indexOf(nextPlayerFaction);
+  return finishAction(
+    { ...match, board, movesWithoutCapture: tickDrawCounter(match) },
+    {
+      type: 'move',
+      playerIndex: match.currentPlayerIndex,
+      fromIndex,
+      toIndex,
+      piece,
+      eliminatedFactionIds: [],
     }
-  } else {
-    // Classic: rotate player (0 -> 1 -> 0)
-    newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-    // Update faction index based on the new player's assigned faction
-    const nextPlayerFaction = match.playerFactionMap[newCurrentPlayerIndex];
-    if (nextPlayerFaction) {
-      newCurrentFactionIndex = match.activeFactions.indexOf(nextPlayerFaction);
-    } else {
-      // Fallback: rotate faction directly if player faction not found
-      newCurrentFactionIndex = getNextFactionIndex(match);
-    }
-  }
-
-  return {
-    ...match,
-    currentFactionIndex: newCurrentFactionIndex,
-    currentPlayerIndex: newCurrentPlayerIndex,
-    board: newBoard,
-    movesWithoutCapture: newMovesWithoutCapture,
-  };
+  );
 }
 
 /**
@@ -255,127 +244,60 @@ export function validateCapture(
 export function executeCapture(match: Match, fromIndex: number, toIndex: number): Match {
   const validation = validateCapture(match, fromIndex, toIndex);
   if (!validation.isValid) {
-    throw new Error(validation.error || 'Invalid capture action');
+    throw new Error(validation.error);
   }
 
-  const attacker = match.board[fromIndex]!;
-  const target = match.board[toIndex]!;
+  const piece = match.board[fromIndex]!;
+  const captured = { ...match.board[toIndex]!, isDead: true };
+  const board = [...match.board];
+  board[toIndex] = piece;
+  board[fromIndex] = null;
 
-  // Mark target as dead
-  const deadTarget = { ...target, isDead: true };
+  // A faction with no pieces left (face-down ones count) is out
+  const isWipedOut = !board.some((p) => p !== null && p.factionId === captured.factionId);
 
-  // Add to captured by faction map
-  const newCapturedByFaction = { ...match.capturedByFaction };
-  newCapturedByFaction[attacker.factionId] = [
-    ...newCapturedByFaction[attacker.factionId],
-    deadTarget,
-  ];
-
-  // Move attacker to target position
-  const newBoard = [...match.board];
-  newBoard[toIndex] = attacker;
-  newBoard[fromIndex] = null;
-
-  // Reset draw counter if applicable
-  let newMovesWithoutCapture = match.movesWithoutCapture;
-  if (newMovesWithoutCapture !== null) {
-    newMovesWithoutCapture = 60; // Reset to 60 for Three Kingdoms
-  }
-
-  // Check if target faction is eliminated
-  const targetFactionId = target.factionId;
-  const targetFactionPiecesRemaining = newBoard.filter(
-    p => p !== null && p.factionId === targetFactionId
-  ).length;
-  
-  let newActiveFactions = [...match.activeFactions];
-  if (targetFactionPiecesRemaining === 0) {
-    // Remove target faction from active factions
-    newActiveFactions = newActiveFactions.filter(id => id !== targetFactionId);
-  }
-
-  // Check win condition
-  const tempMatch: Match = {
-    ...match,
-    board: newBoard,
-    capturedByFaction: newCapturedByFaction,
-    activeFactions: newActiveFactions,
-  };
-  const winResult = checkWinCondition(tempMatch);
-
-  let newStatus = match.status;
-  let newWinner: string | null = null;
-  let newCurrentFactionIndex = match.currentFactionIndex;
-  let newCurrentPlayerIndex = match.currentPlayerIndex;
-
-  if (winResult.hasEnded && winResult.winner) {
-    newStatus = 'ended';
-    newWinner = winResult.winner;
-  } else {
-    // Rotate turn if game continues based on mode
-    const isThreeKingdoms = match.mode.id === 'three-kingdoms';
-    
-    if (isThreeKingdoms) {
-      // Three Kingdoms: rotate player (0 -> 1 -> 2 -> 0)
-      newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-      // Update faction index based on the new player's assigned faction
-      const nextPlayerFaction = match.playerFactionMap[newCurrentPlayerIndex];
-      if (nextPlayerFaction && newActiveFactions.includes(nextPlayerFaction)) {
-        newCurrentFactionIndex = newActiveFactions.indexOf(nextPlayerFaction);
-      } else {
-        // If next player's faction is eliminated, continue rotating until we find an active player
-        let attempts = 0;
-        while (attempts < match.mode.playerCount) {
-          newCurrentPlayerIndex = (newCurrentPlayerIndex + 1) % match.mode.playerCount;
-          const playerFaction = match.playerFactionMap[newCurrentPlayerIndex];
-          if (playerFaction && newActiveFactions.includes(playerFaction)) {
-            newCurrentFactionIndex = newActiveFactions.indexOf(playerFaction);
-            break;
-          }
-          attempts++;
-        }
-      }
-    } else {
-      // Classic: rotate player (0 -> 1 -> 0)
-      newCurrentPlayerIndex = (match.currentPlayerIndex + 1) % match.mode.playerCount;
-      // Update faction index based on the new player's assigned faction
-      const nextPlayerFaction = match.playerFactionMap[newCurrentPlayerIndex];
-      if (nextPlayerFaction && newActiveFactions.includes(nextPlayerFaction)) {
-        newCurrentFactionIndex = newActiveFactions.indexOf(nextPlayerFaction);
-      } else {
-        // Fallback: rotate faction directly if player faction not found or eliminated
-        newCurrentFactionIndex = getNextFactionIndex({
-          ...match,
-          activeFactions: newActiveFactions,
-        });
-      }
+  return finishAction(
+    {
+      ...match,
+      board,
+      capturedByFaction: {
+        ...match.capturedByFaction,
+        [piece.factionId]: [...match.capturedByFaction[piece.factionId], captured],
+      },
+      activeFactions: isWipedOut
+        ? match.activeFactions.filter((id) => id !== captured.factionId)
+        : match.activeFactions,
+      movesWithoutCapture: match.movesWithoutCapture === null ? null : DRAW_COUNTER_START,
+    },
+    {
+      type: 'capture',
+      playerIndex: match.currentPlayerIndex,
+      fromIndex,
+      toIndex,
+      piece,
+      captured,
+      eliminatedFactionIds: isWipedOut ? [captured.factionId] : [],
     }
-  }
-
-  return {
-    ...match,
-    status: newStatus,
-    currentFactionIndex: newCurrentFactionIndex,
-    currentPlayerIndex: newCurrentPlayerIndex,
-    winner: newWinner,
-    board: newBoard,
-    capturedByFaction: newCapturedByFaction,
-    activeFactions: newActiveFactions,
-    movesWithoutCapture: newMovesWithoutCapture,
-  };
+  );
 }
 
 /**
  * Check win condition (delegate to RuleSet)
  */
-export function checkWinCondition(match: Match): WinResult {
+export function checkWinCondition(
+  match: Match,
+  options: { skipStalemate?: boolean } = {}
+): WinResult {
   // Check draw condition first (Three Kingdoms only)
   if (match.mode.ruleSet.checkDrawCondition(match)) {
     return { hasEnded: true, winner: undefined, reason: 'stalemate' };
   }
 
-  // Delegate to RuleSet
-  return match.mode.ruleSet.checkWinCondition(match);
+  const result = match.mode.ruleSet.checkWinCondition(match);
+  if (options.skipStalemate && result.reason === 'stalemate') {
+    return { hasEnded: false };
+  }
+  return result;
 }
 
 /**
@@ -383,15 +305,4 @@ export function checkWinCondition(match: Match): WinResult {
  */
 export function getLegalMoves(match: Match): LegalMoveSet {
   return match.mode.ruleSet.getLegalMoves(match);
-}
-
-/**
- * Helper: Get next faction index in turn rotation
- * Automatically skips eliminated factions
- */
-function getNextFactionIndex(match: Match): number {
-  if (match.activeFactions.length === 0) {
-    return 0;
-  }
-  return (match.currentFactionIndex + 1) % match.activeFactions.length;
 }

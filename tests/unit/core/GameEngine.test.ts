@@ -14,7 +14,7 @@ import {
 } from '../../../src/core/GameEngine';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
 import { Match, Piece } from '../../../src/core/types';
-import { GAME_MODES, RED_FACTION, BLACK_FACTION } from '../../../src/core/GameModes';
+import { GAME_MODES } from '../../../src/core/GameModes';
 
 /**
  * Test helper: Create a Classic mode match for testing
@@ -797,9 +797,10 @@ describe('GameEngine', () => {
 
         // Now all 3 players are assigned → game transitions to 'in-progress'
         expect(currentMatch.status).toBe('in-progress');
-        // Current faction should be the faction of Player 0
+        // It is Player 2's turn, so the current faction must be Player 2's faction
+        expect(currentMatch.currentPlayerIndex).toBe(2);
         expect(currentMatch.currentFactionIndex).toBe(
-          currentMatch.activeFactions.indexOf('team-a')
+          currentMatch.activeFactions.indexOf('team-c')
         );
       }
     });

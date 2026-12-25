@@ -7,15 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Match, GameMode } from '../core/types';
 import { createInitialMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
-import {
-  validateFlip,
-  executeFlip,
-  validateMove,
-  executeMove,
-  validateCapture,
-  executeCapture,
-  checkWinCondition,
-} from '../core/GameEngine';
+import { executeFlip, executeMove, executeCapture } from '../core/GameEngine';
 
 interface GameState {
   // Mode management (NEW)
@@ -33,6 +25,24 @@ interface GameState {
   movePiece: (fromIndex: number, toIndex: number) => void;
   capturePiece: (fromIndex: number, toIndex: number) => void;
   clearError: () => void;
+}
+
+/**
+ * Run an engine action. The engine owns turns, the draw counter and match endings;
+ * an illegal action leaves the match untouched and only reports the reason.
+ */
+function applyAction(
+  match: Match | null,
+  action: (match: Match) => Match
+): Pick<GameState, 'error'> & Partial<Pick<GameState, 'match'>> {
+  if (!match) {
+    return { error: 'No match in progress' };
+  }
+  try {
+    return { match: action(match), error: null };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -74,101 +84,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ match, error: null });
   },
 
-  flipPiece: (pieceIndex: number) => {
-    set((state) => {
-      if (!state.match) {
-        return { error: 'No match in progress' };
-      }
+  flipPiece: (pieceIndex) => set((state) => applyAction(state.match, (m) => executeFlip(m, pieceIndex))),
 
-      const validation = validateFlip(state.match, pieceIndex);
-      if (!validation.isValid) {
-        return { error: validation.error || 'Invalid flip' };
-      }
+  movePiece: (fromIndex, toIndex) =>
+    set((state) => applyAction(state.match, (m) => executeMove(m, fromIndex, toIndex))),
 
-      try {
-        const newMatch = executeFlip(state.match, pieceIndex);
-        return { match: newMatch, error: null };
-      } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Flip failed' };
-      }
-    });
-  },
-
-  movePiece: (fromIndex: number, toIndex: number) => {
-    set((state) => {
-      if (!state.match) {
-        return { error: 'No match in progress' };
-      }
-
-      const validation = validateMove(state.match, fromIndex, toIndex);
-      if (!validation.isValid) {
-        return { error: validation.error || 'Invalid move' };
-      }
-
-      try {
-        let newMatch = executeMove(state.match, fromIndex, toIndex);
-
-        // Three Kingdoms: Decrement draw counter
-        if (newMatch.movesWithoutCapture !== null && newMatch.status !== 'ended') {
-          newMatch = {
-            ...newMatch,
-            movesWithoutCapture: newMatch.movesWithoutCapture - 1,
-          };
-        }
-
-        // Check win condition after move
-        const winResult = checkWinCondition(newMatch);
-        if (winResult.hasEnded) {
-          return {
-            match: { ...newMatch, status: 'ended', winner: winResult.winner },
-            error: null,
-          };
-        }
-
-        return { match: newMatch, error: null };
-      } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Move failed' };
-      }
-    });
-  },
-
-  capturePiece: (fromIndex: number, toIndex: number) => {
-    set((state) => {
-      if (!state.match) {
-        return { error: 'No match in progress' };
-      }
-
-      const validation = validateCapture(state.match, fromIndex, toIndex);
-      if (!validation.isValid) {
-        return { error: validation.error || 'Invalid capture' };
-      }
-
-      try {
-        let newMatch = executeCapture(state.match, fromIndex, toIndex);
-
-        // Three Kingdoms: Reset draw counter to 60 on capture
-        if (newMatch.movesWithoutCapture !== null && newMatch.status !== 'ended') {
-          newMatch = {
-            ...newMatch,
-            movesWithoutCapture: 60,
-          };
-        }
-
-        // Check win condition after capture
-        const winResult = checkWinCondition(newMatch);
-        if (winResult.hasEnded) {
-          return {
-            match: { ...newMatch, status: 'ended', winner: winResult.winner },
-            error: null,
-          };
-        }
-
-        return { match: newMatch, error: null };
-      } catch (error) {
-        return { error: error instanceof Error ? error.message : 'Capture failed' };
-      }
-    });
-  },
+  capturePiece: (fromIndex, toIndex) =>
+    set((state) => applyAction(state.match, (m) => executeCapture(m, fromIndex, toIndex))),
 
   clearError: () => {
     set({ error: null });

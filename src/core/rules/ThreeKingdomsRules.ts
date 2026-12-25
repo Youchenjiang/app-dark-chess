@@ -105,7 +105,9 @@ export class ThreeKingdomsRules implements RuleSet {
       case 'Guard': // Guard (士) - one step DIAGONAL (Army Chess style)
         return this.isOneDiagonalStep(fromIndex, toIndex);
       
-      case 'Cannon': // Cannon (炮) - one step orthogonal (capture is different)
+      case 'Cannon': // Cannon (炮) - infinite straight (FR-023); capture needs a screen
+        return this.isInfiniteStraitMove(fromIndex, toIndex, board);
+      
       case 'Pawn': // Pawn (兵/卒) - one step orthogonal
       default:
         // Standard adjacent move (orthogonal)
