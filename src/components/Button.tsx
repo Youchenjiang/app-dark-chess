@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
 
 interface ButtonProps {
   label: string;
@@ -39,6 +39,7 @@ export const Button: React.FC<ButtonProps> = ({
     ]}
   >
     <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       style={[
         styles.label,
         compact && styles.compactLabel,
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compact: { minHeight: 38, paddingHorizontal: 12, borderRadius: 10 },
+  compact: { minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
   primary: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
   quiet: { backgroundColor: COLORS.surface, borderColor: COLORS.line },
   disabled: { opacity: 0.4 },

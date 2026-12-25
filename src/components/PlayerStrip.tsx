@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
 import { countPieces, factionName, getPlayerFaction } from '../ui/labels';
-import { COLORS, FACTION_INK } from '../ui/theme';
+import { COLORS, FACTION_INK, MAX_FONT_SCALE } from '../ui/theme';
 
 interface PlayerStripProps {
   match: Match;
@@ -34,10 +34,14 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames }) 
           ]}
         >
           <View style={[styles.turnBar, isTurn && { backgroundColor: ink }]} />
-          <Text numberOfLines={1} style={[styles.side, { color: ink }]}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            numberOfLines={1}
+            style={[styles.side, { color: ink }]}
+          >
             {faction ? factionName(faction.color) : '未定'}
           </Text>
-          <Text numberOfLines={1} style={styles.detail}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.detail}>
             {!faction
               ? name
               : `${name}・${isOut ? '出局' : `剩 ${countPieces(match, faction.id)}`}`}

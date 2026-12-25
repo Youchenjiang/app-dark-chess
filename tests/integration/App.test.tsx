@@ -4,7 +4,9 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import App from '../../App';
+import { FACTION_INK } from '../../src/ui/theme';
 import { useGameStore } from '../../src/store/gameStore';
 import { createInitialMatch } from '../../src/core/BoardGenerator';
 import { GAME_MODES } from '../../src/core/GameModes';
@@ -76,6 +78,20 @@ describe('Home', () => {
     fireEvent.press(screen.getByText('選單'));
     fireEvent.press(screen.getByText('繼續上一局（三國暗棋）'));
     expect(useGameStore.getState().match).toBe(before);
+    expect(screen.getByTestId('cell-0')).toBeTruthy();
+  });
+
+  it('should ask before a new game replaces an unfinished one', async () => {
+    await openGame();
+    tap(0);
+    const before = useGameStore.getState().match;
+    fireEvent.press(screen.getByText('選單'));
+    fireEvent.press(screen.getByText('開始新的一局'));
+    fireEvent.press(screen.getByText('留著這一局'));
+    expect(useGameStore.getState().match).toBe(before);
+    fireEvent.press(screen.getByText('開始新的一局'));
+    fireEvent.press(screen.getByText('重新開始'));
+    expect(useGameStore.getState().match).not.toBe(before);
     expect(screen.getByTestId('cell-0')).toBeTruthy();
   });
 
@@ -177,12 +193,12 @@ describe('Restarting', () => {
     tap(0);
     settle();
     const before = useGameStore.getState().match;
-    fireEvent.press(screen.getByText('重新開始'));
-    fireEvent.press(screen.getByText('繼續這一局'));
+    fireEvent.press(screen.getByText('重來'));
+    fireEvent.press(screen.getByText('留著這一局'));
     expect(useGameStore.getState().match).toBe(before);
 
+    fireEvent.press(screen.getByText('重來'));
     fireEvent.press(screen.getByText('重新開始'));
-    fireEvent.press(screen.getAllByText('重新開始')[1]);
     expect(useGameStore.getState().match?.turnCount ?? 0).toBe(0);
   });
 });
@@ -226,6 +242,79 @@ describe('Against the computer', () => {
     expect(screen.getByText('你出局了，看電腦下完這一局')).toBeTruthy();
     settle();
     expect(screen.getByText('電腦一贏了！')).toBeTruthy();
+  });
+});
+
+describe('Side colours', () => {
+  it('should draw each side in its own colour, on the board and on its player card', async () => {
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        12: piece('Rook', 'team-b'),
+        44: piece('Guard', 'team-c'),
+      })
+    );
+    const inkOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
+    expect([inkOf('將'), inkOf('俥'), inkOf('士')]).toEqual([
+      FACTION_INK.green,
+      FACTION_INK.red,
+      FACTION_INK.black,
+    ]);
+    expect([inkOf('綠方'), inkOf('紅方'), inkOf('黑方')]).toEqual([
+      FACTION_INK.green,
+      FACTION_INK.red,
+      FACTION_INK.black,
+    ]);
+  });
+});
+
+describe('Help while playing', () => {
+  it('should say how the picked-up piece moves', async () => {
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        22: piece('Horse', 'team-a'),
+        0: piece('Rook', 'team-b'),
+        44: piece('Rook', 'team-c'),
+      })
+    );
+    tap(22);
+    expect(screen.getByText('馬：走日字，旁邊有棋也不會擋')).toBeTruthy();
+    tap(22);
+    expect(screen.queryByText('馬：走日字，旁邊有棋也不會擋')).toBeNull();
+  });
+
+  it('should suggest an action and drop the suggestion once something is played', async () => {
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        3: piece('Rook', 'team-b'),
+        44: piece('Guard', 'team-c'),
+      })
+    );
+    fireEvent.press(screen.getByText('提示'));
+    expect(screen.getByText('建議：用將吃掉俥')).toBeTruthy();
+    expect(screen.getByTestId('suggested-0')).toBeTruthy();
+    expect(screen.getByTestId('suggested-3')).toBeTruthy();
+    tap(0);
+    tap(1);
+    expect(screen.queryByTestId('suggested-3')).toBeNull();
+  });
+
+  it('should announce a side that is knocked out while the others play on', async () => {
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        3: piece('Rook', 'team-b'),
+        44: piece('Guard', 'team-c'),
+      })
+    );
+    tap(0);
+    tap(3);
+    expect(screen.getByText('玩家二（紅方）出局了')).toBeTruthy();
+    settle();
+    settle();
+    settle();
+    expect(screen.queryByText('玩家二（紅方）出局了')).toBeNull();
   });
 });
 
@@ -287,16 +376,52 @@ describe('Ending', () => {
     expect(screen.getByText('玩家一贏了！')).toBeTruthy();
     expect(screen.getByText('吃光了對手的棋子')).toBeTruthy();
 
-    fireEvent.press(screen.getAllByText('再來一局')[1]);
+    fireEvent.press(screen.getByText('再來一局'));
     expect(useGameStore.getState().match?.status).toBe('waiting-first-flip');
     expect(screen.queryByText('玩家一贏了！')).toBeNull();
+  });
+
+  it('should step back and forth through a finished game', async () => {
+    await openGame(
+      midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 6: piece('Pawn', 'black') })
+    );
+    tap(0);
+    tap(1);
+    settle();
+    tap(6);
+    tap(2);
+    settle();
+    tap(1);
+    tap(2);
+    settle();
+    fireEvent.press(screen.getByText('回顧這一局'));
+    expect(screen.getByText('回顧：第 3 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('玩家一：俥吃卒')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('上一步'));
+    settle();
+    expect(screen.getByText('玩家二：走卒')).toBeTruthy();
+    expect(screen.getByLabelText('第1排第3個，黑方卒')).toBeTruthy();
+    fireEvent.press(screen.getByText('上一步'));
+    fireEvent.press(screen.getByText('上一步'));
+    expect(screen.getByLabelText('第1排第1個，紅方俥')).toBeTruthy();
+    fireEvent.press(screen.getByText('上一步')); // Already at the start
+    expect(screen.getByText('回顧：第 0 步，共 3 步')).toBeTruthy();
+
+    const ended = useGameStore.getState().match;
+    tap(0);
+    tap(1);
+    expect(useGameStore.getState().match).toBe(ended);
+
+    fireEvent.press(screen.getByText('再玩'));
+    expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家一');
   });
 
   it('should let players look at the final board, which no longer reacts', async () => {
     await openGame(lastCapture());
     tap(0);
     tap(1);
-    fireEvent.press(screen.getByText('看棋盤'));
+    fireEvent.press(screen.getByText('回顧這一局'));
     const ended = useGameStore.getState().match;
     tap(1);
     tap(2);

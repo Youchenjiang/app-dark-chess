@@ -2,7 +2,8 @@
  * User-facing wording (Traditional Chinese)
  */
 
-import { EndReason, FactionColor, Match } from '../core/types';
+import { getPieceGlyph } from '../core/glyphs';
+import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
 const FACTION_NAMES: Record<FactionColor, string> = {
   green: '綠方',
@@ -15,7 +16,9 @@ export function factionName(color: FactionColor): string {
 }
 
 /** What to call each player: people get numbers, the person facing the computer is 你 */
-export function getPlayerNames(seats: ('human' | 'computer')[]): string[] {
+type Seat = 'human' | 'computer';
+
+export function getPlayerNames(seats: Seat[]): string[] {
   const numbers = ['一', '二', '三'];
   const isAgainstComputer = seats.includes('computer');
   const isOnlyComputer = seats.filter(seat => seat === 'computer').length === 1;
@@ -39,6 +42,66 @@ export function findPlayerByFaction(match: Match, factionId: string): number {
 /** Pieces a faction still has on the board, face-down ones included */
 export function countPieces(match: Match, factionId: string): number {
   return match.board.filter(p => p !== null && p.factionId === factionId).length;
+}
+
+const THREE_KINGDOMS_MOVES: Record<PieceType, string> = {
+  King: '直線走多遠都行，走得到就能吃',
+  Rook: '直線走多遠都行，走得到就能吃',
+  Cannon: '直線走多遠都行，隔一顆棋才能吃',
+  Horse: '走日字，旁邊有棋也不會擋',
+  Minister: '斜走兩步，中間有棋也不會擋',
+  Guard: '斜走一步',
+  Pawn: '前後左右走一步，什麼都能吃',
+};
+
+const CLASSIC_MOVES: Record<PieceType, string> = {
+  King: '走一格，兵卒以外都能吃',
+  Guard: '走一格，帥將以外都能吃',
+  Minister: '走一格，能吃相象和更小的棋',
+  Rook: '走一格，能吃俥車和更小的棋',
+  Horse: '走一格，能吃傌馬、炮包、兵卒',
+  Cannon: '走一格，隔一顆棋才能吃',
+  Pawn: '走一格，能吃帥將和兵卒',
+};
+
+/** One line on how a piece moves and captures */
+export function describeMoves(modeId: string, piece: Piece): string {
+  const moves = modeId === 'classic' ? CLASSIC_MOVES : THREE_KINGDOMS_MOVES;
+  return `${getPieceGlyph(piece)}：${moves[piece.type]}`;
+}
+
+/** What just happened, for example 「電腦一：俥吃包」 */
+export function describeLastAction(match: Match, playerNames: string[]): string {
+  const action = match.lastAction;
+  if (!action) return '開局';
+  const glyph = getPieceGlyph(action.piece);
+  const what = action.captured
+    ? `${glyph}吃${getPieceGlyph(action.captured)}`
+    : action.type === 'flip'
+      ? `翻出${glyph}`
+      : `走${glyph}`;
+  return `${playerNames[action.playerIndex]}：${what}`;
+}
+
+/** Announcement for sides that were just knocked out, or null */
+export function describeKnockOut(match: Match, seats: Seat[]): string | null {
+  const names = getPlayerNames(seats);
+  const out = match.lastAction?.eliminatedFactionIds ?? [];
+  if (match.status === 'ended' || out.length === 0) return null;
+  return out
+    .map(id => {
+      const name = names[findPlayerByFaction(match, id)];
+      const { color } = match.factions.find(f => f.id === id)!;
+      return `${name}（${factionName(color)}）出局了`;
+    })
+    .join('，');
+}
+
+export function describeSuggestion(match: Match, action: Action): string {
+  if (action.type === 'flip') return '建議：翻開藍圈的那顆棋';
+  const glyph = getPieceGlyph(match.board[action.fromIndex]!);
+  const target = match.board[action.toIndex];
+  return target ? `建議：用${glyph}吃掉${getPieceGlyph(target)}` : `建議：把${glyph}走到藍圈`;
 }
 
 export const END_REASONS: Record<EndReason, string> = {

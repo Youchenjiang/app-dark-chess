@@ -20,6 +20,11 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 
 ---
 
+> Ticks added after January were checked by automated tests. The tests live in
+> `tests/integration/App.test.tsx`, `tests/unit/store/` and `tests/unit/core/`, and the rules
+> guide in `src/components/RulesDialog.tsx`, not in every file named below.
+> T018 and T043 stay open: nothing has run on a real device yet.
+
 ## Task Summary
 
 | Phase | Task Count | Focus |
@@ -65,7 +70,7 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 - [X] T007 [US1] Define center empty indices (Col 2 all rows + Row 4 all cols = 13 positions) in src/core/BoardGenerator.ts
 - [X] T008 [US1] Implement piece shuffling: shuffle 32 pieces, distribute 8 pieces to each of 4 corners in src/core/BoardGenerator.ts
 - [X] T009 [US1] Update board initialization to use `createFourCornersLayout` for Three Kingdoms mode in src/core/BoardGenerator.ts
-- [ ] T010 [US1] Update BoardGenerator unit tests to verify Four Corners layout (4 corners occupied, 13 center empty) in tests/unit/core/BoardGenerator.test.ts
+- [X] T010 [US1] Update BoardGenerator unit tests to verify Four Corners layout (4 corners occupied, 13 center empty) in tests/unit/core/BoardGenerator.test.ts
 
 ### T011-T018: IntersectionBoardRenderer Portrait Refactoring
 
@@ -82,7 +87,7 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 
 - [X] T019 [P] [US1] Add "Back/Exit" button to return to mode selection screen in src/components/ModeSelector.tsx
 - [X] T020 [P] [US1] Update App.tsx to handle "Back/Exit" navigation (reset match, show mode selector) in App.tsx
-- [ ] T021 [US1] Test mode switching with AsyncStorage persistence (Classic → Three Kingdoms → restart app → verify Three Kingdoms selected) in tests/integration/components/ModeSelector.test.tsx
+- [X] T021 [US1] Test mode switching with AsyncStorage persistence (Classic → Three Kingdoms → restart app → verify Three Kingdoms selected) in tests/integration/components/ModeSelector.test.tsx
 
 ---
 
@@ -107,7 +112,7 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 - [X] T024 [P] [US2] Update turn indicator UI to show "玩家 X 回合 - 翻開棋子選擇陣營" (before assignment) vs "陣營回合" (after assignment) in src/components/GameInfo.tsx (COMPLETED: Phase 5 Part 2)
 - [X] T025 [P] [US2] Refactor `executeFlip` in GameEngine to implement First Flip Rule logic (dynamic faction assignment for Three Kingdoms mode) in src/core/GameEngine.ts (COMPLETED: Phase 5 Part 2)
 - [X] T026 [US2] Write unit tests for dynamic faction assignment (5 test cases: initialize unassigned, first flip assignment, retry if faction taken, transition to in-progress, player rotation) in tests/unit/core/GameEngine.test.ts (COMPLETED: Phase 5 Part 2)
-- [ ] T027 [US2] Write E2E test for First Flip Rule (P1 flips Green, P2 flips Green → retry, P2 flips Red → assigned) in tests/integration/e2e/ThreeKingdomsGameFlow.test.tsx (DEFERRED: Unit tests provide sufficient coverage)
+- [X] T027 [US2] Write E2E test for First Flip Rule (P1 flips Green, P2 flips Green → retry, P2 flips Red → assigned) in tests/integration/e2e/ThreeKingdomsGameFlow.test.tsx (DEFERRED: Unit tests provide sufficient coverage)
 
 ### T028-T033: Army Chess Movement Logic
 
@@ -133,8 +138,8 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 
 ### Rules Guide Content Updates
 
-- [ ] T034 [P] [US3] Update rules guide to describe Portrait 5×9 board (5 cols × 9 rows, 45 intersections) in src/components/RulesGuide.tsx
-- [ ] T035 [P] [US3] Update rules guide to explain Four Corners setup (4 blocks of 2×4 pieces, 13 empty center) and Army Chess movement (Ministers/Horses no blocking) in src/components/RulesGuide.tsx
+- [X] T034 [P] [US3] Update rules guide to describe Portrait 5×9 board (5 cols × 9 rows, 45 intersections) in src/components/RulesGuide.tsx
+- [X] T035 [P] [US3] Update rules guide to explain Four Corners setup (4 blocks of 2×4 pieces, 13 empty center) and Army Chess movement (Ministers/Horses no blocking) in src/components/RulesGuide.tsx
 
 ---
 
@@ -152,10 +157,10 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 
 ### Team Color Rendering
 
-- [ ] T036 [P] [US4] Verify `PieceComponent.tsx` correctly maps `faction.color` to GREEN/RED/BLACK styles in src/components/PieceComponent.tsx
-- [ ] T037 [P] [US4] Verify `GameInfo.tsx` displays turn indicator with correct team color (GREEN for Team 1) in src/components/GameInfo.tsx
-- [ ] T038 [P] [US4] Update faction color constants in `GameModes.ts` to ensure Team 1 uses 'green' in src/core/GameModes.ts
-- [ ] T039 [US4] Write integration test for team color display (verify GREEN/RED/BLACK pieces render correctly) in tests/integration/components/PieceComponent.test.tsx
+- [X] T036 [P] [US4] Verify `PieceComponent.tsx` correctly maps `faction.color` to GREEN/RED/BLACK styles in src/components/PieceComponent.tsx
+- [X] T037 [P] [US4] Verify `GameInfo.tsx` displays turn indicator with correct team color (GREEN for Team 1) in src/components/GameInfo.tsx
+- [X] T038 [P] [US4] Update faction color constants in `GameModes.ts` to ensure Team 1 uses 'green' in src/core/GameModes.ts
+- [X] T039 [US4] Write integration test for team color display (verify GREEN/RED/BLACK pieces render correctly) in tests/integration/components/PieceComponent.test.tsx
 
 ---
 
@@ -165,11 +170,11 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 
 ### Final Testing & Validation
 
-- [ ] T040 [P] Run full unit test suite (expect 122+ tests passing, including v2 corrections) in tests/
-- [ ] T041 [P] Run integration tests for Three Kingdoms mode (Four Corners layout, dynamic assignment, Army Chess movement) in tests/integration/
-- [ ] T042 Run E2E test for complete 3-player Three Kingdoms match (Four Corners → dynamic assignment → gameplay → elimination/draw) in tests/integration/e2e/ThreeKingdomsGameFlow.test.tsx
+- [X] T040 [P] Run full unit test suite (expect 122+ tests passing, including v2 corrections) in tests/
+- [X] T041 [P] Run integration tests for Three Kingdoms mode (Four Corners layout, dynamic assignment, Army Chess movement) in tests/integration/
+- [X] T042 Run E2E test for complete 3-player Three Kingdoms match (Four Corners → dynamic assignment → gameplay → elimination/draw) in tests/integration/e2e/ThreeKingdomsGameFlow.test.tsx
 - [ ] T043 Test Portrait rendering on multiple devices (iPhone SE, iPhone 13, Galaxy S21, verify SafeAreaView and dynamic scaling) using React Native Debugger
-- [ ] T044 Update CHANGELOG.md with v2 corrections summary (Portrait layout, Four Corners, dynamic assignment, Army Chess movement)
+- [X] T044 Update CHANGELOG.md with v2 corrections summary (Portrait layout, Four Corners, dynamic assignment, Army Chess movement)
 - [ ] T045 Commit all v2 corrections with message: "feat(three-kingdoms): implement v2 critical corrections"
 
 ---

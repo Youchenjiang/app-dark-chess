@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
 
 interface ChoiceRowProps<T extends string> {
   label: string;
@@ -21,7 +21,9 @@ export function ChoiceRow<T extends string>({
 }: ChoiceRowProps<T>): React.ReactElement {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+        {label}
+      </Text>
       <View style={styles.choices}>
         {choices.map(choice => {
           const isChosen = choice.value === value;
@@ -33,7 +35,11 @@ export function ChoiceRow<T extends string>({
               onPress={() => onChange(choice.value)}
               style={[styles.choice, isChosen && styles.chosen]}
             >
-              <Text numberOfLines={1} style={[styles.text, isChosen && styles.chosenText]}>
+              <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                numberOfLines={1}
+                style={[styles.text, isChosen && styles.chosenText]}
+              >
                 {choice.label}
               </Text>
             </Pressable>

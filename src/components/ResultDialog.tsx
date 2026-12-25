@@ -36,7 +36,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
       footer={
         <>
           <Button kind="primary" label="再來一局" onPress={onRematch} />
-          <Button label="看棋盤" onPress={onViewBoard} />
+          <Button label="回顧這一局" onPress={onViewBoard} />
           <Button label="回主選單" onPress={onHome} />
         </>
       }

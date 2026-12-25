@@ -2,20 +2,28 @@
  * GameScreen - Players, turn, board and captured pieces, sized to fit one phone screen
  */
 
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { findUndoIndex, useGameStore } from '../store/gameStore';
+import { Piece } from '../core/types';
 import { BoardView } from '../components/BoardView';
 import { Button } from '../components/Button';
 import { CapturedTray } from '../components/CapturedTray';
-import { Dialog } from '../components/Dialog';
 import { PlayerStrip } from '../components/PlayerStrip';
+import { ReviewBar } from '../components/ReviewBar';
 import { ResultDialog } from '../components/ResultDialog';
+import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
 import { Toast } from '../components/Toast';
 import { TurnBanner } from '../components/TurnBanner';
-import { errorMessage, getPlayerNames } from '../ui/labels';
-import { COLORS } from '../ui/theme';
+import {
+  describeKnockOut,
+  describeMoves,
+  describeSuggestion,
+  errorMessage,
+  getPlayerNames,
+} from '../ui/labels';
+import { MAX_CONTENT_WIDTH } from '../ui/theme';
 
 const SIDE_PADDING = 10;
 /** Long enough to follow the last move before the computer answers */
@@ -24,13 +32,16 @@ const COMPUTER_PAUSE_MS = 700;
 const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
-  const { match, seats, history, newMatch, playComputerTurn, undo, error, clearError } =
-    useGameStore();
+  const { match, seats, history, suggestion, error } = useGameStore();
+  const { newMatch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [askRestart, setAskRestart] = useState(false);
-  const [viewedEnding, setViewedEnding] = useState<typeof match>(null);
+  const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** Position shown while looking back at a finished game; null while its result is up */
+  const [reviewStep, setReviewStep] = useState<number | null>(null);
 
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && seats[match.currentPlayerIndex] === 'computer';
@@ -48,14 +59,39 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     return () => clearTimeout(timer);
   }, [match, isComputerTurn, isPersonOut, playComputerTurn]);
 
+  // Say it when a side is knocked out while the others play on
+  useEffect(() => {
+    const knockOut = match && describeKnockOut(match, seats);
+    if (knockOut) setNotice(knockOut);
+  }, [match, seats]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  useEffect(() => {
+    if (!isEnded) setReviewStep(null);
+  }, [isEnded]);
+
   if (!match) {
     return null;
   }
 
-  const contentWidth = window.width - SIDE_PADDING * 2;
+  const contentWidth = Math.min(window.width, MAX_CONTENT_WIDTH) - SIDE_PADDING * 2;
   const area = boardArea ?? { width: contentWidth, height: window.height - ESTIMATED_CHROME };
   const playerNames = getPlayerNames(seats);
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
+
+  const isReviewing = isEnded && reviewStep !== null;
+  const shown = isReviewing ? (history[reviewStep] ?? match) : match;
+
+  const hint = isPersonOut
+    ? '你出局了，看電腦下完這一局'
+    : isComputerTurn
+      ? '電腦在想下一步…'
+      : suggestion
+        ? describeSuggestion(match, suggestion)
+        : selectedPiece
+          ? describeMoves(match.mode.id, selectedPiece)
+          : undefined;
 
   return (
     <View style={styles.screen}>
@@ -63,26 +99,27 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <Button compact label="選單" onPress={onHome} />
         <View style={styles.spacer} />
         <Button compact label="悔棋" disabled={!canUndo} onPress={undo} />
+        <Button compact label="提示" disabled={isEnded || isComputerTurn} onPress={suggest} />
         <Button compact label="玩法" onPress={() => setShowRules(true)} />
         <Button
           compact
-          label={isEnded ? '再來一局' : '重新開始'}
+          label={isEnded ? '再玩' : '重來'}
           onPress={isEnded || !match.turnCount ? newMatch : () => setAskRestart(true)}
         />
       </View>
 
-      <PlayerStrip match={match} playerNames={playerNames} />
-      <TurnBanner
-        match={match}
-        playerNames={playerNames}
-        hint={
-          isPersonOut && !isEnded
-            ? '你出局了，看電腦下完這一局'
-            : isComputerTurn
-              ? '電腦在想下一步…'
-              : undefined
-        }
-      />
+      <PlayerStrip match={shown} playerNames={playerNames} />
+      {isReviewing ? (
+        <ReviewBar
+          match={shown}
+          playerNames={playerNames}
+          step={reviewStep}
+          stepCount={history.length}
+          onStep={setReviewStep}
+        />
+      ) : (
+        <TurnBanner match={match} playerNames={playerNames} hint={isEnded ? undefined : hint} />
+      )}
 
       <View
         testID="board-area"
@@ -91,41 +128,36 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           setBoardArea({ width: layout.width, height: layout.height })
         }
       >
-        <BoardView width={area.width} height={area.height} locked={isComputerTurn} />
+        <BoardView
+          width={area.width}
+          height={area.height}
+          reviewStep={isReviewing ? reviewStep : undefined}
+          onSelect={setSelectedPiece}
+          locked={isComputerTurn}
+        />
       </View>
 
-      <CapturedTray match={match} width={contentWidth} />
+      <CapturedTray match={shown} width={contentWidth} />
 
+      {notice && !error && <Toast message={notice} onDismiss={dismissNotice} />}
       {error && <Toast message={errorMessage(error)} onDismiss={clearError} />}
       {askRestart && (
-        <Dialog
-          title="要重新開始嗎？"
-          onClose={() => setAskRestart(false)}
-          footer={
-            <>
-              <Button
-                kind="primary"
-                label="重新開始"
-                onPress={() => {
-                  setAskRestart(false);
-                  newMatch();
-                }}
-              />
-              <Button label="繼續這一局" onPress={() => setAskRestart(false)} />
-            </>
-          }
-        >
-          <Text style={styles.dialogText}>這一局還沒下完，重新開始後就回不來了。</Text>
-        </Dialog>
+        <RestartDialog
+          onConfirm={() => {
+            setAskRestart(false);
+            newMatch();
+          }}
+          onCancel={() => setAskRestart(false)}
+        />
       )}
       {showRules && <RulesDialog modeId={match.mode.id} onClose={() => setShowRules(false)} />}
-      {isEnded && viewedEnding !== match && (
+      {isEnded && !isReviewing && (
         <ResultDialog
           match={match}
           playerNames={playerNames}
           onRematch={newMatch}
           onHome={onHome}
-          onViewBoard={() => setViewedEnding(match)}
+          onViewBoard={() => setReviewStep(history.length)}
         />
       )}
     </View>
@@ -133,9 +165,16 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: SIDE_PADDING, paddingVertical: 8, gap: 7 },
+  screen: {
+    flex: 1,
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: SIDE_PADDING,
+    paddingVertical: 8,
+    gap: 7,
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   spacer: { flex: 1 },
-  dialogText: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: COLORS.text },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

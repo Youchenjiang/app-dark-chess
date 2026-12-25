@@ -25,7 +25,13 @@ export const COLORS = {
   select: '#F2A900',
   move: '#2F7D5B',
   capture: '#D23B2E',
+  suggest: '#1F6FB5',
 };
+
+/** Largest system text size followed next to the board, where space is fixed. Dialogs follow it fully. */
+export const MAX_FONT_SCALE = 1.25;
+/** Widest the layout grows on tablets */
+export const MAX_CONTENT_WIDTH = 620;
 
 /** Ink for each faction. Always shown together with the faction's name, never colour alone. */
 export const FACTION_INK: Record<FactionColor, string> = {

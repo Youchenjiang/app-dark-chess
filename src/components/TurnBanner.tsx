@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
 import { factionName, getPlayerFaction } from '../ui/labels';
-import { COLORS, FACTION_INK } from '../ui/theme';
+import { COLORS, FACTION_INK, MAX_FONT_SCALE } from '../ui/theme';
 
 const DRAW_WARNING = 15;
 
@@ -22,7 +22,7 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
   const drawIn = match.movesWithoutCapture;
   const isEnded = match.status === 'ended';
   const defaultHint = isEnded
-    ? '按「再來一局」重新開始'
+    ? '按「再玩」開始新的一局'
     : faction
       ? '點自己的棋子，或翻一顆棋'
       : '翻一顆棋，決定你是哪一方';
@@ -32,6 +32,7 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
     <View style={styles.banner}>
       <View style={styles.turn}>
         <Text
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           testID="turn-text"
           numberOfLines={1}
           style={[styles.title, faction && !isEnded && { color: FACTION_INK[faction.color] }]}
@@ -42,14 +43,24 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
               ? `輪到${name}（${factionName(faction.color)}）`
               : `輪到${name}`}
         </Text>
-        <Text numberOfLines={1} style={styles.hint}>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={2} style={styles.hint}>
           {hint ?? defaultHint}
         </Text>
       </View>
       {drawIn !== null && !isEnded && (
         <View style={[styles.draw, isDrawNear && styles.drawNear]}>
-          <Text style={[styles.drawNumber, isDrawNear && styles.drawNearText]}>{drawIn}</Text>
-          <Text style={[styles.drawLabel, isDrawNear && styles.drawNearText]}>步後和棋</Text>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[styles.drawNumber, isDrawNear && styles.drawNearText]}
+          >
+            {drawIn}
+          </Text>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            style={[styles.drawLabel, isDrawNear && styles.drawNearText]}
+          >
+            步後和棋
+          </Text>
         </View>
       )}
     </View>

@@ -53,6 +53,8 @@ interface GameState {
   matchLevel: ComputerLevel;
   /** Earlier states of this match, oldest first */
   history: Match[];
+  /** What the computer would do in the person's place, once they have asked */
+  suggestion: Action | null;
   error: string | null;
 
   newMatch: () => void;
@@ -61,6 +63,7 @@ interface GameState {
   capturePiece: (fromIndex: number, toIndex: number) => void;
   playComputerTurn: () => void;
   undo: () => void;
+  suggest: () => void;
   reportError: (error: string) => void;
   clearError: () => void;
 }
@@ -94,6 +97,14 @@ function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
   return Array.from({ length: mode.playerCount }, (_, player) =>
     opponent === 'computer' && player > 0 ? 'computer' : 'human'
   );
+}
+
+function think(match: Match, history: Match[], level: ComputerLevel): Action {
+  const deadline = Date.now() + THINKING_LIMIT_MS;
+  return chooseComputerAction(match, level, {
+    recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
+    isPastDeadline: () => Date.now() > deadline,
+  });
 }
 
 /** Write in the background; the game goes on if the phone cannot store it */
@@ -138,7 +149,12 @@ export const useGameStore = create<GameState>((set, get) => {
       return;
     }
     try {
-      set({ match: applyAction(match, action), history: [...history, match], error: null });
+      set({
+        match: applyAction(match, action),
+        history: [...history, match],
+        suggestion: null,
+        error: null,
+      });
       saveGame();
       recordResult();
     } catch (error) {
@@ -197,6 +213,7 @@ export const useGameStore = create<GameState>((set, get) => {
     seats: [],
     matchLevel: 'normal',
     history: [],
+    suggestion: null,
     error: null,
 
     newMatch: () => {
@@ -206,6 +223,7 @@ export const useGameStore = create<GameState>((set, get) => {
         seats: seatsFor(currentMode, opponent),
         matchLevel: level,
         history: [],
+        suggestion: null,
         error: null,
       });
       saveGame();
@@ -220,20 +238,26 @@ export const useGameStore = create<GameState>((set, get) => {
       if (!match || match.status === 'ended') return;
       if (seats[match.currentPlayerIndex] !== 'computer') return;
 
-      const deadline = Date.now() + THINKING_LIMIT_MS;
-      play(
-        chooseComputerAction(match, matchLevel, {
-          recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
-          isPastDeadline: () => Date.now() > deadline,
-        })
-      );
+      play(think(match, history, matchLevel));
+    },
+
+    suggest: () => {
+      const { match, seats, history } = get();
+      if (!match || match.status === 'ended') return;
+      if (seats[match.currentPlayerIndex] === 'computer') return;
+      set({ suggestion: think(match, history, 'hard') });
     },
 
     undo: () => {
       const { history } = get();
       const index = findUndoIndex(get());
       if (index < 0) return;
-      set({ match: history[index], history: history.slice(0, index), error: null });
+      set({
+        match: history[index],
+        history: history.slice(0, index),
+        suggestion: null,
+        error: null,
+      });
       saveGame();
     },
 

@@ -10,29 +10,46 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Seat, useGameStore } from '../store/gameStore';
 import { getLegalMoves } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
-import { LastAction, Match, Piece } from '../core/types';
+import { Action, LastAction, Match, Piece } from '../core/types';
 import { factionName } from '../ui/labels';
 import { COLORS } from '../ui/theme';
 import { BoardPiece, CapturedPiece } from './BoardPiece';
 
 const FRAME = 8;
-const MAX_CELL = 88;
+const MAX_CELL = 110;
 
 interface BoardViewProps {
   /** Space the board may use, frame included */
   width: number;
   height: number;
+  /** Show this earlier position of a finished game instead of the current one */
+  reviewStep?: number;
+  /** Told which piece is picked up, or null */
+  onSelect?: (piece: Piece | null) => void;
   /** Ignore taps, for example while the computer plays */
   locked?: boolean;
 }
 
-export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = false }) => {
-  const { match, history, seats, flipPiece, movePiece, capturePiece, reportError } = useGameStore();
+export const BoardView: React.FC<BoardViewProps> = ({
+  width,
+  height,
+  reviewStep,
+  onSelect,
+  locked = false,
+}) => {
+  const { seats, suggestion, flipPiece, movePiece, capturePiece, reportError, ...game } =
+    useGameStore();
+  const isReviewing = reviewStep !== undefined && reviewStep < game.history.length;
+  const match = isReviewing ? game.history[reviewStep] : game.match;
+  const history = isReviewing ? game.history.slice(0, reviewStep) : game.history;
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   // A selection never outlives the turn it was made in
   const turnKey = `${match?.mode.id}-${match?.turnCount}-${match?.status}`;
   useEffect(() => setSelectedIndex(null), [turnKey]);
+
+  const selectedPiece = selectedIndex === null ? null : (match?.board[selectedIndex] ?? null);
+  useEffect(() => onSelect?.(selectedPiece), [onSelect, selectedPiece]);
 
   // Only a capture that was just played fades out, not one brought back by undo or continue
   const seenTurn = useRef(match?.turnCount ?? 0);
@@ -72,7 +89,7 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
   const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
 
   const handleTap = (index: number) => {
-    if (locked || match.status === 'ended') return;
+    if (locked || isReviewing || match.status === 'ended') return;
 
     const piece = match.board[index];
     const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
@@ -166,6 +183,9 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
                 },
               ]}
             >
+              {isSuggested(suggestion, index) && (
+                <View testID={`suggested-${index}`} style={[styles.suggested, dot(cell)]} />
+              )}
               {target === 'move' && (
                 <View testID={`target-${index}`} style={[styles.moveDot, dot(cell * 0.3)]} />
               )}
@@ -179,6 +199,13 @@ export const BoardView: React.FC<BoardViewProps> = ({ width, height, locked = fa
     </View>
   );
 };
+
+function isSuggested(suggestion: Action | null, index: number): boolean {
+  if (!suggestion) return false;
+  return suggestion.type === 'flip'
+    ? suggestion.pieceIndex === index
+    : suggestion.fromIndex === index || suggestion.toIndex === index;
+}
 
 const dot = (size: number) => ({ width: size, height: size, borderRadius: size / 2 });
 
@@ -286,5 +313,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: COLORS.pieceFace,
   },
+  suggested: { position: 'absolute', borderWidth: 4, borderColor: COLORS.suggest },
   captureRing: { borderWidth: 4, borderColor: COLORS.capture },
 });

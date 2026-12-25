@@ -1,0 +1,25 @@
+# Changelog
+
+## Unreleased
+
+Not yet run on a physical phone.
+
+### Fixed
+- Three Kingdoms games froze after a player was knocked out (275 of 300 random games)
+- The last auto-assigned player could not move their own pieces
+- A player with no legal action froze the match instead of being knocked out
+- The 60-move draw counter lost two per move, and ignored flips that used the last count
+- The Three Kingdoms cannon moved one step; it now slides in straight lines (FR-023)
+- The board slid under the player badges, and pieces sat off their crossings
+- The app drew under the Android status bar, and the back button closed it mid-game
+
+### Added
+- Computer opponents for both modes, at three levels
+- Suggested action, legal targets, and one line on how the selected piece moves
+- Undo (a flip cannot be taken back), saved game, results record
+- Result dialog, step-by-step review of a finished game, rules for both modes
+- Slide, flip and capture animations; app icon and splash image
+
+### Changed
+- One board component draws both modes, sized from the space it has
+- The engine alone rotates turns and ends matches; the store only runs actions

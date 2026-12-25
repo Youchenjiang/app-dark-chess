@@ -9,6 +9,7 @@ import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
 import { ChoiceRow } from '../components/ChoiceRow';
+import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
 import { COLORS } from '../ui/theme';
 
@@ -30,6 +31,7 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
+  const [askRestart, setAskRestart] = useState(false);
   const start = () => {
     newMatch();
     onPlay();
@@ -94,17 +96,30 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
         {canContinue && (
           <Button kind="primary" label={`繼續上一局（${match.mode.name}）`} onPress={onPlay} />
         )}
-        <Button kind={canContinue ? 'quiet' : 'primary'} label="開始新的一局" onPress={start} />
+        <Button
+          kind={canContinue ? 'quiet' : 'primary'}
+          label="開始新的一局"
+          onPress={canContinue ? () => setAskRestart(true) : start}
+        />
         <Button label="看玩法" onPress={() => setShowRules(true)} />
       </View>
 
+      {askRestart && <RestartDialog onConfirm={start} onCancel={() => setAskRestart(false)} />}
       {showRules && <RulesDialog modeId={currentMode.id} onClose={() => setShowRules(false)} />}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12 },
+  screen: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    padding: 24,
+    gap: 12,
+  },
   title: {
     fontSize: 60,
     fontWeight: 'bold',

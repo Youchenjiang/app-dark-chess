@@ -87,6 +87,14 @@ describe('BoardGenerator', () => {
       expect(match.board.length).toBe(45);
     });
 
+    it('should fill four corner blocks and leave the centre cross empty', () => {
+      const { board } = createInitialMatch(GAME_MODES.threeKingdoms);
+      board.forEach((piece, index) => {
+        const isCross = Math.floor(index / 5) === 4 || index % 5 === 2;
+        expect(piece === null).toBe(isCross);
+      });
+    });
+
     it('should have exactly 32 pieces (12 Team A + 10 Team B + 10 Team C)', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
       const pieces = match.board.filter(p => p !== null);
