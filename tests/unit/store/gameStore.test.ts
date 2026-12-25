@@ -207,4 +207,16 @@ it('should count losses and draws, but no games between people', () => {
   store().capturePiece(0, 1);
 
   expect(store().records).toEqual({ 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } });
+
+  // Out before the others drew: that is a loss, not a draw
+  rookTakesLast([...against], 1);
+  useGameStore.setState({
+    match: {
+      ...store().match!,
+      activeFactions: ['team-b', 'team-c'],
+      currentFactionIndex: 0,
+    },
+  });
+  store().movePiece(0, 5);
+  expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 2, draws: 1 });
 });

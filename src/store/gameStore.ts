@@ -48,6 +48,8 @@ interface GameState {
   records: Record<string, GameRecord>;
 
   // The game being played
+  /** Changes with every new game. Pieces keep their ids, so this is what tells games apart. */
+  gameId: number;
   match: Match | null;
   seats: Seat[];
   matchLevel: ComputerLevel;
@@ -57,7 +59,10 @@ interface GameState {
   suggestion: Action | null;
   error: string | null;
 
+  /** Start a game with the choices from the menu */
   newMatch: () => void;
+  /** Start again with the same mode, players and level as the current game */
+  rematch: () => void;
   flipPiece: (pieceIndex: number) => void;
   movePiece: (fromIndex: number, toIndex: number) => void;
   capturePiece: (fromIndex: number, toIndex: number) => void;
@@ -125,15 +130,32 @@ export const useGameStore = create<GameState>((set, get) => {
     remember(SAVED_GAME_KEY, isWorthKeeping ? serializeGame({ match, seats, matchLevel }) : null);
   };
 
+  const start = (mode: GameMode, seats: Seat[], matchLevel: ComputerLevel) => {
+    set({
+      gameId: get().gameId + 1,
+      match: createInitialMatch(mode),
+      seats,
+      matchLevel,
+      history: [],
+      suggestion: null,
+      error: null,
+    });
+    saveGame();
+  };
+
   /** Count a finished game against the computer; the person always sits first */
   const recordResult = () => {
     const { match, seats, matchLevel, records } = get();
     if (match?.status !== 'ended' || !seats.includes('computer')) return;
     const key = recordKey(match.mode.id, matchLevel);
     const record = { ...(records[key] ?? NO_GAMES) };
-    if (match.winner === null) record.draws += 1;
-    else if (match.winner === match.playerFactionMap[0]) record.wins += 1;
-    else record.losses += 1;
+    const ownFactionId = match.playerFactionMap[0]!;
+    if (match.winner === ownFactionId) record.wins += 1;
+    else if (match.winner === null && match.activeFactions.includes(ownFactionId)) {
+      record.draws += 1;
+    } else {
+      record.losses += 1; // Knocked out counts as lost, even if the others then drew
+    }
     set({ records: { ...records, [key]: record } });
     remember(RECORDS_KEY, JSON.stringify(get().records));
   };
@@ -209,6 +231,7 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     },
 
+    gameId: 0,
     match: null,
     seats: [],
     matchLevel: 'normal',
@@ -218,15 +241,12 @@ export const useGameStore = create<GameState>((set, get) => {
 
     newMatch: () => {
       const { currentMode, opponent, level } = get();
-      set({
-        match: createInitialMatch(currentMode),
-        seats: seatsFor(currentMode, opponent),
-        matchLevel: level,
-        history: [],
-        suggestion: null,
-        error: null,
-      });
-      saveGame();
+      start(currentMode, seatsFor(currentMode, opponent), level);
+    },
+
+    rematch: () => {
+      const { match, seats, matchLevel } = get();
+      if (match) start(match.mode, seats, matchLevel);
     },
 
     flipPiece: pieceIndex => play({ type: 'flip', pieceIndex }),

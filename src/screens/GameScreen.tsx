@@ -28,18 +28,20 @@ import { MAX_CONTENT_WIDTH } from '../ui/theme';
 const SIDE_PADDING = 10;
 /** Long enough to follow the last move before the computer answers */
 const COMPUTER_PAUSE_MS = 700;
+const RESULT_DELAY_MS = 900;
 /** Everything except the board; only used until the real space has been measured */
 const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
-  const { match, seats, history, suggestion, error } = useGameStore();
-  const { newMatch, playComputerTurn, undo, suggest, clearError } = useGameStore();
+  const { gameId, match, seats, history, suggestion, error } = useGameStore();
+  const { rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [askRestart, setAskRestart] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showResult, setShowResult] = useState(false);
   /** Position shown while looking back at a finished game; null while its result is up */
   const [reviewStep, setReviewStep] = useState<number | null>(null);
 
@@ -67,9 +69,14 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
+  // Let the last move be seen before the result covers the board
   useEffect(() => {
-    if (!isEnded) setReviewStep(null);
-  }, [isEnded]);
+    setReviewStep(null);
+    setShowResult(false);
+    if (!isEnded) return;
+    const timer = setTimeout(() => setShowResult(true), RESULT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isEnded, gameId]);
 
   if (!match) {
     return null;
@@ -104,7 +111,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <Button
           compact
           label={isEnded ? '再玩' : '重來'}
-          onPress={isEnded || !match.turnCount ? newMatch : () => setAskRestart(true)}
+          onPress={isEnded || !match.turnCount ? rematch : () => setAskRestart(true)}
         />
       </View>
 
@@ -129,6 +136,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         }
       >
         <BoardView
+          // A fresh board per game: otherwise pieces would slide to their new places face up
+          key={gameId}
           width={area.width}
           height={area.height}
           reviewStep={isReviewing ? reviewStep : undefined}
@@ -145,17 +154,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <RestartDialog
           onConfirm={() => {
             setAskRestart(false);
-            newMatch();
+            rematch();
           }}
           onCancel={() => setAskRestart(false)}
         />
       )}
       {showRules && <RulesDialog modeId={match.mode.id} onClose={() => setShowRules(false)} />}
-      {isEnded && !isReviewing && (
+      {isEnded && showResult && !isReviewing && (
         <ResultDialog
           match={match}
           playerNames={playerNames}
-          onRematch={newMatch}
+          onRematch={rematch}
           onHome={onHome}
           onViewBoard={() => setReviewStep(history.length)}
         />

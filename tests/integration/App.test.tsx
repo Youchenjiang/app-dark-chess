@@ -241,6 +241,7 @@ describe('Against the computer', () => {
     );
     expect(screen.getByText('你出局了，看電腦下完這一局')).toBeTruthy();
     settle();
+    settle();
     expect(screen.getByText('電腦一贏了！')).toBeTruthy();
   });
 });
@@ -366,6 +367,31 @@ describe('Undo', () => {
 });
 
 describe('Ending', () => {
+  it("should not show where last game's pieces went when a new game starts", async () => {
+    await openGame();
+    for (const index of [0, 1, 3, 4]) {
+      tap(index);
+      settle();
+    }
+    const faces = () => screen.queryAllByText(/^[帥將仕士相象俥車傌馬炮包兵卒]$/);
+    expect(faces()).toHaveLength(4);
+    fireEvent.press(screen.getByText('重來'));
+    fireEvent.press(screen.getByText('重新開始'));
+    expect(faces()).toHaveLength(0); // At once, not after an animation
+  });
+
+  it('should start again with the same kind of game, whatever the menu says now', async () => {
+    useGameStore.setState({ currentMode: GAME_MODES.classic });
+    await openGame();
+    tap(0);
+    fireEvent.press(screen.getByText('選單'));
+    fireEvent.press(screen.getByText('三國暗棋'));
+    fireEvent.press(screen.getByText('繼續上一局（經典暗棋）'));
+    fireEvent.press(screen.getByText('重來'));
+    fireEvent.press(screen.getByText('重新開始'));
+    expect(useGameStore.getState().match?.mode.id).toBe('classic');
+  });
+
   const lastCapture = () =>
     midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 1: piece('Pawn', 'black') });
 
@@ -373,6 +399,7 @@ describe('Ending', () => {
     await openGame(lastCapture());
     tap(0);
     tap(1);
+    settle();
     expect(screen.getByText('玩家一贏了！')).toBeTruthy();
     expect(screen.getByText('吃光了對手的棋子')).toBeTruthy();
 
@@ -411,6 +438,7 @@ describe('Ending', () => {
     const ended = useGameStore.getState().match;
     tap(0);
     tap(1);
+    settle();
     expect(useGameStore.getState().match).toBe(ended);
 
     fireEvent.press(screen.getByText('再玩'));
@@ -421,6 +449,7 @@ describe('Ending', () => {
     await openGame(lastCapture());
     tap(0);
     tap(1);
+    settle();
     fireEvent.press(screen.getByText('回顧這一局'));
     const ended = useGameStore.getState().match;
     tap(1);
@@ -438,6 +467,7 @@ describe('Ending', () => {
     );
     tap(0);
     tap(1);
+    settle();
     expect(screen.getByText('這局和棋')).toBeTruthy();
   });
 });
