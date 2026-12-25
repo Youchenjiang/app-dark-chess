@@ -42,6 +42,8 @@ interface GameState {
   setMode: (mode: GameMode) => void;
   setOpponent: (opponent: Opponent) => void;
   setLevel: (level: ComputerLevel) => void;
+  vibrates: boolean;
+  setVibrates: (vibrates: boolean) => void;
   /** Bring back the choices and the unfinished game from the last launch */
   restore: () => Promise<void>;
 
@@ -128,8 +130,8 @@ function remember(key: string, value: string | null): void {
 
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
-    const { currentMode, opponent, level } = get();
-    remember(SETTINGS_KEY, JSON.stringify({ modeId: currentMode.id, opponent, level }));
+    const { currentMode, opponent, level, vibrates } = get();
+    remember(SETTINGS_KEY, JSON.stringify({ modeId: currentMode.id, opponent, level, vibrates }));
   };
 
   const saveGame = () => {
@@ -202,6 +204,7 @@ export const useGameStore = create<GameState>((set, get) => {
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'computer',
     level: 'normal',
+    vibrates: true,
     records: {},
 
     setMode: currentMode => {
@@ -214,6 +217,11 @@ export const useGameStore = create<GameState>((set, get) => {
     },
     setLevel: level => {
       set({ level });
+      saveSettings();
+    },
+
+    setVibrates: vibrates => {
+      set({ vibrates });
       saveSettings();
     },
 
@@ -230,6 +238,7 @@ export const useGameStore = create<GameState>((set, get) => {
           set({
             currentMode: mode ?? get().currentMode,
             opponent: saved.opponent === 'people' ? 'people' : 'computer',
+            vibrates: saved.vibrates !== false,
             level: ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal',
           });
         }

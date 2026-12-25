@@ -19,7 +19,10 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#E6BE85"
-      }
+      },
+      "permissions": [
+        "VIBRATE"
+      ]
     },
     "icon": "./assets/icon.png"
   }

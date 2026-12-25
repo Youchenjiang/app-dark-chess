@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Vibration } from 'react-native';
 import App from '../../App';
 import { FACTION_INK } from '../../src/ui/theme';
 import { useGameStore } from '../../src/store/gameStore';
@@ -149,9 +149,12 @@ describe('Playing', () => {
         20: piece('King', 'black'),
       })
     );
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => {});
     tap(0);
     tap(1);
     settle();
+    expect(buzz).toHaveBeenCalledTimes(1);
+    buzz.mockRestore();
     expect(useGameStore.getState().match?.capturedByFaction.red).toHaveLength(1);
     expect(screen.getByLabelText('被吃掉的棋子：紅方 0 顆，黑方 1 顆')).toBeTruthy();
   });

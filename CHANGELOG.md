@@ -18,6 +18,9 @@ Not yet run on a physical phone.
 - Suggested action, legal targets, and one line on how the selected piece moves
 - Undo (a flip cannot be taken back), saved game, results record
 - Result dialog, step-by-step review of a finished game, rules for both modes
+- Tap another side's piece to see where it could go
+- A choice to stop or watch after being knocked out
+- Vibration on captures and at the end, with a switch in the menu
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed

@@ -33,6 +33,7 @@ const relaunch = () =>
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'computer',
     level: 'normal',
+    vibrates: true,
     match: null,
     seats: [],
     history: [],
@@ -95,6 +96,7 @@ it('should undo back to the person, past every computer turn', () => {
 it('should bring back settings and the unfinished game after a relaunch', async () => {
   store().setMode(GAME_MODES.classic);
   store().setLevel('hard');
+  store().setVibrates(false);
   store().newMatch();
   store().flipPiece(3);
   const played = store().match!;
@@ -104,6 +106,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   await store().restore();
   expect(store().currentMode).toBe(GAME_MODES.classic);
   expect(store().level).toBe('hard');
+  expect(store().vibrates).toBe(false);
   expect(store().seats).toEqual(['human', 'computer']);
   expect(store().match).toEqual(played);
 

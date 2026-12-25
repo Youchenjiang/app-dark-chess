@@ -27,7 +27,7 @@ function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string 
 export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
   const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
     useGameStore();
-  const records = useGameStore(state => state.records);
+  const { records, vibrates, setVibrates } = useGameStore();
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
@@ -101,7 +101,14 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
           label="開始新的一局"
           onPress={canContinue ? () => setAskRestart(true) : start}
         />
-        <Button label="看玩法" onPress={() => setShowRules(true)} />
+        <View style={styles.pair}>
+          <Button label="看玩法" style={styles.half} onPress={() => setShowRules(true)} />
+          <Button
+            label={vibrates ? '震動：開' : '震動：關'}
+            style={styles.half}
+            onPress={() => setVibrates(!vibrates)}
+          />
+        </View>
       </View>
 
       {askRestart && <RestartDialog onConfirm={start} onCancel={() => setAskRestart(false)} />}
@@ -117,22 +124,24 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    padding: 24,
-    gap: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    gap: 10,
   },
   title: {
-    fontSize: 60,
+    fontSize: 50,
     fontWeight: 'bold',
     letterSpacing: 10,
     textAlign: 'center',
     color: COLORS.text,
   },
-  subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 12 },
+  subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 6 },
   modes: { gap: 10 },
   mode: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 15,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 2,
     borderColor: COLORS.line,
@@ -152,5 +161,7 @@ const styles = StyleSheet.create({
   modeName: { fontSize: 21, fontWeight: 'bold', color: COLORS.text },
   modeNote: { fontSize: 15, color: COLORS.textMuted, marginTop: 3 },
   record: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
+  pair: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1, paddingHorizontal: 8 },
   actions: { marginTop: 8, gap: 10 },
 });

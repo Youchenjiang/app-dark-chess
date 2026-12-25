@@ -2,8 +2,8 @@
  * GameScreen - Players, turn, board and captured pieces, sized to fit one phone screen
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Vibration, View, useWindowDimensions } from 'react-native';
 import { findUndoIndex, isPersonOut, useGameStore } from '../store/gameStore';
 import { Piece } from '../core/types';
 import { BoardView } from '../components/BoardView';
@@ -34,7 +34,7 @@ const RESULT_DELAY_MS = 900;
 const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
-  const { gameId, match, seats, history, suggestion, error } = useGameStore();
+  const { vibrates, gameId, match, seats, history, suggestion, error } = useGameStore();
   const { rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
@@ -59,6 +59,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     const timer = setTimeout(playComputerTurn, isOut ? 300 : COMPUTER_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [match, isComputerTurn, isAskingToWatch, isOut, playComputerTurn]);
+
+  // A short buzz when a piece is taken, a longer one when the game is over
+  const feltTurn = useRef(match?.turnCount ?? 0);
+  useEffect(() => {
+    const turn = match?.turnCount ?? 0;
+    const isNew = turn === feltTurn.current + 1;
+    feltTurn.current = turn;
+    if (!isNew || !vibrates) return;
+    if (match?.status === 'ended') Vibration.vibrate(120);
+    else if (match?.lastAction?.captured) Vibration.vibrate(25);
+  }, [match, vibrates]);
 
   // Say it when a side is knocked out while the others play on
   useEffect(() => {
@@ -147,7 +158,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
       <CapturedTray match={shown} width={contentWidth} />
 
-      {notice && !error && !isAskingToWatch && <Toast message={notice} onDismiss={dismissNotice} />}
+      {notice && !error && !isAskingToWatch && !isEnded && (
+        <Toast message={notice} onDismiss={dismissNotice} />
+      )}
       {error && <Toast message={errorMessage(error)} onDismiss={clearError} />}
       {isAskingToWatch && (
         <KnockedOutDialog
