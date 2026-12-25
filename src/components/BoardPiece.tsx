@@ -7,8 +7,30 @@ import { Animated, Easing, StyleSheet } from 'react-native';
 import { FactionColor, Piece } from '../core/types';
 import { PieceDisc } from './PieceDisc';
 
-const SLIDE_MS = 220;
-const HALF_FLIP_MS = 110;
+const HALF_FLIP_MS = 130;
+/** How much a piece grows while it is off the board */
+const RAISED = 1.14;
+
+/** Longer trips take longer, but never so long that they hold up the game */
+export const slideTime = (distance: number, size: number) =>
+  Math.min(180 + 30 * (distance / size), 360);
+
+/** Pick a piece up and put it down again, over `duration` */
+const hop = (height: Animated.Value, duration: number) =>
+  Animated.sequence([
+    Animated.timing(height, {
+      toValue: RAISED,
+      duration: duration * 0.4,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }),
+    Animated.timing(height, {
+      toValue: 1,
+      duration: duration * 0.6,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    }),
+  ]);
 
 interface BoardPieceProps {
   piece: Piece;
@@ -27,27 +49,35 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
     const position = useRef(new Animated.ValueXY({ x, y })).current;
     const flip = useRef(new Animated.Value(1)).current;
     const lift = useRef(new Animated.Value(1)).current;
+    const height = useRef(new Animated.Value(1)).current;
     const [faceUp, setFaceUp] = useState(piece.isRevealed);
 
-    const drawnSize = useRef(size);
+    const drawn = useRef({ size, x, y });
 
     useEffect(() => {
-      if (drawnSize.current !== size) {
+      const from = drawn.current;
+      drawn.current = { size, x, y };
+      const distance = Math.hypot(x - from.x, y - from.y);
+      if (from.size !== size) {
         // The board was measured again: stay in place instead of sliding there
-        drawnSize.current = size;
         position.setValue({ x, y });
-        return;
+      } else if (distance > 0) {
+        const duration = slideTime(distance, size);
+        Animated.parallel([
+          Animated.timing(position, {
+            toValue: { x, y },
+            duration,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true,
+          }),
+          hop(height, duration),
+        ]).start();
       }
-      Animated.timing(position, {
-        toValue: { x, y },
-        duration: SLIDE_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    }, [position, size, x, y]);
+    }, [position, height, size, x, y]);
 
     useEffect(() => {
       if (faceUp === piece.isRevealed) return;
+      hop(height, HALF_FLIP_MS * 2).start();
       Animated.timing(flip, {
         toValue: 0,
         duration: HALF_FLIP_MS,
@@ -60,7 +90,7 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
           useNativeDriver: true,
         }).start();
       });
-    }, [flip, faceUp, piece.isRevealed]);
+    }, [flip, height, faceUp, piece.isRevealed]);
 
     useEffect(() => {
       Animated.timing(lift, {
@@ -75,7 +105,7 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
       const scaleTo = (toValue: number) =>
         Animated.timing(lift, { toValue, duration: 160, useNativeDriver: true });
       const bounce = Animated.sequence([
-        Animated.delay(SLIDE_MS + 60),
+        Animated.delay(420), // After the last move has landed
         Animated.loop(Animated.sequence([scaleTo(1.16), scaleTo(1)]), { iterations: 3 }),
       ]);
       bounce.start();
@@ -93,6 +123,7 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
               { translateY: position.y },
               { scaleX: flip },
               { scale: lift },
+              { scale: height },
             ],
           },
         ]}
@@ -105,6 +136,8 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
 BoardPiece.displayName = 'BoardPiece';
 
 interface CapturedPieceProps {
+  /** When the attacker lands on it */
+  hitAfter: number;
   piece: Piece;
   color: FactionColor;
   x: number;
@@ -112,18 +145,25 @@ interface CapturedPieceProps {
   size: number;
 }
 
-/** The piece just taken: it stays under the attacker for a moment, then fades */
-export const CapturedPiece: React.FC<CapturedPieceProps> = ({ piece, color, x, y, size }) => {
+/** The piece just taken: it stays until the attacker lands, then fades */
+export const CapturedPiece: React.FC<CapturedPieceProps> = ({
+  piece,
+  color,
+  x,
+  y,
+  size,
+  hitAfter,
+}) => {
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.timing(progress, {
       toValue: 1,
-      delay: SLIDE_MS / 2,
+      delay: hitAfter * 0.75,
       duration: 260,
       useNativeDriver: true,
     }).start();
-  }, [progress]);
+  }, [progress, hitAfter]);
 
   return (
     <Animated.View

@@ -67,24 +67,26 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     return () => clearTimeout(timer);
   }, [match, isComputerTurn, isAskingToWatch, isOut, playComputerTurn]);
 
-  // A short buzz when a piece is taken, a longer one when the game is over
-  const feltTurn = useRef(match?.turnCount ?? 0);
+  // React to an action that was just played, not to one brought back by undo or continue
+  const seenTurn = useRef(match?.turnCount ?? 0);
   useEffect(() => {
     const turn = match?.turnCount ?? 0;
-    const isNew = turn === feltTurn.current + 1;
-    feltTurn.current = turn;
-    if (!isNew || !vibrates) return;
-    if (match?.status === 'ended') Vibration.vibrate(120);
-    else if (match?.lastAction?.captured) Vibration.vibrate(25);
-  }, [match, vibrates]);
+    const isNew = turn === seenTurn.current + 1;
+    seenTurn.current = turn;
+    if (!match || !isNew) {
+      setNotice(null);
+      return;
+    }
 
-  useEffect(() => setNotice(null), [gameId]);
-
-  // Say what the last action changed: who got which side, or who is out
-  useEffect(() => {
-    const event = match && describeEvent(match, history[history.length - 1], seats);
+    // Say who got which side, or who is out
+    const event = describeEvent(match, history[history.length - 1], seats);
     if (event) setNotice(event);
-  }, [match, history, seats]);
+
+    // A short buzz when a piece is taken, a longer one when the game is over
+    if (!vibrates) return;
+    if (match.status === 'ended') Vibration.vibrate(120);
+    else if (match.lastAction?.captured) Vibration.vibrate(25);
+  }, [match, history, seats, vibrates]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 

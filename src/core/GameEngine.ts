@@ -255,7 +255,10 @@ export function executeCapture(match: Match, fromIndex: number, toIndex: number)
   board[fromIndex] = null;
 
   // A faction with no pieces left (face-down ones count) is out
-  const isWipedOut = !board.some(p => p !== null && p.factionId === captured.factionId);
+  // A faction that got stuck is out already, though its pieces can still be captured
+  const isWipedOut =
+    match.activeFactions.includes(captured.factionId) &&
+    !board.some(p => p !== null && p.factionId === captured.factionId);
 
   return finishAction(
     {

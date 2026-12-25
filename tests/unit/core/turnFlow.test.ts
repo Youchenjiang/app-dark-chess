@@ -167,6 +167,24 @@ describe('Three Kingdoms turn flow', () => {
     expect(match.currentPlayerIndex).toBe(2);
   });
 
+  it('should not knock a stuck player out again when their last piece is captured', () => {
+    const match = executeCapture(
+      threeKingdoms(
+        {
+          0: piece('King', 'team-a'),
+          4: piece('Guard', 'team-b'),
+          44: piece('Rook', 'team-c'),
+        },
+        { activeFactions: ['team-a', 'team-c'] }
+      ),
+      0,
+      4
+    );
+    expect(match.status).toBe('in-progress');
+    expect(match.lastAction?.eliminatedFactionIds).toEqual([]);
+    expect(match.activeFactions).toEqual(['team-a', 'team-c']);
+  });
+
   it('should end the match when the stuck player was the last opponent', () => {
     const match = executeMove(
       threeKingdoms(

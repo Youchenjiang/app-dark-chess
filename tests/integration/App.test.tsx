@@ -333,6 +333,11 @@ describe('Who has which side', () => {
     expect(screen.getByText('綠方已經有人了，玩家二下一輪再翻一次')).toBeTruthy();
     tap(indexOf('team-b')); // The last side goes to player two without another flip
     expect(screen.getByText('玩家二是黑方，玩家三是紅方')).toBeTruthy();
+
+    // Old news is not repeated when players come back from the menu
+    fireEvent.press(screen.getByText('選單'));
+    fireEvent.press(screen.getByText('繼續上一局（三國暗棋）'));
+    expect(screen.queryByText('玩家二是黑方，玩家三是紅方')).toBeNull();
   });
 });
 

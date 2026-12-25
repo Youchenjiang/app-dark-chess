@@ -13,7 +13,7 @@ import { getPieceGlyph } from '../core/glyphs';
 import { Action, LastAction, Match, Piece } from '../core/types';
 import { factionName } from '../ui/labels';
 import { COLORS } from '../ui/theme';
-import { BoardPiece, CapturedPiece } from './BoardPiece';
+import { BoardPiece, CapturedPiece, slideTime } from './BoardPiece';
 
 const WOOD = require('../../assets/game/board.jpg');
 const FRAME = 12;
@@ -153,6 +153,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
             piece={last.captured}
             color={colorOf(last.captured)}
             size={pieceSize}
+            hitAfter={slideTime(distance(place(last.fromIndex), place(last.toIndex)), pieceSize)}
             {...place(last.toIndex)}
           />
         )}
@@ -220,6 +221,9 @@ function isSuggested(suggestion: Action | null, index: number): boolean {
     ? suggestion.pieceIndex === index
     : suggestion.fromIndex === index || suggestion.toIndex === index;
 }
+
+type Point = { x: number; y: number };
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const dot = (size: number) => ({ width: size, height: size, borderRadius: size / 2 });
 

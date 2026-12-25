@@ -12,6 +12,9 @@ Not yet run on a physical phone.
 - The Three Kingdoms cannon moved one step; it now slides in straight lines (FR-023)
 - The board slid under the player badges, and pieces sat off their crossings
 - The app drew under the Android status bar, and the back button closed it mid-game
+- A side that was out for having no move was knocked out, and counted as lost, a second time
+  when its last piece was captured
+- Notices came back after undo or after leaving the menu
 
 ### Added
 - Computer opponents for both modes, at three levels
