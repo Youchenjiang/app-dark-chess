@@ -73,9 +73,14 @@ export function describeTouched(
   return kindOf(cell) === CANNON ? `${glyph}：隔一顆才能吃` : null;
 }
 
+/** Whose pieces just joined this player's */
+export function describeJoined({ fallen }: XiangqiState, player: number): string | null {
+  const joined = fallen.find(({ heir }) => heir === player);
+  return joined ? `${sideName(joined.side)}的棋歸你了` : null;
+}
+
 /** One line for the start of a turn, while nothing is touched */
 export function describeTurn(state: XiangqiState, player: number): string | null {
-  const joined = state.fallen.find(({ heir }) => heir === player);
-  if (joined) return `${sideName(joined.side)}的棋歸你了`;
-  return checkersOf(state, player).length > 0 ? '你被將軍了' : null;
+  if (checkersOf(state, player).length > 0) return '你被將軍了';
+  return describeJoined(state, player);
 }

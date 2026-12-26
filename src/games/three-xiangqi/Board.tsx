@@ -4,7 +4,7 @@
  * Points are close together on a phone, so a press counts for the nearest one.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -30,7 +30,14 @@ import {
 } from './engine';
 import { getGeometry, toPoint } from './geometry';
 import { Spot, nearestSpot, placePoints } from './place';
-import { describeTouched, describeTurn, glyphOf, sideName, sidesInCheck } from './words';
+import {
+  describeJoined,
+  describeTouched,
+  describeTurn,
+  glyphOf,
+  sideName,
+  sidesInCheck,
+} from './words';
 
 const WOOD = require('../../../assets/game/board.jpg');
 const FRAME = 7;
@@ -71,10 +78,10 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
   }, [state, sides, board, player, touched]);
 
   useEffect(() => {
-    if (player === null) onHint(null);
+    if (player === null) onHint(describeJoined(state, bottom));
     else if (touched === null) onHint(describeTurn(state, player));
     else onHint(describeTouched(state, player, touched, reach));
-  }, [state, player, touched, reach, onHint]);
+  }, [state, player, bottom, touched, reach, onHint]);
 
   const threatened = useMemo(
     () => (state.result ? [] : sidesInCheck(state).map(side => findGeneral(board, side))),
@@ -89,25 +96,28 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
     else setTouched(cell === EMPTY ? null : index);
   };
   /** A finger that lands between points means the nearest one */
-  const pressAt = (
-    event: GestureResponderEvent | undefined, // A screen reader may press without a finger
-    corner: Spot,
-    index: number | null
-  ) => {
+  const pressNear = (event: PressEvent | undefined, corner: Spot): boolean => {
     const { locationX, locationY } = event?.nativeEvent ?? {};
-    if (typeof locationX === 'number' && typeof locationY === 'number') {
-      press(nearestSpot(spots, corner.x + locationX, corner.y + locationY));
-    } else if (index !== null) press(index);
+    if (typeof locationX !== 'number' || typeof locationY !== 'number') return false;
+    press(nearestSpot(spots, corner.x + locationX, corner.y + locationY));
+    return true;
   };
-
-  const around = ({ x, y }: Spot, diameter: number) => ({
-    position: 'absolute' as const,
-    left: x - diameter / 2,
-    top: y - diameter / 2,
-    width: diameter,
-    height: diameter,
-    borderRadius: diameter / 2,
-  });
+  // Always the same function for the points, which then only draw again when they change
+  const latest = useRef<(index: number, event?: PressEvent) => void>(() => {});
+  latest.current = (index, event) => {
+    const { x, y } = spots[index];
+    // A screen reader and a mouse press the point itself
+    if (!pressNear(event, { x: x - spacing / 2, y: y - spacing / 2 })) press(index);
+  };
+  const pressPoint = useCallback(
+    (index: number, event?: PressEvent) => latest.current(index, event),
+    []
+  );
+  const markOf = (index: number): PointMark | null => {
+    if (!reach.includes(index)) return null;
+    if (board[index] === EMPTY) return isOwn ? 'move' : 'rivalMove';
+    return isOwn ? 'take' : 'rivalTake';
+  };
 
   return (
     <View style={styles.frame}>
@@ -119,17 +129,17 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
         <Pressable
           accessible={false}
           disabled={player === null}
-          onPress={event => pressAt(event, { x: 0, y: 0 }, null)}
+          onPress={event => pressNear(event, { x: 0, y: 0 })}
           style={styles.fill}
         />
 
         <View pointerEvents="none" style={styles.fill}>
           {recent.map(({ player: mover, action }) => (
             <React.Fragment key={mover}>
-              <View style={[around(spots[action.from], size * 0.8), styles.lastFrom]} />
+              <View style={[circle(spots[action.from], size * 0.8), styles.lastFrom]} />
               <View
                 testID={`last-${action.to}`}
-                style={[around(spots[action.to], size * 1.24), styles.lastTo]}
+                style={[circle(spots[action.to], size * 1.24), styles.lastTo]}
               />
             </React.Fragment>
           ))}
@@ -137,11 +147,11 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
             <View
               key={index}
               testID={`check-${index}`}
-              style={[around(spots[index], size * 1.42), styles.threatened]}
+              style={[circle(spots[index], size * 1.42), styles.threatened]}
             />
           ))}
           {touched !== null && isOwn && (
-            <View testID="picked-up" style={[around(spots[touched], size * 1.36), styles.picked]} />
+            <View testID="picked-up" style={[circle(spots[touched], size * 1.36), styles.picked]} />
           )}
           {pieces.map(({ key, index }) => (
             <MovingPiece
@@ -156,47 +166,80 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
           ))}
         </View>
 
-        {board.map((cell, index) => {
-          const spot = spots[index];
-          const isTarget = reach.includes(index);
-          const isTaking = isTarget && cell !== EMPTY;
-          return (
-            <Pressable
-              key={index}
-              testID={`cell-${index}`}
-              accessibilityRole="button"
-              accessibilityLabel={describePoint(index, cell, isTarget)}
-              disabled={player === null}
-              onPress={event =>
-                pressAt(event, { x: spot.x - spacing / 2, y: spot.y - spacing / 2 }, index)
-              }
-              style={[around(spot, spacing), styles.point]}
-            >
-              {suggestion && (suggestion.from === index || suggestion.to === index) && (
-                <Mark id={`suggested-${index}`} size={size * 1.2} style={styles.suggested} />
-              )}
-              {index === touched && !isOwn && <Corners size={size * 1.2} />}
-              {isTarget && !isTaking && (
-                <Mark
-                  id={`target-${index}`}
-                  size={isOwn ? size * 0.5 : size * 0.36}
-                  style={isOwn ? styles.move : styles.rivalMove}
-                />
-              )}
-              {isTaking && (
-                <Mark
-                  id={`target-${index}`}
-                  size={size * 1.2}
-                  style={isOwn ? styles.take : styles.rivalTake}
-                />
-              )}
-            </Pressable>
-          );
-        })}
+        {board.map((cell, index) => (
+          <Point
+            key={index}
+            index={index}
+            cell={cell}
+            x={spots[index].x}
+            y={spots[index].y}
+            spacing={spacing}
+            size={size}
+            mark={markOf(index)}
+            isSuggested={suggestion?.from === index || suggestion?.to === index}
+            isLookedAt={index === touched && !isOwn}
+            isDisabled={player === null}
+            onPress={pressPoint}
+          />
+        ))}
       </View>
     </View>
   );
 };
+
+type PressEvent = Pick<GestureResponderEvent, 'nativeEvent'>;
+type PointMark = 'move' | 'take' | 'rivalMove' | 'rivalTake';
+
+const MARK_SIZES: Record<PointMark, number> = {
+  move: 0.5,
+  take: 1.2,
+  rivalMove: 0.36,
+  rivalTake: 1.2,
+};
+
+interface PointProps {
+  index: number;
+  cell: number;
+  x: number;
+  y: number;
+  /** Across the place that can be pressed, and across a piece */
+  spacing: number;
+  size: number;
+  mark: PointMark | null;
+  isSuggested: boolean;
+  isLookedAt: boolean;
+  isDisabled: boolean;
+  onPress: (index: number, event?: PressEvent) => void;
+}
+
+/** Where a piece can stand, with whatever marks it has */
+const Point: React.FC<PointProps> = React.memo(
+  ({ index, cell, x, y, spacing, size, mark, isSuggested, isLookedAt, isDisabled, onPress }) => (
+    <Pressable
+      testID={`cell-${index}`}
+      accessibilityRole="button"
+      accessibilityLabel={describePoint(index, cell, mark !== null)}
+      disabled={isDisabled}
+      onPress={event => onPress(index, event)}
+      style={[styles.point, circle({ x, y }, spacing)]}
+    >
+      {isSuggested && <Mark id={`suggested-${index}`} size={size * 1.2} style={styles.suggested} />}
+      {isLookedAt && <Corners size={size * 1.2} />}
+      {mark && <Mark id={`target-${index}`} size={size * MARK_SIZES[mark]} style={styles[mark]} />}
+    </Pressable>
+  )
+);
+Point.displayName = 'Point';
+
+/** A round thing with its middle on a spot */
+const circle = ({ x, y }: Spot, diameter: number) => ({
+  position: 'absolute' as const,
+  left: x - diameter / 2,
+  top: y - diameter / 2,
+  width: diameter,
+  height: diameter,
+  borderRadius: diameter / 2,
+});
 
 /** Follow each piece from one position to the next, so that it can slide there */
 function usePieceKeys(board: number[]): { key: number; index: number }[] {

@@ -24,7 +24,7 @@ export const Disc: React.FC<{ cell: number; size: number }> = React.memo(({ cell
           factionId: '',
           isRevealed: true,
           isDead: false,
-          glyph,
+          glyph: isPainted ? '' : glyph, // Written on the paint instead
         }}
         color={color}
         size={size}

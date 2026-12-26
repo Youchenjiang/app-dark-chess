@@ -107,6 +107,14 @@ describe('playing on the board', () => {
     expect(onHint).toHaveBeenLastCalledWith('要先擋住將軍');
   });
 
+  it('should say whose pieces joined, also before the next turn', () => {
+    const joined = { ...start, turn: 2, fallen: [{ side: 1, heir: 0 }] };
+    show(joined, { player: null });
+    expect(onHint).toHaveBeenLastCalledWith('黑方的棋歸你了');
+    show(joined, { player: null, viewer: 2 });
+    expect(onHint).toHaveBeenLastCalledWith(null);
+  });
+
   it('should follow whole games without losing a piece', () => {
     const view = show(start);
     let state = start;
@@ -235,7 +243,6 @@ describe('rules and menu picture', () => {
 
   it('should draw three generals in the menu', () => {
     render(<game.Emblem size={56} />);
-    // Each once in the wood; the painted one once more on top
-    expect(screen.getAllByText(/[帥將王]/).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(/[帥將王]/)).toHaveLength(3);
   });
 });
