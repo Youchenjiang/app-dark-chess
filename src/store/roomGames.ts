@@ -5,9 +5,11 @@
 
 import { GAME_MODES } from '../core/GameModes';
 import { readAction, toPublicPositions } from '../core/PublicView';
-import { DARK_CHESS } from '../games';
+import { AnyGame, BOARD_GAMES, DARK_CHESS } from '../games';
+import { useBoardGames } from './boardGames';
 import { modeFor, useGameStore } from './gameStore';
 import { gameToText, textToGame } from './pastGames';
+import { playToText, showPlayTo, textToPlay } from './play';
 import type { Player } from './seats';
 
 export interface News {
@@ -15,6 +17,8 @@ export interface News {
   text: string;
   /** From the first position on, instead of only the last action */
   isWhole: boolean;
+  /** Actions played so far, with these */
+  turn: number;
   /** Another game than the one followed so far */
   isNew: boolean;
   /** As this phone sees them: one of them is 'you' */
@@ -81,12 +85,13 @@ const darkChess: RoomGame = {
     if (!match || !isApart) return null;
     return { players: seats, turn: match.turnCount ?? 0, isEnded: match.status === 'ended' };
   },
-  follow: ({ text, isWhole, isNew, players, askHost }) => {
+  follow: ({ text, isWhole, turn, isNew, players, askHost }) => {
     const sent = textToGame(text);
     const mode = Object.values(GAME_MODES).find(({ id }) => id === sent?.match.mode.id);
     if (!sent || mode?.playerCount !== players.length) return false;
     const { match, history, follow } = useGameStore.getState();
-    const isNext = !isNew && match && sent.history[0]?.turnCount === match.turnCount;
+    const isNext =
+      !isNew && match && sent.history.length === 1 && turn === (match.turnCount ?? 0) + 1;
     if (!isWhole && !isNext) return false;
     const course = isWhole ? sent.history : [...history, match!];
     follow({ match: sent.match, history: course, seats: players, isNew, askHost });
@@ -95,7 +100,51 @@ const darkChess: RoomGame = {
   leave: () => useGameStore.getState().endApart(),
 };
 
-const ROOM_GAMES: RoomGame[] = [darkChess];
+const plugIn = (game: AnyGame): RoomGame => ({
+  id: game.id,
+  version: game.version,
+
+  startsWithFirst: true,
+  start: players => useBoardGames.getState().startApart(game.id, players),
+  watch: onChange =>
+    useBoardGames.subscribe(({ apart }, before) => {
+      const [now, last] = [apart?.play, before.apart?.play];
+      if (!now || now.gameId !== game.id || now === last) return;
+      const isStep = now.id === last?.id && now.steps.length === last.steps.length + 1;
+      onChange(isStep && !game.engine.result(now.state));
+    }),
+  toText: (player, isWhole) => {
+    const { play } = useBoardGames.getState().apart!;
+    if (isWhole) return playToText(game, showPlayTo(game, play, player));
+    // What a step may show also depends on the one before it
+    const shown = showPlayTo(game, { ...play, steps: play.steps.slice(-2) }, player);
+    return playToText(game, { ...shown, steps: shown.steps.slice(-1) });
+  },
+  playFor: (player, action, turn) => useBoardGames.getState().playFor(player, action, turn),
+  replaceWithComputer: player => useBoardGames.getState().replaceWithComputer(player),
+  returnToGuest: player => useBoardGames.getState().returnToGuest(player),
+
+  look: () => {
+    const play = useBoardGames.getState().apart?.play;
+    if (play?.gameId !== game.id) return null;
+    const isEnded = game.engine.result(play.state) !== null;
+    return { players: play.seats, turn: play.steps.length, isEnded };
+  },
+  follow: ({ text, isWhole, turn, isNew, players: seats, askHost }) => {
+    const sent = textToPlay(game, text, 0);
+    if (!sent || sent.seats.length !== seats.length) return false;
+    const { apart, follow } = useBoardGames.getState();
+    const known = !isNew && apart?.play.gameId === game.id ? apart.play.steps : null;
+    const isNext = sent.steps.length === 1 && known?.length === turn - 1;
+    if (isWhole ? sent.steps.length !== turn : !isNext) return false;
+    const steps = isWhole ? sent.steps : [...known!, ...sent.steps];
+    follow({ gameId: game.id, play: { seats, state: sent.state, steps }, isNew, askHost });
+    return true;
+  },
+  leave: () => useBoardGames.getState().endApart(),
+});
+
+const ROOM_GAMES: RoomGame[] = [darkChess, ...BOARD_GAMES.map(plugIn)];
 
 export const findRoomGame = (id: unknown): RoomGame | undefined =>
   ROOM_GAMES.find(game => game.id === id);

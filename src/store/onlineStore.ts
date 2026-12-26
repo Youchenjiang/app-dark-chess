@@ -34,6 +34,8 @@ interface About {
 /** What goes through the room. `game` counts the games played in it. */
 interface ToGuest {
   game: number;
+  /** Actions played in it so far */
+  turn: number;
   /** For each player: the seat of their phone in the room, 0 for everybody on the host's */
   phones: number[];
   /** You, guests and computers, as that phone sees them */
@@ -161,7 +163,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         if (!look || game === 0 || phones[player] === 0) return;
         const text = roomGame.toText(player, isWhole);
         const players = playersFor(player, look.players);
-        const message: ToGuest = { game, phones, players, text, isWhole };
+        const { turn } = look;
+        const message: ToGuest = { game, turn, phones, players, text, isWhole };
         room?.send(phones[player], message);
       };
       const sendAll = (isWhole: boolean) => phones.forEach((_, player) => send(player, isWhole));
@@ -298,14 +301,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
       const receive = (data: unknown) => {
         const message = (data ?? {}) as Partial<ToGuest>;
-        const { text, isWhole = false } = message;
+        const { text, turn, isWhole = false } = message;
         const players = readPlayers(message.players, null);
         const isReadable =
           roomGame && players && typeof text === 'string' && typeof message.game === 'number';
-        if (!isReadable || !Array.isArray(message.phones)) return;
+        if (!isReadable || typeof turn !== 'number' || !Array.isArray(message.phones)) return;
 
         const isNew = message.game !== game;
-        if (!roomGame!.follow({ text, isWhole, isNew, players, askHost })) {
+        if (!roomGame!.follow({ text, isWhole, turn, isNew, players, askHost })) {
           if (isWhole) outdated();
           else send({ kind: 'sync' });
           return;
