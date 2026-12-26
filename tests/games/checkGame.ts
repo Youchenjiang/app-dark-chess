@@ -67,7 +67,13 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
             const view = engine.viewFor(state, player);
             expectPlain(view);
             expect(engine.legalActions(view, player)).toEqual(actions);
-            expect([...game.describeAction(state, player, action).text].length).toBeLessThan(6);
+            [
+              state,
+              engine.viewFor(state, null),
+              ...players.map(p => engine.viewFor(state, p)),
+            ].forEach(seen =>
+              expect([...game.describeAction(seen, player, action).text].length).toBeLessThan(6)
+            );
             players.forEach(p =>
               expect([...game.describePlayer(state, p).text].length).toBeLessThan(6)
             );

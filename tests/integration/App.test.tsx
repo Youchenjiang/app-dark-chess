@@ -162,7 +162,7 @@ describe('Home', () => {
     tap(0);
     const before = useGameStore.getState().match;
     fireEvent.press(screen.getByLabelText('選單'));
-    fireEvent.press(screen.getByText('繼續'));
+    fireEvent.press(screen.getByText('繼續暗棋'));
     expect(useGameStore.getState().match).toBe(before);
     expect(screen.getByTestId('cell-0')).toBeTruthy();
   });
@@ -172,10 +172,11 @@ describe('Home', () => {
     tap(0);
     const before = useGameStore.getState().match;
     fireEvent.press(screen.getByLabelText('選單'));
-    startGame();
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByText('新的一局'));
     fireEvent.press(screen.getByText('留著'));
     expect(useGameStore.getState().match).toBe(before);
-    fireEvent.press(screen.getByText('開始'));
+    fireEvent.press(screen.getByText('新的一局'));
     fireEvent.press(screen.getByText('重新開始'));
     expect(useGameStore.getState().match).not.toBe(before);
     expect(screen.getByTestId('cell-0')).toBeTruthy();
@@ -528,7 +529,7 @@ describe('Cheat mode', () => {
     fireEvent.press(screen.getByText('作弊'));
     fireEvent.press(screen.getAllByText('開')[2]); // After teamed-up computers and cheating
     fireEvent.press(screen.getByText('完成'));
-    fireEvent.press(screen.getByText('開始'));
+    fireEvent.press(screen.getByText('新的一局'));
     fireEvent.press(screen.getByText('重新開始'));
     settle();
     expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(32);
@@ -637,7 +638,7 @@ describe('Who has which side', () => {
 
     // Old news is not repeated when players come back from the menu
     fireEvent.press(screen.getByLabelText('選單'));
-    fireEvent.press(screen.getByText('繼續'));
+    fireEvent.press(screen.getByText('繼續暗棋'));
     expect(screen.queryByText('玩家二是黑方，玩家三是紅方')).toBeNull();
   });
 });
@@ -792,7 +793,7 @@ describe('Ending', () => {
     tap(0);
     fireEvent.press(screen.getByLabelText('選單'));
     act(() => useGameStore.getState().setOther(1, 'friend'));
-    fireEvent.press(screen.getByText('繼續'));
+    fireEvent.press(screen.getByText('繼續暗棋'));
     fireEvent.press(screen.getByLabelText('重來'));
     fireEvent.press(screen.getByText('重新開始'));
     expect(useGameStore.getState().match?.mode.id).toBe('classic');
@@ -969,7 +970,7 @@ describe('Past games', () => {
 
     fireEvent.press(screen.getByLabelText('歷史對局'));
     await act(async () => {
-      fireEvent.press(screen.getByLabelText(/^紅方贏，經典・朋友，今天/));
+      fireEvent.press(screen.getByLabelText(/^紅方贏，經典暗棋・朋友，今天/));
     });
     expect(screen.getByText(/^0／1 步/)).toBeTruthy();
     act(() => jest.advanceTimersByTime(900)); // Plays by itself

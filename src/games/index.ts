@@ -1,0 +1,17 @@
+/**
+ * The games that plug into the app through the contract in types.ts. Dark chess, which came
+ * first, still has its own store and screens.
+ */
+
+import type { GameDefinition } from './types';
+import threeCheckers from './three-checkers';
+import threeLuzhanqi from './three-luzhanqi';
+import threeReversi from './three-reversi';
+
+/** The app never looks inside a state or an action, so it does not care what they are */
+export type AnyGame = GameDefinition<any, any>;
+
+export const BOARD_GAMES: AnyGame[] = [threeCheckers, threeReversi, threeLuzhanqi];
+
+export const findGame = (id: string): AnyGame | undefined =>
+  BOARD_GAMES.find(game => game.id === id);

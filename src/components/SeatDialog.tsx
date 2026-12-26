@@ -14,13 +14,21 @@ interface SeatDialogProps {
   seat: Seat;
   /** Whether the game can be played without anyone here */
   canBeEmpty: boolean;
+  /** Whether somebody on another phone can sit here */
+  canBeApart: boolean;
   onChoose: (seat: Seat) => void;
   onClose: () => void;
 }
 
-export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoose, onClose }) => {
+export const SeatDialog: React.FC<SeatDialogProps> = ({
+  seat,
+  canBeEmpty,
+  canBeApart,
+  onChoose,
+  onClose,
+}) => {
   const choices: Seat[] = [...LEVELS, 'friend'];
-  if (canPlayOnline) choices.push('guest');
+  if (canBeApart && canPlayOnline) choices.push('guest');
   if (canBeEmpty) choices.push('empty');
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>

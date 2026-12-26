@@ -113,6 +113,10 @@ export interface GameDefinition<S = unknown, A = unknown> {
   chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
 
   describePlayer(state: S, player: number): PlayerCard;
+  /**
+   * Everybody reads it, so it never tells what somebody hides. `before` may be a view, on phones
+   * that only get to see their own.
+   */
   describeAction(before: S, player: number, action: A): ActionNote;
 
   /** Picture for the menu, readable at 56 dp */

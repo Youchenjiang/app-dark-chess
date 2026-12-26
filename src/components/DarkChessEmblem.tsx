@@ -5,6 +5,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { COLORS } from '../ui/theme';
+import { EmblemBoard } from './EmblemBoard';
 import { SampleDisc } from './PieceDisc';
 
 /** Where the board's lines run, as a part of the size */
@@ -13,12 +14,7 @@ const LINES = [0.27, 0.63];
 export const DarkChessEmblem: React.FC<{ size: number }> = ({ size }) => {
   const disc = size * 0.4;
   return (
-    <View
-      style={[
-        styles.board,
-        { width: size, height: size, borderRadius: size * 0.18, borderWidth: size * 0.05 },
-      ]}
-    >
+    <EmblemBoard size={size}>
       {LINES.map(at => (
         <React.Fragment key={at}>
           <View style={[styles.line, styles.across, { top: at * size }]} />
@@ -34,12 +30,11 @@ export const DarkChessEmblem: React.FC<{ size: number }> = ({ size }) => {
       <View style={[styles.piece, { left: size * 0.25, top: size * 0.43 }]}>
         <SampleDisc type="Horse" color="black" glyph="馬" size={disc} />
       </View>
-    </View>
+    </EmblemBoard>
   );
 };
 
 const styles = StyleSheet.create({
-  board: { backgroundColor: COLORS.board, borderColor: COLORS.boardFrame },
   line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.55 },
   across: { left: 0, right: 0, height: 1 },
   down: { top: 0, bottom: 0, width: 1 },

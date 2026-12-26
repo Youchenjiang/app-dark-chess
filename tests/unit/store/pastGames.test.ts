@@ -117,7 +117,7 @@ describe('The list', () => {
     playGame();
     const [game] = store().pastGames;
     expect(describeOutcome(game)).toMatch(/^([紅黑]方贏|和)$/);
-    expect(describePastSetup(game)).toBe('經典・朋友');
+    expect(describePastSetup(game)).toBe('經典暗棋・朋友');
 
     const own = {
       ...game,
@@ -126,10 +126,10 @@ describe('The list', () => {
       cheat: NO_CHEAT,
     };
     expect(describePastSetup({ ...own, modeId: 'three-kingdoms', teamsUp: true })).toBe(
-      '三國・困難・聯手・作弊'
+      '暗棋・困難・聯手・作弊'
     );
     expect(describePastSetup({ ...game, seats: ['you', 'friend', 'easy'] })).toBe(
-      '經典・朋友・簡單'
+      '經典暗棋・朋友・簡單'
     );
     expect(describeOutcome({ ...own, outcome: 'win' })).toBe('贏');
     expect(describeOutcome({ ...own, outcome: 'loss' })).toBe('輸');
