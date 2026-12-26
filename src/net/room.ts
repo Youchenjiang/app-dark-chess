@@ -10,7 +10,8 @@ import { Message, Peer, TIMING, Timing } from './peer';
 export const ROOM_PORT = 28617;
 
 /** Raise it whenever phones with different versions could not play together */
-export const ROOM_VERSION = 2; // 2: classic games can end in a draw
+// 2: classic games can end in a draw. 3: every game, for two or three phones
+export const ROOM_VERSION = 3;
 const APP = 'tricrown';
 
 /** Connections that have not said who they are; more than this are turned away */
