@@ -55,17 +55,19 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
     Math.min((width - FRAME * 2) / STAR_WIDTH, (height - FRAME * 2) / STAR_HEIGHT, MAX_UNIT)
   );
 
-  // What is touched belongs to one position, so it is gone after a move or an undo
-  const [touch, setTouch] = useState<Touch>({ ...NO_TOUCH, movesLeft });
-  const isCurrent = touch.movesLeft === movesLeft && player !== null;
-  const { selected, aim, note } = isCurrent ? touch : NO_TOUCH;
-  const change = (changes: Partial<Omit<Touch, 'movesLeft'>>) =>
-    setTouch({ selected, aim, note: null, ...changes, movesLeft });
+  // What is touched belongs to one position, so it is gone after a move or an undo. Kept outside
+  // the drawing as well: a quick finger is down and up again before the next one is drawn.
+  const [, redraw] = useState({});
+  const lastTouch = useRef<Touch>({ ...NO_TOUCH, movesLeft });
+  const getTouch = () =>
+    player !== null && lastTouch.current.movesLeft === movesLeft ? lastTouch.current : NO_TOUCH;
+  const change = (changes: Partial<Omit<Touch, 'movesLeft'>>) => {
+    lastTouch.current = { ...getTouch(), note: null, ...changes, movesLeft };
+    redraw({});
+  };
+  const { selected, aim, note } = getTouch();
 
-  const stops = useMemo(
-    () => (selected === null ? [] : findStops(state, selected)),
-    [state, selected]
-  );
+  const stops = useMemo(() => stopsOf(state, selected), [state, selected]);
   const own = useMemo(
     () => HOLES.map(h => h.index).filter(hole => player !== null && pieces[hole] === player),
     [pieces, player]
@@ -78,15 +80,15 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
     if (findStops(state, hole).length > 0) change({ selected: hole, aim: null });
     else change({ selected: null, aim: null, note: '這顆現在不能走' });
   };
-  const moveTo = (to: number) => {
+  const moveTo = (from: number, to: number) => {
     change({ selected: null, aim: null });
-    if (selected !== null) onAction({ from: selected, to });
+    onAction({ from, to });
   };
 
   /** Presses by screen readers arrive at the holes themselves */
   const pressHole = (hole: number) => {
     if (player === null) return;
-    if (stops.includes(hole)) moveTo(hole);
+    if (selected !== null && stops.includes(hole)) moveTo(selected, hole);
     else if (hole === selected || pieces[hole] === null) change({ selected: null, aim: null });
     else if (pieces[hole] === player) pickUp(hole);
     else change({ selected: null, aim: null, note: '這是別人的棋' });
@@ -101,13 +103,14 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
 
   const handleGrant = (event: GestureResponderEvent) => {
     const point = pointOf(event);
-    const stop = findNearest(stops, point, REACH);
+    const held = getTouch().selected;
+    const stop = findNearest(stopsOf(state, held), point, REACH);
     const piece = findNearest(own, point, REACH);
     pressedAgain.current = false;
     if (stop && (!piece || stop.away <= piece.away)) {
       change({ aim: stop.hole });
     } else if (piece) {
-      pressedAgain.current = piece.hole === selected;
+      pressedAgain.current = piece.hole === held;
       if (!pressedAgain.current) pickUp(piece.hole);
     } else {
       const other = findNearest(
@@ -120,16 +123,19 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
     }
   };
   const handleMove = (event: GestureResponderEvent) => {
-    if (selected === null) return;
+    const held = getTouch().selected;
+    if (held === null) return;
     const point = pointOf(event);
-    const isAtPiece = findNearest([selected], point, DRAG) !== null;
-    const next = isAtPiece ? null : (findNearest(stops, point, REACH)?.hole ?? null);
-    if (next === aim) return;
+    const isAtPiece = findNearest([held], point, DRAG) !== null;
+    const stop = isAtPiece ? null : findNearest(stopsOf(state, held), point, REACH);
+    const next = stop?.hole ?? null;
+    if (next === getTouch().aim) return;
     pressedAgain.current = false;
     change({ aim: next });
   };
   const handleRelease = () => {
-    if (aim !== null) moveTo(aim);
+    const now = getTouch();
+    if (now.selected !== null && now.aim !== null) moveTo(now.selected, now.aim);
     else if (pressedAgain.current) change({ selected: null });
   };
 
@@ -173,7 +179,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
               />
             </React.Fragment>
           ))}
-          {path.slice(1, -1).map(hole => (
+          {(selected === null ? path.slice(1, -1) : []).map(hole => (
             <View
               key={`way-${hole}`}
               testID={`way-${hole}`}
@@ -262,6 +268,9 @@ interface Touch {
   note: string | null;
 }
 const NO_TOUCH = { selected: null, aim: null, note: null };
+
+const stopsOf = (state: State, hole: number | null) =>
+  hole === null ? [] : findStops(state, hole);
 
 /** At most 15 characters */
 function describeTouch(state: State, player: number, selected: number | null): string | null {
