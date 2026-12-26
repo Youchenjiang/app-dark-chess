@@ -14,6 +14,12 @@ export type Player =
   | ComputerLevel;
 export type Seat = Player | 'empty';
 
+/** Everybody in the order they play, starting with the person holding the phone */
+export const playersAt = (others: Seat[]): Player[] => [
+  'you',
+  ...others.filter((seat): seat is Player => seat !== 'empty'),
+];
+
 export const LEVELS: ComputerLevel[] = ['easy', 'normal', 'hard'];
 
 export const isComputer = (seat: Seat): seat is ComputerLevel => (LEVELS as Seat[]).includes(seat);

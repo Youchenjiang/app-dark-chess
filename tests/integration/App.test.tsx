@@ -183,6 +183,39 @@ describe('Home', () => {
     expect(screen.getByTestId('cell-0')).toBeTruthy();
   });
 
+  it('should put a new game first once the choices are not those of the unfinished one', async () => {
+    useGameStore.setState({ others: ['normal', 'normal'], teamsUp: false, cheats: false });
+    await openGame();
+    tap(0);
+    const before = useGameStore.getState().match;
+    fireEvent.press(screen.getByLabelText('選單'));
+    fireEvent.press(screen.getByText('暗棋'));
+    const buttons = () => screen.getAllByText(/^(繼續|新的一局)$/).map(text => text.props.children);
+    const [usual, changed] = [
+      ['繼續', '新的一局'],
+      ['新的一局', '繼續'],
+    ];
+    const choose = (choices: Partial<ReturnType<typeof useGameStore.getState>>) =>
+      act(() => useGameStore.setState(choices));
+    expect(buttons()).toEqual(usual);
+    choose({ others: ['friend', 'hard'] });
+    expect(buttons()).toEqual(changed);
+    choose({ others: ['normal', 'empty'] });
+    expect(buttons()).toEqual(changed);
+    choose({ others: ['normal', 'normal'], teamsUp: true });
+    expect(buttons()).toEqual(changed);
+    choose({ teamsUp: false, cheats: true });
+    expect(buttons()).toEqual(changed);
+    choose({ cheats: false });
+    expect(buttons()).toEqual(usual);
+
+    // The unfinished game goes on as it was, whatever was chosen
+    choose({ others: ['hard', 'hard'] });
+    fireEvent.press(screen.getByText('繼續'));
+    expect(useGameStore.getState().match).toBe(before);
+    expect(useGameStore.getState().seats).toEqual(['you', 'normal', 'normal']);
+  });
+
   it('should show the rules of the chosen mode', async () => {
     render(<App />);
     await act(async () => {});

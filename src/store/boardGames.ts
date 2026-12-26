@@ -18,7 +18,16 @@ import {
   summarizePlay,
   textToPlay,
 } from './play';
-import { LEVELS, Player, Seat, computersIn, isComputer, isSolo, readOthers } from './seats';
+import {
+  LEVELS,
+  Player,
+  Seat,
+  computersIn,
+  isComputer,
+  isSolo,
+  playersAt,
+  readOthers,
+} from './seats';
 import { recall, remember } from './storage';
 
 /** Results of one person's games against computers */
@@ -176,7 +185,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       const game = findGame(gameId);
       if (!game) return;
       const others = seatsAtTable(game, get().others[gameId]);
-      begin(game, ['you', ...others.filter((seat): seat is Player => seat !== 'empty')]);
+      begin(game, playersAt(others));
     },
     rematch: gameId => withPlay(gameId, (game, { seats }) => begin(game, seats)),
 

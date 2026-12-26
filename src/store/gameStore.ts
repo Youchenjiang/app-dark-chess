@@ -29,6 +29,7 @@ import {
   isComputer,
   fitOthers,
   isSolo,
+  playersAt,
   readOthers,
 } from './seats';
 
@@ -88,6 +89,32 @@ export const modeFor = (others: Seat[]): GameMode =>
 /** A game that has begun and can be gone on with */
 export const isUnfinished = ({ match }: Pick<GameState, 'match'>): boolean =>
   match !== null && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
+
+type NextGame = Pick<GameState, 'seats' | 'matchTeamsUp' | 'matchCheat'>;
+
+/** What the choices from the menu come to */
+function nextGame(choices: Pick<GameState, 'others' | 'teamsUp' | 'cheats' | 'cheat'>) {
+  const { others, teamsUp, cheats, cheat } = choices;
+  const mode = modeFor(others);
+  const game: NextGame = {
+    seats: playersAt(others),
+    matchTeamsUp: teamsUp && canTeamUp(others),
+    matchCheat: cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null,
+  };
+  return { mode, ...game };
+}
+
+/** Whether a new game would be another one than the game being played */
+export function hasNewChoices(state: GameState): boolean {
+  const { seats, matchTeamsUp, matchCheat } = nextGame(state);
+  const cheatOf = (cheat: Cheat | null) =>
+    cheat && [cheat.color, cheat.order, cheat.peeks, cheat.computerPeeks].join();
+  return (
+    seats.join() !== state.seats.join() ||
+    matchTeamsUp !== state.matchTeamsUp ||
+    cheatOf(matchCheat) !== cheatOf(state.matchCheat)
+  );
+}
 
 const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
@@ -544,11 +571,8 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     newMatch: () => {
-      const { others, teamsUp, cheats, cheat } = get();
-      const mode = modeFor(others);
-      const picked = cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null;
-      const players = others.filter((seat): seat is Player => seat !== 'empty');
-      start(mode, ['you', ...players], teamsUp && canTeamUp(others), picked);
+      const { mode, seats, matchTeamsUp, matchCheat } = nextGame(get());
+      start(mode, seats, matchTeamsUp, matchCheat);
     },
 
     rematch: () => {

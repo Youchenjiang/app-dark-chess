@@ -6,6 +6,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../App';
+import { findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
 import type { Seat } from '../../src/store/seats';
@@ -45,6 +46,33 @@ async function openTable(name: string, others: Seat[]) {
   act(() => useBoardGames.setState({ others: { secrets: others, 'three-checkers': others } }));
   press(name);
 }
+
+/** The two buttons under the table, the big one first */
+const startButtons = () =>
+  screen.getAllByText(/^(繼續|新的一局)$/).map(text => text.props.children);
+
+it.each(['three-checkers', 'three-xiangqi', 'three-luzhanqi', 'three-reversi', 'da-ma'])(
+  'should put a new game first in %s once somebody else sits down, until they are back',
+  async id => {
+    const { name } = findGame(id)!;
+    await openTable(name, ['normal', 'normal']);
+    act(() => {
+      const { start, setOther } = useBoardGames.getState();
+      setOther(id, 0, 'normal');
+      start(id);
+      const { plays } = useBoardGames.getState();
+      const step = { player: 0, action: null, before: plays[id].state };
+      useBoardGames.setState({ plays: { [id]: { ...plays[id], steps: [step] } } });
+    });
+    expect(startButtons()).toEqual(['繼續', '新的一局']);
+    act(() => useBoardGames.getState().setOther(id, 1, 'friend'));
+    expect(startButtons()).toEqual(['新的一局', '繼續']);
+    act(() => useBoardGames.getState().setOther(id, 1, 'hard'));
+    expect(startButtons()).toEqual(['新的一局', '繼續']);
+    act(() => useBoardGames.getState().setOther(id, 1, 'normal'));
+    expect(startButtons()).toEqual(['繼續', '新的一局']);
+  }
+);
 
 describe('跳棋', () => {
   it('should play against computers, undo, and go on from the home screen', async () => {

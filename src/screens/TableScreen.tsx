@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { MoreDialog } from '../components/MoreDialog';
 import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
-import { isUnfinished, useGameStore } from '../store/gameStore';
+import { hasNewChoices, isUnfinished, useGameStore } from '../store/gameStore';
 import { canTeamUp, isComputer } from '../store/seats';
 
 interface TableScreenProps {
@@ -18,7 +18,8 @@ interface TableScreenProps {
 }
 
 export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait }) => {
-  const { others, setOther, teamsUp, cheats, match, newMatch } = useGameStore();
+  const game = useGameStore();
+  const { others, setOther, teamsUp, cheats, match, newMatch } = game;
   const [showMore, setShowMore] = useState(false);
   // What is on takes the place of the word, so nobody plays with it unknowingly
   const extras = [teamsUp && canTeamUp(others) && '聯手', cheats && '作弊'].filter(Boolean);
@@ -48,6 +49,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
         ) : (
           <StartButtons
             isUnfinished={isUnfinished({ match })}
+            isChanged={hasNewChoices(game)}
             onStart={() => {
               newMatch();
               onPlay();
