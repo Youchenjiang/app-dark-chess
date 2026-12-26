@@ -2,16 +2,19 @@
  * SettingsScreen - Sound, vibration and pace; what a game is played with is on the setup page
  */
 
-import React from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { version } from '../../version.json';
 import { Button } from '../components/Button';
 import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
+import { NewsDialog } from '../components/NewsDialog';
 import { useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
 export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const { sounds, setSounds, vibrates, setVibrates, pace, setPace } = useGameStore();
+  const [showNews, setShowNews] = useState(false);
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
@@ -48,6 +51,17 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
         ]}
       />
       <Button kind="primary" label="完成" onPress={onHome} style={styles.back} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="看這版更新了什麼"
+        onPress={() => setShowNews(true)}
+        style={({ pressed }) => [styles.version, pressed && styles.pressed]}
+      >
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.versionText}>
+          {`三人成棋 ${version}`}
+        </Text>
+      </Pressable>
+      {showNews && <NewsDialog onClose={() => setShowNews(false)} />}
     </ScrollView>
   );
 };
@@ -70,4 +84,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   back: { marginTop: 10 },
+  version: { alignSelf: 'center', padding: 12, borderRadius: 12 },
+  pressed: { backgroundColor: COLORS.pressed },
+  versionText: { fontSize: 14, color: COLORS.textMuted },
 });

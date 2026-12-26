@@ -2,7 +2,6 @@
   "expo": {
     "name": "三人成棋",
     "slug": "tricrown",
-    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "splash": {
@@ -21,9 +20,7 @@
         "monochromeImage": "./assets/monochrome-icon.png",
         "backgroundColor": "#8A4B1F"
       },
-      "permissions": [
-        "VIBRATE"
-      ]
+      "permissions": ["VIBRATE"]
     },
     "icon": "./assets/icon.png",
     "plugins": [
