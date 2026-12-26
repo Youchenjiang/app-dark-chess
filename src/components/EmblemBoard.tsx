@@ -15,6 +15,7 @@ export const EmblemBoard: React.FC<{ size: number; children: React.ReactNode }> 
   children,
 }) => (
   <View
+    testID="emblem"
     style={[
       styles.board,
       { width: size, height: size, borderRadius: size * 0.18, borderWidth: size * FRAME },

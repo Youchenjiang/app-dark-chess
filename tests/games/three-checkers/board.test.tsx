@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/three-checkers';
 import { PLACES } from '../../../src/games/three-checkers/drawing';
@@ -295,6 +296,7 @@ describe('words and pictures of 跳棋', () => {
 
   it('should draw its emblem inside the given size', () => {
     render(<Emblem size={56} />);
-    expect(screen.toJSON()).toMatchObject({ props: { style: { width: 56, height: 56 } } });
+    const { width, height } = StyleSheet.flatten(screen.getByTestId('emblem').props.style);
+    expect([width, height]).toEqual([56, 56]);
   });
 });
