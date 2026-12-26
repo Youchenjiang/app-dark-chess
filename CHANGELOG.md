@@ -25,6 +25,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 ### Changed
 
+- New app icon and splash image: three stacked pieces and a crown, with a one-colour version for
+  Android's themed icons
 - Icons in place of the text buttons above the board, and a calmer area below them: only the player
   whose turn it is is filled in, one status line, one short countdown. The board is larger.
 - The menu holds only the mode, the last setup in one line, and the start button. Opponent, level,
