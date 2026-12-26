@@ -1,0 +1,54 @@
+# Puts an APK that was already built by android-apk.yml on a public pre-release page,
+# where a phone can download it without signing in to GitHub.
+#
+# Publishes nothing by itself: it starts only when android-build/release.json changes.
+# See android-build/README.md.
+name: Android release
+
+on:
+  push:
+    branches:
+      - claude/improve-three-kingdoms
+    paths:
+      - android-build/release.json
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: android-release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the request
+        run: |
+          jq -e '[.runId, .file, .tag, .title, .notes] | all(. != null and . != "")' android-build/release.json
+          for key in runId file tag title; do
+            echo "$key=$(jq -r ".$key" android-build/release.json | head -n 1)" >> "$GITHUB_ENV"
+          done
+          jq -r '.notes' android-build/release.json > notes.md
+
+      - name: Fetch the file from the build and compare it with what the build uploaded
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$runId/artifacts" > artifacts.json
+          id=$(jq -er --arg f "$file" '.artifacts[] | select(.name == $f) | .id' artifacts.json)
+          digest=$(jq -er --arg f "$file" '.artifacts[] | select(.name == $f) | .digest' artifacts.json)
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$file"
+          echo "${digest#sha256:}  $file" | sha256sum --check
+          unzip -l "$file" AndroidManifest.xml
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$runId" --jq '.head_sha')
+          echo "commit=$commit" >> "$GITHUB_ENV"
+
+      - name: Publish the pre-release
+        run: |
+          gh release create "$tag" "$file" --target "$commit" --title "$title" \
+            --notes-file notes.md --prerelease --latest=false
