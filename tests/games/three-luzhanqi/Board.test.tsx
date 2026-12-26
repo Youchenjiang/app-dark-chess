@@ -1,4 +1,5 @@
 import React from 'react';
+import { Animated } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import armyChess from '../../../src/games/three-luzhanqi';
 import { ArmyAction, ArmyState, engine } from '../../../src/games/three-luzhanqi/engine';
@@ -173,6 +174,19 @@ describe('Playing on the board', () => {
     screen.unmount();
     show(placed(POSITION), { player: null, viewer: null });
     expect(top(nodeAt(0, 5, 0))).toBeGreaterThan(top(nodeAt(1, 5, 0)));
+  });
+
+  it('should slide a piece that moves, but not when only the size of the board changes', () => {
+    const before = placed(POSITION);
+    const { update } = show(before);
+    const timing = jest.spyOn(Animated, 'timing');
+    update(before, { height: 500 });
+    update(before, { width: 300 });
+    update(before, { width: 340, height: 600 });
+    expect(timing).not.toHaveBeenCalled();
+    update(engine.apply(before, 0, { type: 'move', from, to: nodeAt(0, 0, 3) }));
+    expect(timing).toHaveBeenCalled();
+    timing.mockRestore();
   });
 
   it('should ignore presses while somebody else plays', () => {
