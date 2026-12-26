@@ -21,7 +21,8 @@ afterEach(hangUp);
 
 describe('Two phones', () => {
   it('should play whole games, again and again, without giving away a hidden piece', async () => {
-    const { host, guest, wire } = await startGame();
+    // Classic games can go on for ever, for example with only two cannons left; these ones end
+    const { host, guest, wire } = await startGame({ SEED: '1' });
     const firstPlayers: number[] = [];
     const games: Match[][] = [];
     for (let game = 1; game <= 3; game++) {
@@ -64,7 +65,13 @@ describe('Two phones', () => {
       wire.isBlocked = false;
       await until(() => !guest.last!.online.isCut && host.last!.online.seats[1] === 'here');
     }
-    await until(() => hasEnded(host) && hasEnded(guest));
+    const goal = guest.turn + 60;
+    await until(() => isAt(host, goal) && isAt(guest, goal));
+    await host.tell({ do: 'playOn', isOn: false });
+    await guest.tell({ do: 'playOn', isOn: false });
+    await host.everything(); // Both have heard it now
+    await guest.everything();
+    await until(() => host.turn === guest.turn && !guest.last!.game.isAsking);
     expect((await guest.everything()).map(seen)).toEqual((await host.everything()).map(seen));
     checkNothingLeaked(wire.heard, [await host.everything()]);
   });

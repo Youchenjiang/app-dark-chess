@@ -3,7 +3,7 @@
  * Takes a line of JSON for each thing to do and answers with one whenever something changed.
  *
  * LISTEN_PORT and CONNECT_PORT let two of them run on one computer; EDIT changes the source of a
- * file, to act as another version of the app.
+ * file, to act as another version of the app. SEED makes every run play the same games.
  */
 
 const fs = require('fs');
@@ -11,8 +11,16 @@ const net = require('net');
 const path = require('path');
 const ts = require('typescript');
 
-const { LISTEN_PORT, CONNECT_PORT, EDIT, STORAGE = '{}' } = process.env;
+const { LISTEN_PORT, CONNECT_PORT, EDIT, SEED, STORAGE = '{}' } = process.env;
 const [editFile, from, to] = EDIT ? JSON.parse(EDIT) : [];
+
+if (SEED) {
+  let seed = Number(SEED);
+  Math.random = () => {
+    seed = (seed * 1664525 + 1013904223) % 2 ** 32;
+    return seed / 2 ** 32;
+  };
+}
 
 require.extensions['.ts'] = (module, filename) => {
   let source = fs.readFileSync(filename, 'utf8');
@@ -55,6 +63,7 @@ const load = Module._load;
 Module._load = (name, ...rest) => stubs[name] ?? load(name, ...rest);
 
 const { GAME_MODES } = require('../../src/core/GameModes.ts');
+const { executeAction } = require('../../src/core/GameEngine.ts');
 const { chooseComputerAction } = require('../../src/core/ComputerPlayer.ts');
 const { countPiecesLeft, validateAction } = require('../../src/core/PublicView.ts');
 const { useGameStore } = require('../../src/store/gameStore.ts');
@@ -83,8 +92,9 @@ const play = action => {
 };
 
 /**
- * At random, except that captures come first. Two random players can chase each other for ever,
- * so later on whoever has more pieces plays to win.
+ * At random, except that captures come first. Classic games have no limit and two players can
+ * chase each other for ever, so later on whoever has more pieces plays to win, and the other one
+ * walks into it.
  */
 const choose = match => {
   const actions = listActions(match);
@@ -99,6 +109,10 @@ const choose = match => {
     const left = match.factions.map(({ id }) => countPiecesLeft(match, id));
     const isAhead = countPiecesLeft(match, own) === Math.max(...left);
     if (isAhead) return chooseComputerAction(match, 'normal');
+    const isGivingAway = action =>
+      listActions(executeAction(match, action)).some(({ type }) => type === 'capture');
+    const gifts = actions.filter(isGivingAway);
+    if (gifts.length > 0) choices = gifts;
   }
   return choices[Math.floor(Math.random() * choices.length)];
 };
