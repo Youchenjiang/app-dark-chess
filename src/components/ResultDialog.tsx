@@ -36,7 +36,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const nameOf = (factionId: string) =>
     playerNames[findPlayerByFaction(match, factionId)] ?? '沒有人';
-  const title = match.winner ? `${nameOf(match.winner)}贏了！` : '這局和棋';
+  const title = match.winner ? `${nameOf(match.winner)}贏了！` : '和棋';
 
   // The winner's last pieces, or for a draw one piece of everyone still playing
   const left = match.board.filter((p): p is Piece => p !== null);
@@ -51,8 +51,8 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
       footer={
         <>
           <Button kind="primary" label="再來一局" onPress={onRematch} />
-          <Button label="回顧這一局" onPress={onViewBoard} />
-          <Button label="回主選單" onPress={onHome} />
+          <Button label="回顧" onPress={onViewBoard} />
+          <Button label="選單" onPress={onHome} />
         </>
       }
     >
@@ -67,7 +67,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         ))}
       </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {`${END_REASONS[match.endReason ?? 'draw']}\n共 ${match.turnCount ?? 0} 步${isCheat ? '，作弊模式不計戰績' : ''}`}
+        {`${END_REASONS[match.endReason ?? 'draw']}${isCheat ? '（作弊，不計戰績）' : ''}`}
       </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>

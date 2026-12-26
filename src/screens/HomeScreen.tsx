@@ -1,247 +1,201 @@
 /**
- * HomeScreen - Pick a mode, read the rules, start or continue a game
+ * HomeScreen - Pick a mode and start, with the last setup kept in one line
  */
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import {
-  GameRecord,
-  NO_GAMES,
-  canTeamUp,
-  fitCheat,
-  recordKey,
-  useGameStore,
-} from '../store/gameStore';
+import { canTeamUp, useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
-import { GameMode } from '../core/types';
+import { FactionColor, GameMode } from '../core/types';
 import { Button } from '../components/Button';
-import { CheatDialog } from '../components/CheatDialog';
-import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
+import { Icon, IconButton } from '../components/IconButton';
 import { SampleDisc } from '../components/PieceDisc';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
-import { describeCheat } from '../ui/labels';
-import { COLORS, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
+import { describeSetup } from '../ui/labels';
+import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE, SHORT_SCREEN } from '../ui/theme';
 
-/** Tall enough for the row of pieces above every button */
-const ROOM_FOR_PIECES = 780;
-
-const MODES: { mode: GameMode; note: string }[] = [
-  { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
-  { mode: GAME_MODES.classic, note: '兩方對戰・大吃小' },
+/** One piece for each side that plays */
+const MODES: { mode: GameMode; spoken: string; pieces: [FactionColor, string][] }[] = [
+  {
+    mode: GAME_MODES.threeKingdoms,
+    spoken: '三個人玩',
+    pieces: [
+      ['green', '帥'],
+      ['red', '俥'],
+      ['black', '馬'],
+    ],
+  },
+  {
+    mode: GAME_MODES.classic,
+    spoken: '兩個人玩',
+    pieces: [
+      ['red', '帥'],
+      ['black', '將'],
+    ],
+  },
 ];
 
-function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string {
-  return wins + losses + draws === 0
-    ? '這個設定還沒下過'
-    : `你的戰績：${wins} 勝 ${losses} 敗 ${draws} 和`;
+interface HomeScreenProps {
+  onPlay: () => void;
+  onSetup: () => void;
+  onSettings: () => void;
 }
 
-export const HomeScreen: React.FC<{ onPlay: () => void; onSettings: () => void }> = ({
-  onPlay,
-  onSettings,
-}) => {
-  const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
-    useGameStore();
-  const { records, teamsUp, setTeamsUp } = useGameStore();
-  const { cheats, setCheats, cheat, setCheat } = useGameStore();
-  const [showCheat, setShowCheat] = useState(false);
-  const isCheating = cheats && opponent === 'computer';
-  const hasTeamChoice = canTeamUp(currentMode, opponent);
-  const isTeam = hasTeamChoice && teamsUp;
-  const { height } = useWindowDimensions();
-  const isShort = height < SHORT_SCREEN;
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onPlay, onSetup, onSettings }) => {
+  const { currentMode, setMode, newMatch, match } = useGameStore();
+  const { opponent, level, teamsUp, cheats } = useGameStore();
+  const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
-  const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
-
   const [askRestart, setAskRestart] = useState(false);
+  const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
+  const setup = describeSetup({
+    opponent,
+    level,
+    teamsUp: teamsUp && canTeamUp(currentMode, opponent),
+    cheats,
+  });
+
   const start = () => {
     newMatch();
     onPlay();
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      {height >= ROOM_FOR_PIECES && (
-        <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
-          <SampleDisc type="King" color="green" glyph="帥" size={52} />
-          <SampleDisc type="Rook" color="red" glyph="俥" size={52} />
-          <SampleDisc type="Pawn" color="black" size={52} />
-          <SampleDisc type="Horse" color="black" glyph="馬" size={52} />
-        </View>
-      )}
-      <Text
-        maxFontSizeMultiplier={MAX_READING_SCALE}
-        accessibilityRole="header"
-        style={[styles.title, isShort && styles.shortTitle]}
-      >
-        暗棋
-      </Text>
-      {!isShort && (
-        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.subtitle}>
-          翻開棋子，看你是哪一方
+    <View style={styles.screen}>
+      <View style={styles.corner}>
+        <IconButton icon="help" label="玩法" onPress={() => setShowRules(true)} />
+        <IconButton icon="gear" label="設定" onPress={onSettings} />
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, isShort && styles.shortContent]}>
+        <Text
+          maxFontSizeMultiplier={MAX_READING_SCALE}
+          accessibilityRole="header"
+          style={[styles.title, isShort && styles.shortTitle]}
+        >
+          暗棋
         </Text>
-      )}
 
-      <View style={styles.modes}>
-        {MODES.map(({ mode, note }) => {
-          const isChosen = mode.id === currentMode.id;
-          return (
-            <Pressable
-              key={mode.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: isChosen }}
-              onPress={() => setMode(mode)}
-              style={[styles.mode, isChosen && styles.modeChosen]}
-            >
-              <View style={[styles.radio, isChosen && styles.radioChosen]} />
-              <View style={styles.modeText}>
-                <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeName}>
+        <View style={styles.modes}>
+          {MODES.map(({ mode, spoken, pieces }) => {
+            const isChosen = mode.id === currentMode.id;
+            return (
+              <Pressable
+                key={mode.id}
+                accessibilityRole="radio"
+                accessibilityLabel={`${mode.name}，${spoken}`}
+                accessibilityState={{ checked: isChosen }}
+                onPress={() => setMode(mode)}
+                style={[styles.mode, isChosen && styles.modeChosen]}
+              >
+                <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
+                  {pieces.map(([color, glyph]) => (
+                    <SampleDisc key={color} type="King" color={color} glyph={glyph} size={36} />
+                  ))}
+                </View>
+                <Text
+                  {...ONE_LINE}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[styles.modeName, isChosen && styles.modeNameChosen]}
+                >
                   {mode.name}
                 </Text>
-                {!isShort && (
-                  <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeNote}>
-                    {note}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <ChoiceRow
-        label="對手"
-        value={opponent}
-        onChange={setOpponent}
-        choices={[
-          { value: 'computer', label: '跟電腦玩' },
-          { value: 'people', label: '和朋友玩' },
-        ]}
-      />
-      {opponent === 'computer' && (
-        <ChoiceRow
-          label="難度"
-          value={level}
-          onChange={setLevel}
-          choices={[
-            { value: 'easy', label: '簡單' },
-            { value: 'normal', label: '普通' },
-            { value: 'hard', label: '困難' },
-          ]}
-        />
-      )}
-      {hasTeamChoice && (
-        <ChoiceRow
-          label="電腦聯手"
-          value={teamsUp ? 'on' : 'off'}
-          onChange={value => setTeamsUp(value === 'on')}
-          choices={SWITCH}
-        />
-      )}
-      {opponent === 'computer' && (
-        <ChoiceRow
-          label="模式"
-          value={cheats ? 'cheat' : 'normal'}
-          onChange={value => {
-            setCheats(value === 'cheat');
-            setShowCheat(value === 'cheat'); // Pressing it again changes what was picked
-          }}
-          choices={[
-            { value: 'normal', label: '正常' },
-            { value: 'cheat', label: '作弊' },
-          ]}
-        />
-      )}
-      {isTeam && (
-        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.record}>
-          兩個電腦會優先對付你，比較難贏
-        </Text>
-      )}
-      {opponent === 'computer' && (
-        <Text maxFontSizeMultiplier={MAX_READING_SCALE} testID="record" style={styles.record}>
-          {isCheating
-            ? `${describeCheat(fitCheat(cheat, currentMode))}，不計戰績`
-            : describeRecord(records[recordKey(currentMode.id, level, isTeam)])}
-        </Text>
-      )}
-
-      <View style={styles.actions}>
-        {canContinue && (
-          <Button kind="primary" label={`繼續上一局（${match.mode.name}）`} onPress={onPlay} />
-        )}
-        <Button
-          kind={canContinue ? 'quiet' : 'primary'}
-          label="開始新的一局"
-          onPress={canContinue ? () => setAskRestart(true) : start}
-        />
-        <View style={styles.pair}>
-          <Button label="看玩法" style={styles.half} onPress={() => setShowRules(true)} />
-          <Button label="設定" style={styles.half} onPress={onSettings} />
+              </Pressable>
+            );
+          })}
         </View>
-      </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`更改對局設定，現在是${setup}`}
+          onPress={onSetup}
+          style={({ pressed }) => [styles.setup, pressed && styles.pressed]}
+        >
+          <Text
+            {...ONE_LINE}
+            maxFontSizeMultiplier={MAX_READING_SCALE}
+            testID="setup"
+            style={styles.setupText}
+          >
+            {setup}
+          </Text>
+          <Icon name="next" size={20} color={COLORS.textMuted} />
+        </Pressable>
+
+        <View style={styles.actions}>
+          {canContinue && (
+            <Button
+              kind="primary"
+              label={match.mode.id === currentMode.id ? '繼續' : `繼續${match.mode.name}`}
+              onPress={onPlay}
+            />
+          )}
+          <Button
+            kind={canContinue ? 'quiet' : 'primary'}
+            label={canContinue ? '新的一局' : '開始'}
+            onPress={canContinue ? () => setAskRestart(true) : start}
+          />
+        </View>
+      </ScrollView>
 
       {askRestart && <RestartDialog onConfirm={start} onCancel={() => setAskRestart(false)} />}
-      {showCheat && (
-        <CheatDialog
-          mode={currentMode}
-          cheat={cheat}
-          onChange={setCheat}
-          onClose={() => setShowCheat(false)}
-        />
-      )}
-      {showRules && <RulesDialog modeId={currentMode.id} onClose={() => setShowRules(false)} />}
-    </ScrollView>
+      {showRules && <RulesDialog mode={currentMode} onClose={() => setShowRules(false)} />}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: {
+  screen: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  corner: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 10,
+    paddingTop: 6,
+  },
+  content: {
     flexGrow: 1,
     justifyContent: 'center',
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    gap: 10,
+    paddingHorizontal: 28,
+    paddingTop: 8,
+    // Level with the middle of the whole screen, corner included
+    paddingBottom: 58,
+    gap: 22,
   },
-  pieces: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  shortContent: { paddingBottom: 16, gap: 14 },
   title: {
-    fontSize: 50,
+    marginBottom: 14,
+    fontSize: 54,
     fontWeight: 'bold',
-    letterSpacing: 10,
+    letterSpacing: 12,
+    // Balances the space after the last character
+    paddingLeft: 12,
     textAlign: 'center',
     color: COLORS.text,
   },
-  shortTitle: { fontSize: 36 },
-  subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 6 },
-  modes: { gap: 10 },
+  shortTitle: { marginBottom: 0, fontSize: 38 },
+  modes: { flexDirection: 'row', gap: 12 },
   mode: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  modeChosen: { borderColor: COLORS.accent, backgroundColor: COLORS.surface },
+  pieces: { flexDirection: 'row', gap: 4, marginBottom: 10 },
+  modeName: { fontSize: 19, fontWeight: 'bold', color: COLORS.textMuted },
+  modeNameChosen: { color: COLORS.text },
+  setup: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+    minHeight: 44,
+    gap: 4,
+    borderRadius: 12,
   },
-  modeChosen: { borderColor: COLORS.accent, backgroundColor: '#FFFFFF' },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: COLORS.line,
-    marginRight: 14,
-  },
-  radioChosen: { borderWidth: 7, borderColor: COLORS.accent },
-  modeText: { flex: 1 },
-  modeName: { fontSize: 21, fontWeight: 'bold', color: COLORS.text },
-  modeNote: { fontSize: 15, color: COLORS.textMuted, marginTop: 3 },
-  record: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
-  pair: { flexDirection: 'row', gap: 10 },
-  half: { flex: 1, paddingHorizontal: 8 },
-  actions: { marginTop: 8, gap: 10 },
+  setupText: { flexShrink: 1, fontSize: 17, color: COLORS.text },
+  pressed: { backgroundColor: COLORS.pressed },
+  actions: { gap: 12 },
 });

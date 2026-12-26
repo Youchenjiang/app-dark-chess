@@ -10,7 +10,7 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   footer: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export const Dialog: React.FC<DialogProps> = ({ title, onClose, footer, children }) => (
@@ -24,7 +24,7 @@ export const Dialog: React.FC<DialogProps> = ({ title, onClose, footer, children
         >
           {title}
         </Text>
-        <ScrollView style={styles.body}>{children}</ScrollView>
+        {children && <ScrollView style={styles.body}>{children}</ScrollView>}
         <View style={styles.footer}>{footer}</View>
       </View>
     </View>

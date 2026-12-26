@@ -23,6 +23,14 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 - The buttons above the board ran off narrow screens at the largest text size
 - A stray light line along the top edge of the board
 
+### Changed
+
+- Icons in place of the text buttons above the board, and a calmer area below them: only the player
+  whose turn it is is filled in, one status line, one short countdown. The board is larger.
+- The menu holds only the mode, the last setup in one line, and the start button. Opponent, level,
+  teaming and cheats moved to a setup page.
+- About half as much text. The rules are move diagrams, with the exact rules behind a tap.
+
 ### Added
 
 - Computer opponents for both modes, at three levels

@@ -15,17 +15,17 @@ interface RestartDialogProps {
 
 export const RestartDialog: React.FC<RestartDialogProps> = ({ onConfirm, onCancel }) => (
   <Dialog
-    title="要重新開始嗎？"
+    title="重新開始？"
     onClose={onCancel}
     footer={
       <>
         <Button kind="primary" label="重新開始" onPress={onConfirm} />
-        <Button label="留著這一局" onPress={onCancel} />
+        <Button label="留著" onPress={onCancel} />
       </>
     }
   >
     <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-      上一局還沒下完，重新開始後就回不來了。
+      這一局會不見
     </Text>
   </Dialog>
 );

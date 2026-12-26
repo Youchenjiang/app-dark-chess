@@ -1,5 +1,5 @@
 /**
- * PlayerStrip - One card per player: side, pieces captured and left, and whose turn it is
+ * PlayerStrip - Each player's side, pieces captured and left. Only whoever plays now is filled in.
  */
 
 import React from 'react';
@@ -27,31 +27,34 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames }) 
           testID={`player-${playerIndex}`}
           accessible
           accessibilityState={{ selected: isTurn }}
-          style={[
-            styles.card,
-            isTurn && { borderColor: ink, backgroundColor: '#FFFFFF' },
-            isOut && styles.out,
-          ]}
+          style={[styles.card, isTurn && { backgroundColor: ink }, isOut && styles.out]}
         >
-          <View style={[styles.turnBar, isTurn && { backgroundColor: ink }]} />
           <View style={styles.who}>
             <Text
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               {...ONE_LINE}
-              style={[styles.side, { color: ink }]}
+              style={[styles.side, { color: ink }, isTurn && styles.onInk]}
             >
               {faction ? factionName(faction.color) : '未定'}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.name}>
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              {...ONE_LINE}
+              style={[styles.name, isTurn && styles.onInk]}
+            >
               {name}
             </Text>
           </View>
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.detail}>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            {...ONE_LINE}
+            style={[styles.detail, isTurn && styles.onInk]}
+          >
             {!faction
-              ? '還沒翻到'
-              : `吃 ${match.capturedByFaction[faction.id].length}・${
-                  isOut ? '出局' : `剩 ${countPieces(match, faction.id)}`
-                }`}
+              ? ' '
+              : isOut
+                ? '出局'
+                : `吃 ${match.capturedByFaction[faction.id].length}・剩 ${countPieces(match, faction.id)}`}
           </Text>
         </View>
       );
@@ -60,21 +63,18 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames }) 
 );
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', gap: 8 },
+  strip: { flexDirection: 'row', gap: 6 },
   card: {
     flex: 1,
     alignItems: 'center',
-    paddingBottom: 5,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
     borderRadius: 10,
-    borderWidth: 2,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.surface,
-    overflow: 'hidden',
   },
-  out: { opacity: 0.45 },
-  turnBar: { height: 5, alignSelf: 'stretch', marginBottom: 3 },
-  side: { fontSize: 17, fontWeight: 'bold' },
+  out: { opacity: 0.4 },
   who: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  side: { fontSize: 17, fontWeight: 'bold' },
   name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
-  detail: { fontSize: 13, color: COLORS.text },
+  detail: { fontSize: 12.5, color: COLORS.textMuted },
+  onInk: { color: '#FFFFFF' },
 });

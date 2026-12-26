@@ -1,20 +1,14 @@
 /**
- * SettingsScreen - Sound, vibration and pace; what a game is played with is on the menu
+ * SettingsScreen - Sound, vibration and pace; what a game is played with is on the setup page
  */
 
 import React from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Button } from '../components/Button';
 import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
-import { Pace, useGameStore } from '../store/gameStore';
+import { useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
-
-const PACE_NOTES: Record<Pace, string> = {
-  slow: '電腦會多等一下，看得比較清楚',
-  normal: '電腦走棋前會停一下',
-  fast: '電腦幾乎馬上就走',
-};
 
 export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const { sounds, setSounds, vibrates, setVibrates, pace, setPace } = useGameStore();
@@ -53,10 +47,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
           { value: 'fast', label: '快' },
         ]}
       />
-      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
-        {PACE_NOTES[pace]}
-      </Text>
-      <Button kind="primary" label="回主選單" onPress={onHome} style={styles.back} />
+      <Button kind="primary" label="完成" onPress={onHome} style={styles.back} />
     </ScrollView>
   );
 };
@@ -78,6 +69,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: COLORS.text,
   },
-  note: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
   back: { marginTop: 10 },
 });

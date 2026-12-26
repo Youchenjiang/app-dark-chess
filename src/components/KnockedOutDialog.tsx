@@ -3,8 +3,6 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -25,17 +23,9 @@ export const KnockedOutDialog: React.FC<KnockedOutDialogProps> = ({
     footer={
       <>
         <Button kind="primary" label="再來一局" onPress={onRematch} />
-        <Button label="看電腦下完" onPress={onWatch} />
-        <Button label="回主選單" onPress={onHome} />
+        <Button label="看完這局" onPress={onWatch} />
+        <Button label="選單" onPress={onHome} />
       </>
     }
-  >
-    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-      這局算輸。另外兩個電腦還沒分出勝負。
-    </Text>
-  </Dialog>
+  />
 );
-
-const styles = StyleSheet.create({
-  text: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: COLORS.text },
-});

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useGameStore } from './src/store/gameStore';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { SetupScreen } from './src/screens/SetupScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
@@ -17,7 +18,7 @@ import { COLORS } from './src/ui/theme';
 export default function App() {
   const restore = useGameStore(state => state.restore);
   const [isReady, setIsReady] = useState(false);
-  const [screen, setScreen] = useState<'home' | 'game' | 'settings'>('home');
+  const [screen, setScreen] = useState<'home' | 'game' | 'setup' | 'settings'>('home');
   const goHome = () => setScreen('home');
 
   useEffect(() => {
@@ -41,10 +42,16 @@ export default function App() {
       <StatusBar style="dark" />
       {!isReady ? null : screen === 'game' ? (
         <GameScreen onHome={goHome} />
+      ) : screen === 'setup' ? (
+        <SetupScreen onHome={goHome} />
       ) : screen === 'settings' ? (
         <SettingsScreen onHome={goHome} />
       ) : (
-        <HomeScreen onPlay={() => setScreen('game')} onSettings={() => setScreen('settings')} />
+        <HomeScreen
+          onPlay={() => setScreen('game')}
+          onSetup={() => setScreen('setup')}
+          onSettings={() => setScreen('settings')}
+        />
       )}
     </SafeAreaView>
   );

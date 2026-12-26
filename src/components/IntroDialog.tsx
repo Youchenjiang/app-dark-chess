@@ -12,36 +12,32 @@ import { SampleDisc } from './PieceDisc';
 const SIZE = 40;
 
 interface IntroDialogProps {
-  modeId: string;
+  mode: { id: string; name: string };
   /** The person's side, when it was picked instead of left to the first flip */
   ownSide?: string;
   onStart: () => void;
   onRules: () => void;
 }
 
-export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, ownSide, onStart, onRules }) => {
-  const isThreeKingdoms = modeId === 'three-kingdoms';
+export const IntroDialog: React.FC<IntroDialogProps> = ({ mode, ownSide, onStart, onRules }) => {
+  const isThreeKingdoms = mode.id === 'three-kingdoms';
 
   return (
     <Dialog
-      title={isThreeKingdoms ? '三國暗棋怎麼玩' : '經典暗棋怎麼玩'}
+      title={mode.name}
       onClose={onStart}
       footer={
         <>
           <Button kind="primary" label="開始玩" onPress={onStart} />
-          <Button label="看完整玩法" onPress={onRules} />
+          <Button label="玩法" onPress={onRules} />
         </>
       }
     >
-      <Step
-        text={`點一顆蓋著的棋把它翻開。${
-          ownSide ? `這一局你是${ownSide}。` : '第一次翻到哪一方，你就是哪一方。'
-        }`}
-      >
+      <Step text={ownSide ? `你是${ownSide}` : '第一顆決定陣營'}>
         <SampleDisc type="Rook" color="black" size={SIZE} />
         <SampleDisc type="Rook" color="red" glyph="俥" size={SIZE} />
       </Step>
-      <Step text="點自己的棋。綠點是能走的地方，紅圈是能吃的棋。">
+      <Step text="綠點能走，紅圈能吃">
         <View style={styles.move}>
           <View style={styles.moveDot} />
         </View>
@@ -50,12 +46,12 @@ export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, ownSide, onSta
         </View>
       </Step>
       {isThreeKingdoms ? (
-        <Step text="棋子不分大小，兵也能吃車。吃光另外兩方就贏。">
+        <Step text="不分大小，吃光就贏">
           <SampleDisc type="Pawn" color="green" glyph="兵" size={SIZE} />
           <SampleDisc type="Rook" color="black" glyph="車" size={SIZE} />
         </Step>
       ) : (
-        <Step text="大的吃小的，但兵卒能吃帥將。吃光對手就贏。">
+        <Step text="大吃小，但兵吃帥">
           <SampleDisc type="King" color="black" glyph="將" size={SIZE} />
           <SampleDisc type="Pawn" color="red" glyph="兵" size={SIZE} />
         </Step>

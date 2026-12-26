@@ -8,26 +8,28 @@ import { Pace, findUndoIndex, isPersonOut, useGameStore } from '../store/gameSto
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
-import { Button } from '../components/Button';
 import { CapturedTray } from '../components/CapturedTray';
+import { Countdown } from '../components/Countdown';
+import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import { IntroDialog } from '../components/IntroDialog';
 import { KnockedOutDialog } from '../components/KnockedOutDialog';
 import { PlayerStrip } from '../components/PlayerStrip';
-import { ReviewBar } from '../components/ReviewBar';
 import { ResultDialog } from '../components/ResultDialog';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
+import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
-import { TurnBanner } from '../components/TurnBanner';
 import {
   describeCheat,
+  describeOnlyChoice,
   describeEvent,
+  describeLastAction,
   describeOthersActions,
   describeSelection,
   describeSuggestion,
-  describeThinking,
   errorMessage,
   factionName,
+  getPlayerFaction,
   getPlayerNames,
 } from '../ui/labels';
 import { playSound } from '../ui/sounds';
@@ -42,9 +44,9 @@ const WIN_SOUND_DELAY_MS = 550;
 const RESULT_DELAY_MS = 1500;
 /** Pace of a finished game played back by itself */
 const PLAYBACK_MS = 800;
-const UNDO_OFF_AFTER_FLIP = '翻開的棋子大家都看到了，不能悔棋';
+const UNDO_OFF_AFTER_FLIP = '翻棋不能悔棋';
 /** Everything except the board; only used until the real space has been measured */
-const ESTIMATED_CHROME = 240;
+const ESTIMATED_CHROME = 200;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const {
@@ -55,7 +57,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     gameId,
     match,
     seats,
-    matchTeamsUp,
     matchCheat,
     history,
     suggestion,
@@ -171,11 +172,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
 
   const sayNotOwn = () =>
-    setNotice(
-      match.playerFactionMap[match.currentPlayerIndex]
-        ? '這是對手的棋，不能走'
-        : '先翻一顆棋子，才知道哪些是你的'
-    );
+    setNotice(match.playerFactionMap[match.currentPlayerIndex] ? '這是對手的棋' : '先翻一顆棋');
 
   const stepTo = (step: number) => {
     setIsPlayingBack(false);
@@ -186,61 +183,116 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     setIsPlayingBack(!isPlayingBack);
   };
 
-  const hint = isOut
-    ? '你出局了，看電腦下完這一局'
-    : isComputerTurn
-      ? describeThinking(matchTeamsUp && match.activeFactions.length > 2, matchCheat)
-      : suggestion
-        ? describeSuggestion(match, suggestion)
-        : selectedPiece
-          ? describeSelection(match, selectedPiece)
-          : (match.turnCount ?? 0) > match.mode.playerCount
-            ? (describeOthersActions(match, history, playerNames) ?? undefined)
-            : undefined;
+  const others =
+    (match.turnCount ?? 0) > match.mode.playerCount
+      ? describeOthersActions(match, history, playerNames)
+      : null;
+  const selection = selectedPiece && describeSelection(match, selectedPiece);
+  const hint = isEnded
+    ? '結束'
+    : isOut
+      ? '你出局了'
+      : isComputerTurn
+        ? '電腦在想…'
+        : suggestion
+          ? describeSuggestion(match, suggestion)
+          : (selection ?? others ?? describeOnlyChoice(match) ?? '');
+
+  const turnName = playerNames[match.currentPlayerIndex];
+  const turnFaction = getPlayerFaction(match, match.currentPlayerIndex);
+  // In words too wherever there is room; two other players' actions fill the line
+  const isWaiting = !isEnded && !isOut && !isComputerTurn && !suggestion && !selection;
+  const hasRoomForTurn = isWaiting && !others?.includes('　');
+  const spoken = [
+    match.lastAction && describeLastAction(match, playerNames),
+    !isEnded && `輪到${turnName}${turnFaction ? `（${factionName(turnFaction.color)}）` : ''}`,
+    hint,
+  ]
+    .filter(Boolean)
+    .join('。');
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Button compact label="選單" onPress={onHome} />
-        <View style={styles.spacer} />
+        <IconButton icon="home" label="選單" onPress={onHome} onName={setNotice} />
+        <IconButton
+          icon="restart"
+          label={isEnded ? '再玩' : '重來'}
+          onPress={isEnded || isOut || !match.turnCount ? rematch : () => setAskRestart(true)}
+          onName={setNotice}
+        />
+        {match.movesWithoutCapture !== null && !isEnded ? (
+          <Countdown left={match.movesWithoutCapture} />
+        ) : (
+          <View style={styles.spacer} />
+        )}
         {isReviewing ? (
           <>
-            <Button compact label="從頭" disabled={reviewStep === 0} onPress={() => stepTo(0)} />
-            <Button compact label={isPlayingBack ? '暫停' : '播放'} onPress={togglePlayback} />
+            <IconButton
+              icon="first"
+              label="從頭"
+              disabled={reviewStep === 0}
+              onPress={() => stepTo(0)}
+            />
+            <IconButton
+              icon="previous"
+              label="上一步"
+              disabled={reviewStep === 0}
+              onPress={() => stepTo(reviewStep - 1)}
+            />
+            <IconButton
+              icon={isPlayingBack ? 'pause' : 'play'}
+              label={isPlayingBack ? '暫停' : '播放'}
+              onPress={togglePlayback}
+            />
+            <IconButton
+              icon="next"
+              label="下一步"
+              disabled={reviewStep === history.length}
+              onPress={() => stepTo(reviewStep + 1)}
+            />
           </>
         ) : (
           <>
-            <Button
-              compact
+            <IconButton
+              icon="undo"
               label="悔棋"
               disabled={!canUndo}
               onPress={undo}
               onDisabledPress={
                 isUndoOffAfterFlip ? () => setNotice(UNDO_OFF_AFTER_FLIP) : undefined
               }
+              onName={setNotice}
             />
-            <Button compact label="提示" disabled={isEnded || isComputerTurn} onPress={suggest} />
+            <IconButton
+              icon="bulb"
+              label="提示"
+              disabled={isEnded || isComputerTurn}
+              onPress={suggest}
+              onName={setNotice}
+            />
+            <IconButton
+              icon="help"
+              label="玩法"
+              onPress={() => setShowRules(true)}
+              onName={setNotice}
+            />
           </>
         )}
-        <Button compact label="玩法" onPress={() => setShowRules(true)} />
-        <Button
-          compact
-          label={isEnded ? '再玩' : '重來'}
-          onPress={isEnded || isOut || !match.turnCount ? rematch : () => setAskRestart(true)}
-        />
       </View>
 
       <PlayerStrip match={shown} playerNames={playerNames} />
       {isReviewing ? (
-        <ReviewBar
-          match={shown}
-          playerNames={playerNames}
-          step={reviewStep}
-          stepCount={history.length}
-          onStep={stepTo}
+        <StatusLine
+          lead={`${reviewStep}／${history.length} 步`}
+          text={describeLastAction(shown, playerNames)}
         />
       ) : (
-        <TurnBanner match={match} playerNames={playerNames} hint={isEnded ? undefined : hint} />
+        <StatusLine
+          lead={hasRoomForTurn ? `輪到${turnName}` : undefined}
+          text={hint}
+          spoken={spoken}
+        />
       )}
 
       <View
@@ -277,7 +329,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       )}
       {isIntroUp && (
         <IntroDialog
-          modeId={match.mode.id}
+          mode={match.mode}
           ownSide={matchCheat?.color ? factionName(matchCheat.color) : undefined}
           onStart={() => markIntroduced(match.mode.id)}
           onRules={() => {
@@ -297,8 +349,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       )}
       {showRules && (
         <RulesDialog
-          modeId={match.mode.id}
-          note={matchCheat ? `這一局是作弊模式：${describeCheat(matchCheat)}。` : undefined}
+          mode={match.mode}
+          showsIcons
+          note={matchCheat ? `作弊：${describeCheat(matchCheat)}` : undefined}
           onClose={() => setShowRules(false)}
         />
       )}
@@ -323,10 +376,10 @@ const styles = StyleSheet.create({
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: SIDE_PADDING,
-    paddingVertical: 8,
-    gap: 7,
+    paddingVertical: 4,
+    gap: 5,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: ICON_BUTTON_SIZE },
   spacer: { flex: 1 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

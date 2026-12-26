@@ -4,7 +4,8 @@
 
 import { getCaptureLeader } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
-import type { Cheat } from '../store/gameStore';
+import type { Cheat, Opponent } from '../store/gameStore';
+import type { ComputerLevel } from '../core/ComputerPlayer';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
 /**
@@ -52,36 +53,24 @@ export function countPieces(match: Match, factionId: string): number {
   return match.board.filter(p => p !== null && p.factionId === factionId).length;
 }
 
-const THREE_KINGDOMS_MOVES: Record<PieceType, string> = {
-  King: '直線走多遠都行',
-  Rook: '直線走多遠都行',
-  Cannon: '直線走，隔一顆才能吃',
-  Horse: '走日字，不怕被擋',
-  Minister: '斜走兩步，不怕被擋',
-  Guard: '斜走一步',
-  Pawn: '前後左右走一步',
+/** What surprises people in classic mode; where a piece can go is marked on the board */
+const CLASSIC_NOTES: Partial<Record<PieceType, string>> = {
+  King: '不能吃兵卒',
+  Pawn: '能吃帥將',
 };
 
-const CLASSIC_MOVES: Record<PieceType, string> = {
-  King: '走一格，不能吃兵卒',
-  Guard: '走一格，不能吃帥將',
-  Minister: '走一格，吃相象以下',
-  Rook: '走一格，吃俥車以下',
-  Horse: '走一格，吃傌馬以下',
-  Cannon: '走一格，隔一顆才能吃',
-  Pawn: '走一格，能吃帥將兵卒',
-};
-
-/** One line on how a piece moves and captures. If it is not one's own, that comes first. */
-export function describeSelection(match: Match, piece: Piece): string {
-  const moves = match.mode.id === 'classic' ? CLASSIC_MOVES : THREE_KINGDOMS_MOVES;
+/** The piece that was tapped: whose it is if not one's own, or what the marks do not show */
+export function describeSelection(match: Match, piece: Piece): string | null {
   const own = getPlayerFaction(match, match.currentPlayerIndex);
   const side = match.factions.find(f => f.id === piece.factionId)!;
-  const owner = !own ? `${factionName(side.color)}的` : own.id === side.id ? '' : '對手的';
-  return `${owner}${getPieceGlyph(piece)}：${moves[piece.type]}`;
+  const glyph = getPieceGlyph(piece);
+  const isClassic = match.mode.id === 'classic';
+  if (own?.id !== side.id) return `${own ? '對手' : factionName(side.color)}的${glyph}`;
+  const note = piece.type === 'Cannon' ? '隔一顆才能吃' : isClassic && CLASSIC_NOTES[piece.type];
+  return note ? `${glyph}：${note}` : null;
 }
 
-/** What just happened, for example 「電腦一：俥吃包」 */
+/** What just happened, for example 「電腦一俥吃包」 */
 export function describeLastAction(match: Match, playerNames: string[]): string {
   const action = match.lastAction;
   if (!action) return '開局';
@@ -89,9 +78,9 @@ export function describeLastAction(match: Match, playerNames: string[]): string 
   const what = action.captured
     ? `${glyph}吃${getPieceGlyph(action.captured)}`
     : action.type === 'flip'
-      ? `翻出${glyph}`
+      ? `翻${glyph}`
       : `走${glyph}`;
-  return `${playerNames[action.playerIndex]}：${what}`;
+  return `${playerNames[action.playerIndex]}${what}`;
 }
 
 /** Actions left when players are told who would win on captures */
@@ -99,6 +88,31 @@ const COUNT_WARNING = 10;
 
 /** Places in the order of play */
 export const ORDER_NAMES = ['第一', '第二', '第三'];
+
+const LEVEL_NAMES: Record<ComputerLevel, string> = { easy: '簡單', normal: '普通', hard: '困難' };
+
+interface Setup {
+  opponent: Opponent;
+  level: ComputerLevel;
+  teamsUp: boolean;
+  cheats: boolean;
+}
+
+/** The setup of the next game in one line, for example 「電腦・普通・聯手」 */
+export function describeSetup({ opponent, level, teamsUp, cheats }: Setup): string {
+  if (opponent === 'people') return '和朋友玩';
+  return ['電腦', LEVEL_NAMES[level], teamsUp && '聯手', cheats && '作弊']
+    .filter(Boolean)
+    .join('・');
+}
+
+/** Said only while flipping is all there is to do */
+export function describeOnlyChoice(match: Match): string | null {
+  const faction = getPlayerFaction(match, match.currentPlayerIndex);
+  return faction && match.board.some(p => p?.isRevealed && p.factionId === faction.id)
+    ? null
+    : '翻一顆';
+}
 
 /** What was picked in cheat mode, for example 「你是綠方，第二個走」 */
 export function describeCheat({ color, order, peeks, computerPeeks }: Cheat): string {
@@ -110,13 +124,6 @@ export function describeCheat({ color, order, peeks, computerPeeks }: Cheat): st
   ]
     .filter(Boolean)
     .join('，');
-}
-
-/** Shown while a computer is choosing, with whatever makes it harder to beat */
-export function describeThinking(isTeam: boolean, cheat: Cheat | null): string {
-  if (cheat?.computerPeeks)
-    return isTeam ? '電腦聯手對付你，還偷看暗棋…' : '電腦正偷看暗棋，想下一步…';
-  return isTeam ? '兩個電腦正聯手對付你…' : '電腦在想下一步…';
 }
 
 /** Something the last action changed that players could miss, or null */
@@ -133,18 +140,18 @@ export function describeEvent(
 
   if (action.eliminatedFactionIds.length > 0) {
     return action.eliminatedFactionIds
-      .map(id => `${names[findPlayerByFaction(match, id)]}（${nameSide(id)}）出局了`)
+      .map(id => `${names[findPlayerByFaction(match, id)]}出局`)
       .join('，');
   }
 
   if (action.type === 'flip' && match.playerFactionMap[action.playerIndex] === null) {
-    return `${nameSide(action.piece.factionId)}已經有人了，${names[action.playerIndex]}下一輪再翻一次`;
+    return `${nameSide(action.piece.factionId)}有人了，${names[action.playerIndex]}下輪再翻`;
   }
 
   if (match.movesWithoutCapture === COUNT_WARNING) {
     const leader = getCaptureLeader(match);
-    const standing = leader ? `目前${names[findPlayerByFaction(match, leader)]}吃最多` : '目前平手';
-    return `再 ${COUNT_WARNING} 步沒人吃子就結算，${standing}`;
+    const standing = leader ? `${names[findPlayerByFaction(match, leader)]}領先` : '平手';
+    return `再 ${COUNT_WARNING} 步結算，${standing}`;
   }
 
   const newSides = Object.entries(match.playerFactionMap)
@@ -170,35 +177,35 @@ export function describeOthersActions(
 }
 
 export function describeSuggestion(match: Match, action: Action): string {
-  if (action.type === 'flip') return '建議：翻開藍圈的那顆棋';
+  if (action.type === 'flip') return '翻藍圈那顆';
   const glyph = getPieceGlyph(match.board[action.fromIndex]!);
   const target = match.board[action.toIndex];
-  return target ? `建議：用${glyph}吃掉${getPieceGlyph(target)}` : `建議：把${glyph}走到藍圈`;
+  return target ? `${glyph}吃${getPieceGlyph(target)}` : `${glyph}走到藍圈`;
 }
 
 export const END_REASONS: Record<EndReason, string> = {
-  'capture-all': '吃光了對手的棋子',
-  elimination: '其他兩方都出局了',
-  stalemate: '對手沒有棋可以走了',
-  'most-captures': '滿 60 步沒人吃子，吃最多的贏',
-  draw: '滿 60 步沒人吃子，吃得一樣多',
+  'capture-all': '吃光對手',
+  elimination: '另外兩方出局',
+  stalemate: '對手沒棋可走',
+  'most-captures': '60 步沒人吃子，吃最多的贏',
+  draw: '60 步沒人吃子，吃得一樣多',
 };
 
 const ERROR_MESSAGES: Record<string, string> = {
-  'Must flip a piece first': '先翻一顆棋子，決定你是哪一方',
-  "Not current faction's turn": '這不是你的棋子',
-  'Destination not adjacent': '只能走到旁邊的一格',
-  'Illegal move for this piece type': '這顆棋子走不到那裡',
-  'Illegal capture for this piece type': '這顆棋子吃不到那裡',
-  'Target not adjacent': '只能吃旁邊的棋子',
-  'Target not revealed': '還沒翻開的棋子不能吃',
-  'Cannon target not in straight line': '炮只能直線吃子',
-  'Cannon cannot capture adjacent piece': '炮要隔一顆棋子才能吃',
-  'Cannon requires exactly one screen to capture': '炮中間要剛好隔一顆棋子',
-  'King cannot capture Pawn': '將和帥不能吃兵和卒',
-  'Invalid capture: rank too low': '對方比較大，吃不了',
+  'Must flip a piece first': '先翻一顆棋',
+  "Not current faction's turn": '不是你的棋',
+  'Destination not adjacent': '只能走一格',
+  'Illegal move for this piece type': '走不到那裡',
+  'Illegal capture for this piece type': '吃不到那裡',
+  'Target not adjacent': '只能吃旁邊的',
+  'Target not revealed': '蓋著的不能吃',
+  'Cannon target not in straight line': '炮只能直線吃',
+  'Cannon cannot capture adjacent piece': '炮要隔一顆才能吃',
+  'Cannon requires exactly one screen to capture': '炮要剛好隔一顆',
+  'King cannot capture Pawn': '帥將不能吃兵卒',
+  'Invalid capture: rank too low': '對方比較大',
 };
 
 export function errorMessage(error: string): string {
-  return ERROR_MESSAGES[error] ?? '這一步不能走';
+  return ERROR_MESSAGES[error] ?? '不能這樣走';
 }

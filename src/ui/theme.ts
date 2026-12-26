@@ -11,6 +11,8 @@ export const COLORS = {
   text: '#3B2A1A',
   textMuted: '#7B664D',
   accent: '#8A4B1F',
+  /** Behind something without an edge of its own while it is pressed */
+  pressed: 'rgba(138, 75, 31, 0.12)',
   accentText: '#FFF6E6',
   warning: '#B4530A',
 

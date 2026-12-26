@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
 interface ChoiceRowProps<T extends string> {
   label: string;
@@ -43,7 +43,7 @@ export function ChoiceRow<T extends string>({
             >
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
-                numberOfLines={1}
+                {...ONE_LINE}
                 style={[styles.text, isChosen && styles.chosenText]}
               >
                 {choice.label}
@@ -58,21 +58,19 @@ export function ChoiceRow<T extends string>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  label: { minWidth: 48, marginRight: 8, fontSize: 16, color: COLORS.textMuted },
-  choices: { flex: 1, flexDirection: 'row', gap: 8 },
+  /** Room for four characters, so the choices line up */
+  label: { minWidth: 76, marginRight: 8, fontSize: 16, color: COLORS.textMuted },
+  choices: { flex: 1, flexDirection: 'row', borderRadius: 12, backgroundColor: COLORS.surface },
   choice: {
     flexGrow: 1,
     flexShrink: 1,
     minHeight: 46,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.surface,
+    borderRadius: 12,
   },
-  chosen: { borderColor: COLORS.accent, backgroundColor: COLORS.accent },
+  chosen: { backgroundColor: COLORS.accent },
   text: { fontSize: 16, color: COLORS.text },
   chosenText: { color: COLORS.accentText, fontWeight: 'bold' },
 });
