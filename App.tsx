@@ -13,12 +13,12 @@ import type { ReplayGame } from './src/store/pastGames';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
-import { SetupScreen } from './src/screens/SetupScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { TableScreen } from './src/screens/TableScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'game' | 'setup' | 'past-games' | 'replay' | 'settings';
+type Screen = 'home' | 'table' | 'game' | 'past-games' | 'replay' | 'settings';
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
@@ -49,8 +49,8 @@ export default function App() {
       <StatusBar style="dark" />
       {!isReady ? null : screen === 'game' ? (
         <GameScreen onHome={goHome} />
-      ) : screen === 'setup' ? (
-        <SetupScreen onHome={goHome} />
+      ) : screen === 'table' ? (
+        <TableScreen onHome={goHome} onPlay={() => setScreen('game')} />
       ) : screen === 'past-games' ? (
         <PastGamesScreen
           onHome={goHome}
@@ -70,8 +70,8 @@ export default function App() {
         <SettingsScreen onHome={goHome} />
       ) : (
         <HomeScreen
-          onPlay={() => setScreen('game')}
-          onSetup={() => setScreen('setup')}
+          onContinue={() => setScreen('game')}
+          onOpen={() => setScreen('table')}
           onPastGames={() => setScreen('past-games')}
           onSettings={() => setScreen('settings')}
         />

@@ -4,8 +4,9 @@
 
 import { getCaptureLeader, getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
-import type { Cheat, Opponent } from '../store/gameStore';
+import type { Cheat } from '../store/gameStore';
 import type { PastGame } from '../store/pastGames';
+import { LEVELS, Player, computersIn, isComputer } from '../store/seats';
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
@@ -25,16 +26,18 @@ export function factionName(color: FactionColor): string {
   return FACTION_NAMES[color];
 }
 
-/** What to call each player: people get numbers, the person facing the computer is 你 */
-type Seat = 'human' | 'computer';
-
-export function getPlayerNames(seats: Seat[]): string[] {
+/**
+ * What to call each player. A person alone with computers is 你; people who share the phone get
+ * numbers, because 你 would mean whoever holds it.
+ */
+export function getPlayerNames(seats: Player[]): string[] {
   const numbers = ['一', '二', '三'];
-  const isAgainstComputer = seats.includes('computer');
-  const isOnlyComputer = seats.filter(seat => seat === 'computer').length === 1;
+  const computers = computersIn(seats).length;
+  const people = seats.length - computers;
   return seats.map((seat, player) => {
-    if (seat === 'computer') return isOnlyComputer ? '電腦' : `電腦${numbers[player - 1]}`;
-    return isAgainstComputer ? '你' : `玩家${numbers[player]}`;
+    const before = seats.slice(0, player).filter(s => isComputer(s) === isComputer(seat)).length;
+    if (isComputer(seat)) return computers === 1 ? '電腦' : `電腦${numbers[before]}`;
+    return people === 1 ? '你' : `玩家${numbers[before]}`;
   });
 }
 
@@ -101,35 +104,26 @@ const COUNT_WARNING = 10;
 /** Places in the order of play */
 export const ORDER_NAMES = ['第一', '第二', '第三'];
 
-const LEVEL_NAMES: Record<ComputerLevel, string> = { easy: '簡單', normal: '普通', hard: '困難' };
+export const LEVEL_NAMES: Record<ComputerLevel, string> = {
+  easy: '簡單',
+  normal: '普通',
+  hard: '困難',
+};
 
-interface Setup {
-  opponent: Opponent;
-  level: ComputerLevel;
-  teamsUp: boolean;
-  cheats: boolean;
-}
-
-/** The setup of the next game in one line, for example 「電腦・普通・聯手」 */
-export function describeSetup({ opponent, level, teamsUp, cheats }: Setup): string {
-  if (opponent === 'people') return '和朋友玩';
-  return ['電腦', LEVEL_NAMES[level], teamsUp && '聯手', cheats && '作弊']
-    .filter(Boolean)
-    .join('・');
-}
-
-/** How a past game went: 贏, 輸 or 和 against computers, and who won between people */
+/** How a past game went: 贏, 輸 or 和 for one person, and who won when several played */
 export function describeOutcome({ ownColor, outcome, winnerColor }: PastGame): string {
   if (outcome === 'draw') return '和';
   if (ownColor) return outcome === 'win' ? '贏' : '輸';
   return winnerColor ? `${factionName(winnerColor)}贏` : '贏';
 }
 
-/** What a past game was played with, for example 「三國・困難・聯手」 */
-export function describePastSetup({ modeId, ownColor, level, teamsUp, cheat }: PastGame): string {
+/** What a past game was played with, for example 「三國・困難・聯手」 or 「三國・朋友・普通」 */
+export function describePastSetup({ modeId, seats, teamsUp, cheat }: PastGame): string {
+  const computers = computersIn(seats);
   return [
     modeId === 'classic' ? '經典' : '三國',
-    ownColor ? LEVEL_NAMES[level] : '朋友',
+    seats.length - computers.length > 1 && '朋友',
+    ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
     teamsUp && '聯手',
     cheat && '作弊',
   ]
@@ -157,11 +151,17 @@ export function describeOnlyChoice(match: Match): string | null {
 }
 
 /** What was picked in cheat mode, for example 「你是綠方，第二個走」 */
-export function describeCheat({ color, order, peeks, computerPeeks }: Cheat): string {
-  const who = peeks && computerPeeks ? '你和電腦都' : peeks ? '你' : '電腦';
+export function describeCheat(
+  { color, order, peeks, computerPeeks }: Cheat,
+  seats: Player[]
+): string {
+  const [name] = getPlayerNames(seats);
+  const isAlone = name === '你';
+  const people = isAlone ? '你' : '玩家';
+  const who = peeks && computerPeeks ? `${people}和電腦都` : peeks ? people : '電腦';
   return [
-    color && `你是${factionName(color)}`,
-    `${ORDER_NAMES[order]}個走`,
+    color && `${name}是${factionName(color)}`,
+    `${isAlone || color ? '' : name}${ORDER_NAMES[order]}個走`,
     (peeks || computerPeeks) && `${who}偷看暗棋`,
   ]
     .filter(Boolean)
@@ -172,7 +172,7 @@ export function describeCheat({ color, order, peeks, computerPeeks }: Cheat): st
 export function describeEvent(
   match: Match,
   before: Match | undefined,
-  seats: Seat[]
+  seats: Player[]
 ): string | null {
   const action = match.lastAction;
   if (!action || match.status === 'ended') return null;
@@ -197,7 +197,7 @@ export function describeEvent(
   }
 
   const newSides = Object.entries(match.playerFactionMap)
-    .filter(([player, id]) => id && seats[Number(player)] === 'human')
+    .filter(([player, id]) => id && !isComputer(seats[Number(player)]))
     .filter(([player]) => before && before.playerFactionMap[Number(player)] === null)
     .map(([player, id]) => `${names[Number(player)]}是${nameSide(id!)}`);
   return newSides.length > 0 ? newSides.join('，') : null;

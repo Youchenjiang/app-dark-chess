@@ -52,8 +52,8 @@ describe.each(modes.map((mode, i) => [mode.name, i] as const))('Hints in %s', (_
       return { ...match, lastAction, currentPlayerIndex: 0 };
     };
     const states = Array.from({ length: count - 1 }, (_, n) => played(n + 1));
-    (['human', 'computer'] as const).forEach(seat => {
-      const seats = Array.from({ length: count }, (_, n) => (n === 0 ? 'human' : seat));
+    (['friend', 'normal'] as const).forEach(seat => {
+      const seats = Array.from({ length: count }, (_, n) => (n === 0 ? 'you' : seat));
       const latest = states[states.length - 1];
       const text = describeOthersActions(latest, states.slice(0, -1), getPlayerNames(seats))!;
       expect(text.match(/吃/g)).toHaveLength(count - 1);

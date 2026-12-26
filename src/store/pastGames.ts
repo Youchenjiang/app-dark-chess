@@ -7,9 +7,9 @@
  */
 
 import { GAME_MODES } from '../core/GameModes';
-import type { ComputerLevel } from '../core/ComputerPlayer';
 import { FactionColor, GameMode, LastAction, Match, Piece } from '../core/types';
-import type { Cheat, Seat } from './gameStore';
+import type { Cheat } from './gameStore';
+import { Player, isSolo, readPlayers } from './seats';
 
 export const PAST_GAMES_LIMIT = 20;
 
@@ -22,13 +22,12 @@ export interface PastGame {
   /** Milliseconds since 1970 */
   endedAt: number;
   modeId: string;
-  seats: Seat[];
-  level: ComputerLevel;
+  seats: Player[];
   teamsUp: boolean;
   cheat: Cheat | null;
-  /** Side of the person facing computers */
+  /** Side of the person who faced only computers */
   ownColor: FactionColor | null;
-  /** For the person facing computers, or simply whether somebody won */
+  /** For that person, or simply whether somebody won */
   outcome: 'win' | 'loss' | 'draw';
   winnerColor: FactionColor | null;
 }
@@ -38,17 +37,17 @@ export interface ReplayGame {
   match: Match;
   /** Earlier positions, oldest first */
   history: Match[];
-  seats: Seat[];
+  seats: Player[];
   matchCheat: Cheat | null;
 }
 
 const findMode = (id: unknown) => Object.values(GAME_MODES).find(mode => mode.id === id);
 
-type Details = Pick<PastGame, 'id' | 'endedAt' | 'seats' | 'level' | 'teamsUp' | 'cheat'>;
+type Details = Pick<PastGame, 'id' | 'endedAt' | 'seats' | 'teamsUp' | 'cheat'>;
 
 export function summarizeGame(match: Match, details: Details): PastGame {
   const colorOf = (id?: string | null) => match.factions.find(f => f.id === id)?.color ?? null;
-  const ownId = details.seats.includes('computer') ? match.playerFactionMap[0] : null;
+  const ownId = isSolo(details.seats) ? match.playerFactionMap[0] : null;
   const isOut = ownId !== null && !match.activeFactions.includes(ownId);
   const isDraw = !isOut && match.winner === null;
   return {
@@ -157,12 +156,14 @@ export function textToPastGames(text: string | null): PastGame[] {
     const saved: unknown = JSON.parse(text ?? '[]');
     if (!Array.isArray(saved)) return [];
     return saved
+      .filter(game => game !== null && typeof game === 'object')
+      .map(({ level, ...game }) => ({ ...game, seats: readPlayers(game.seats, level) }))
       .filter(
         game =>
-          typeof game?.id === 'string' &&
+          typeof game.id === 'string' &&
           Number.isFinite(game.endedAt) &&
           findMode(game.modeId) !== undefined &&
-          Array.isArray(game.seats) &&
+          game.seats !== null &&
           ['win', 'loss', 'draw'].includes(game.outcome)
       )
       .slice(0, PAST_GAMES_LIMIT);

@@ -3,7 +3,8 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NO_CHEAT, useGameStore } from '../../../src/store/gameStore';
+import { NO_CHEAT, areAllOut, recordKey, useGameStore } from '../../../src/store/gameStore';
+import { Player, isComputer } from '../../../src/store/seats';
 import { GAME_MODES } from '../../../src/core/GameModes';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
 import { getLegalMoves } from '../../../src/core/GameEngine';
@@ -18,9 +19,7 @@ beforeEach(() => {
   (AsyncStorage.setItem as jest.Mock).mockImplementation(async (k, v) => void storage.set(k, v));
   (AsyncStorage.removeItem as jest.Mock).mockImplementation(async k => void storage.delete(k));
   useGameStore.setState({
-    currentMode: GAME_MODES.threeKingdoms,
-    opponent: 'computer',
-    level: 'easy',
+    others: ['easy', 'easy'],
     match: null,
     history: [],
     error: null,
@@ -30,9 +29,7 @@ beforeEach(() => {
 /** What a fresh launch starts with */
 const relaunch = () =>
   useGameStore.setState({
-    currentMode: GAME_MODES.threeKingdoms,
-    opponent: 'computer',
-    level: 'normal',
+    others: ['normal', 'normal'],
     teamsUp: false,
     cheats: false,
     cheat: NO_CHEAT,
@@ -45,15 +42,22 @@ const relaunch = () =>
     history: [],
   });
 
-it('should seat one person with computers, or people only', () => {
+it('should seat whoever was picked, and play the classic game with an empty seat', () => {
   store().newMatch();
-  expect(store().seats).toEqual(['human', 'computer', 'computer']);
-  store().setMode(GAME_MODES.classic);
+  expect(store().seats).toEqual(['you', 'easy', 'easy']);
+  store().setOther(1, 'empty');
   store().newMatch();
-  expect(store().seats).toEqual(['human', 'computer']);
-  store().setOpponent('people');
+  expect(store().seats).toEqual(['you', 'easy']);
+  expect(store().match?.mode.id).toBe('classic');
+  store().setOther(0, 'empty'); // Nobody would be left to play with
+  expect(store().others).toEqual(['easy', 'empty']);
+  store().setOther(0, 'friend');
   store().newMatch();
-  expect(store().seats).toEqual(['human', 'human']);
+  expect(store().seats).toEqual(['you', 'friend']);
+  store().setOther(1, 'hard');
+  store().newMatch();
+  expect(store().seats).toEqual(['you', 'friend', 'hard']);
+  expect(store().match?.mode.id).toBe('three-kingdoms');
 });
 
 it('should let computers team up only against one person in Three Kingdoms', async () => {
@@ -75,11 +79,10 @@ it('should let computers team up only against one person in Three Kingdoms', asy
   store().rematch();
   expect(store().matchTeamsUp).toBe(true);
 
-  store().setMode(GAME_MODES.classic);
+  store().setOther(1, 'empty');
   store().newMatch();
   expect(store().matchTeamsUp).toBe(false);
-  store().setMode(GAME_MODES.threeKingdoms);
-  store().setOpponent('people');
+  store().setOther(1, 'friend');
   store().newMatch();
   expect(store().matchTeamsUp).toBe(false);
 });
@@ -129,7 +132,7 @@ describe('Cheat mode', () => {
     };
     useGameStore.setState({
       match,
-      seats: ['human', 'computer', 'computer'],
+      seats: ['you', 'easy', 'easy'],
       matchCheat: { ...NO_CHEAT, peeks: true },
     });
     store().suggest();
@@ -145,7 +148,6 @@ describe('Cheat mode', () => {
             playerFactionMap: { 0: 'team-a', 1: 'team-b', 2: 'team-c' },
             currentPlayerIndex: 1,
           },
-          matchLevel: 'hard',
           matchCheat: { ...NO_CHEAT, peeks: true, computerPeeks },
           history: [],
         });
@@ -161,11 +163,11 @@ describe('Cheat mode', () => {
   it('should fit what was picked to a mode with fewer sides and players', () => {
     store().setCheats(true);
     store().setCheat({ ...NO_CHEAT, color: 'green', order: 2 });
-    store().setMode(GAME_MODES.classic);
+    store().setOther(1, 'empty');
     store().newMatch();
     expect(store().matchCheat).toEqual({ ...NO_CHEAT, order: 1 });
     expect(store().match?.currentPlayerIndex).toBe(1);
-    store().setOpponent('people');
+    store().setOther(0, 'friend');
     store().newMatch();
     expect(store().matchCheat).toBeNull();
   });
@@ -227,7 +229,7 @@ it('should undo back to the person, past every computer turn', () => {
     const { match, seats } = store();
     if (match!.status === 'ended') {
       store().newMatch();
-    } else if (seats[match!.currentPlayerIndex] === 'computer') {
+    } else if (isComputer(seats[match!.currentPlayerIndex])) {
       store().playComputerTurn();
     } else {
       const { moves, flips } = getLegalMoves(match!);
@@ -250,8 +252,8 @@ it('should undo back to the person, past every computer turn', () => {
 });
 
 it('should bring back settings and the unfinished game after a relaunch', async () => {
-  store().setMode(GAME_MODES.classic);
-  store().setLevel('hard');
+  store().setOther(0, 'hard');
+  store().setOther(1, 'empty');
   store().setVibrates(false);
   store().markIntroduced('classic');
   store().newMatch();
@@ -261,11 +263,10 @@ it('should bring back settings and the unfinished game after a relaunch', async 
 
   relaunch();
   await store().restore();
-  expect(store().currentMode).toBe(GAME_MODES.classic);
-  expect(store().level).toBe('hard');
+  expect(store().others).toEqual(['hard', 'empty']);
   expect(store().vibrates).toBe(false);
   expect(store().introducedModeIds).toEqual(['classic']);
-  expect(store().seats).toEqual(['human', 'computer']);
+  expect(store().seats).toEqual(['you', 'hard']);
   expect(store().match).toEqual(played);
   expect(store().history).toHaveLength(1);
   expect(store().history[0].turnCount ?? 0).toBe(0);
@@ -277,7 +278,8 @@ it('should bring back settings and the unfinished game after a relaunch', async 
 });
 
 it('should bring back a whole game, move by move', async () => {
-  store().setOpponent('people');
+  store().setOther(0, 'friend');
+  store().setOther(1, 'friend');
   store().newMatch();
   for (let turn = 0; turn < 25; turn++) {
     const { flips, moves, captures } = getLegalMoves(store().match!);
@@ -316,8 +318,7 @@ it('should start clean when the saved data is damaged or from another version', 
   storage.set('@dark-chess:settings', JSON.stringify({ modeId: 'gone', level: 'gone' }));
   await store().restore();
   expect(store().match).toBeNull();
-  expect(store().currentMode).toBe(GAME_MODES.threeKingdoms);
-  expect(store().level).toBe('normal');
+  expect(store().others).toEqual(['normal', 'normal']);
   warn.mockRestore();
 });
 
@@ -366,7 +367,7 @@ it('should forget the saved game once it has ended', async () => {
 });
 
 it('should count losses and draws, but no games between people', () => {
-  const rookTakesLast = (seats: ('human' | 'computer')[], drawIn: number) => {
+  const rookTakesLast = (seats: Player[], drawIn: number) => {
     const fresh = createInitialMatch(GAME_MODES.threeKingdoms);
     const board = new Array(45).fill(null);
     const find = (id: string, type: string) =>
@@ -376,7 +377,6 @@ it('should count losses and draws, but no games between people', () => {
     useGameStore.setState({
       seats,
       history: [],
-      matchLevel: 'hard',
       match: {
         ...fresh,
         board,
@@ -389,20 +389,20 @@ it('should count losses and draws, but no games between people', () => {
       },
     });
   };
-  const against = ['human', 'computer', 'computer'] as const;
+  const against: Player[] = ['you', 'hard', 'hard'];
   useGameStore.setState({ records: {} });
 
-  rookTakesLast([...against], 30);
+  rookTakesLast(against, 30);
   store().capturePiece(0, 1);
-  rookTakesLast([...against], 1);
+  rookTakesLast(against, 1);
   store().movePiece(0, 5);
-  rookTakesLast(['human', 'human', 'human'], 30);
+  rookTakesLast(['you', 'friend', 'friend'], 30);
   store().capturePiece(0, 1);
 
   expect(store().records).toEqual({ 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } });
 
   // Still playing when captures are counted, but another side has more
-  rookTakesLast([...against], 1);
+  rookTakesLast(against, 1);
   const { capturedByFaction, board } = store().match!;
   useGameStore.setState({
     match: {
@@ -418,14 +418,14 @@ it('should count losses and draws, but no games between people', () => {
   });
 
   // Games against a team are kept apart
-  rookTakesLast([...against], 30);
+  rookTakesLast(against, 30);
   useGameStore.setState({ matchTeamsUp: true });
   store().capturePiece(0, 1);
   expect(store().records['three-kingdoms:hard:team']).toEqual({ wins: 0, losses: 1, draws: 0 });
   useGameStore.setState({ matchTeamsUp: false });
 
   // Out earlier: the loss was counted then, so the others' draw adds nothing
-  rookTakesLast([...against], 1);
+  rookTakesLast(against, 1);
   useGameStore.setState({
     match: {
       ...store().match!,
@@ -437,7 +437,7 @@ it('should count losses and draws, but no games between people', () => {
   expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 1, draws: 1 });
 
   // Knocked out while two computers play on: counted at once, and cannot be undone
-  rookTakesLast([...against], 30);
+  rookTakesLast(against, 30);
   useGameStore.setState({
     match: {
       ...store().match!,
@@ -453,4 +453,108 @@ it('should count losses and draws, but no games between people', () => {
   expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 2, draws: 1 });
   store().undo();
   expect(store().match).toBe(match);
+});
+
+describe('A friend and a computer', () => {
+  const setUp = (activeFactions: string[]) => {
+    const fresh = createInitialMatch(GAME_MODES.threeKingdoms);
+    const board = new Array(45).fill(null);
+    const find = (id: string, type: string) =>
+      fresh.board.find(p => p?.factionId === id && p.type === type)!;
+    board[0] = { ...find('team-c', 'Rook'), isRevealed: true };
+    board[1] = { ...find('team-b', 'Rook'), isRevealed: true };
+    if (activeFactions.includes('team-a'))
+      board[44] = { ...find('team-a', 'King'), isRevealed: true };
+    useGameStore.setState({
+      seats: ['you', 'friend', 'hard'],
+      history: [],
+      records: {},
+      pastGames: [],
+      matchTeamsUp: false,
+      matchCheat: null,
+      match: {
+        ...fresh,
+        board,
+        status: 'in-progress',
+        activeFactions,
+        playerFactionMap: { 0: 'team-a', 1: 'team-b', 2: 'team-c' },
+        currentPlayerIndex: 2,
+        currentFactionIndex: activeFactions.indexOf('team-c'),
+      },
+    });
+  };
+
+  it('should be lost only when both people are out, and never count', () => {
+    setUp(['team-a', 'team-b', 'team-c']);
+    expect(areAllOut(store())).toBe(false);
+    store().capturePiece(0, 1);
+    expect(store().match?.status).toBe('in-progress');
+    expect(areAllOut(store())).toBe(false); // One of them plays on
+
+    setUp(['team-b', 'team-c']);
+    store().capturePiece(0, 1);
+    expect(store().match?.winner).toBe('team-c');
+    expect(areAllOut(store())).toBe(true);
+    expect(store().records).toEqual({});
+    expect(store().pastGames[0]).toMatchObject({
+      seats: ['you', 'friend', 'hard'],
+      ownColor: null,
+      winnerColor: 'black',
+    });
+  });
+
+  it('should come back after a relaunch with everyone in their seat', async () => {
+    store().setOther(0, 'friend');
+    store().setOther(1, 'hard');
+    store().newMatch();
+    store().flipPiece(0);
+    await flush();
+    relaunch();
+    await store().restore();
+    expect(store().others).toEqual(['friend', 'hard']);
+    expect(store().seats).toEqual(['you', 'friend', 'hard']);
+    expect(store().match?.currentPlayerIndex).toBe(1);
+  });
+});
+
+it('should keep a record for each mix of levels', () => {
+  expect(recordKey('three-kingdoms', ['you', 'hard', 'hard'])).toBe('three-kingdoms:hard');
+  expect(recordKey('three-kingdoms', ['hard', 'easy'], true)).toBe('three-kingdoms:easy+hard:team');
+  expect(recordKey('classic', ['normal', 'empty'])).toBe('classic:normal');
+});
+
+describe('Saved by an older version', () => {
+  it.each([
+    [{ modeId: 'three-kingdoms', opponent: 'computer', level: 'hard' }, ['hard', 'hard']],
+    [{ modeId: 'classic', opponent: 'computer', level: 'easy' }, ['easy', 'empty']],
+    [{ modeId: 'three-kingdoms', opponent: 'people', level: 'easy' }, ['friend', 'friend']],
+    [{ modeId: 'classic', opponent: 'people', level: 'easy' }, ['friend', 'empty']],
+    [{ others: ['empty', 'empty'] }, ['normal', 'normal']],
+    [{ others: ['you', 'robot'] }, ['normal', 'normal']],
+  ])('should read the choices %j', async (saved, others) => {
+    storage.set('@dark-chess:settings', JSON.stringify(saved));
+    await store().restore();
+    expect(store().others).toEqual(others);
+  });
+
+  it.each([
+    [
+      ['human', 'computer', 'computer'],
+      ['you', 'hard', 'hard'],
+    ],
+    [
+      ['human', 'human', 'human'],
+      ['you', 'friend', 'friend'],
+    ],
+  ])('should go on with a game between %j', async (seats, expected) => {
+    store().newMatch();
+    store().flipPiece(0);
+    await flush();
+    const saved = JSON.parse(storage.get('@dark-chess:saved-game')!);
+    storage.set('@dark-chess:saved-game', JSON.stringify({ ...saved, seats, matchLevel: 'hard' }));
+    relaunch();
+    await store().restore();
+    expect(store().seats).toEqual(expected);
+    expect(store().match?.turnCount).toBe(1);
+  });
 });

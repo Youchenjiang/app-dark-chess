@@ -8,8 +8,8 @@
 import { executeAction } from '../core/GameEngine';
 import { GAME_MODES } from '../core/GameModes';
 import { Action, Match } from '../core/types';
-import type { ComputerLevel } from '../core/ComputerPlayer';
-import type { Cheat, Seat } from './gameStore';
+import type { Cheat } from './gameStore';
+import { Player, readPlayers } from './seats';
 
 /** Raise this when the format or the rules change; older saves are then ignored */
 const VERSION = 2;
@@ -17,8 +17,7 @@ const VERSION = 2;
 export interface SavedGame {
   match: Match;
   history: Match[];
-  seats: Seat[];
-  matchLevel: ComputerLevel;
+  seats: Player[];
   matchTeamsUp: boolean;
   matchCheat: Cheat | null;
 }
@@ -45,6 +44,8 @@ export function deserializeGame(text: string): SavedGame | null {
   const saved = JSON.parse(text);
   const mode = Object.values(GAME_MODES).find(m => m.id === saved?.modeId);
   if (!mode || saved.version !== VERSION) return null;
+  const seats = readPlayers(saved.seats, saved.matchLevel);
+  if (seats?.length !== mode.playerCount) return null;
 
   const history: Match[] = [];
   let match: Match = { ...saved.start, mode };
@@ -55,8 +56,7 @@ export function deserializeGame(text: string): SavedGame | null {
   return {
     match,
     history,
-    seats: saved.seats,
-    matchLevel: saved.matchLevel,
+    seats,
     matchTeamsUp: saved.matchTeamsUp === true, // Missing from games saved before the option
     matchCheat: saved.matchCheat ?? null,
   };

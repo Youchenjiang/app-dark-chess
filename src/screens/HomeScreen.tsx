@@ -1,71 +1,37 @@
 /**
- * HomeScreen - Pick a mode and start, with the last setup kept in one line
+ * HomeScreen - Pick a game, or go on with the unfinished one
  */
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { canTeamUp, useGameStore } from '../store/gameStore';
-import { GAME_MODES } from '../core/GameModes';
-import { FactionColor, GameMode } from '../core/types';
+import { isUnfinished, modeFor, useGameStore } from '../store/gameStore';
+import { AppTitle } from '../components/AppTitle';
 import { Button } from '../components/Button';
-import { Icon, IconButton } from '../components/IconButton';
-import { SampleDisc } from '../components/PieceDisc';
-import { RestartDialog } from '../components/RestartDialog';
+import { IconButton } from '../components/IconButton';
 import { RulesDialog } from '../components/RulesDialog';
-import { describeSetup } from '../ui/labels';
-import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE, SHORT_SCREEN } from '../ui/theme';
-
-/** One piece for each side that plays */
-const MODES: { mode: GameMode; spoken: string; pieces: [FactionColor, string][] }[] = [
-  {
-    mode: GAME_MODES.threeKingdoms,
-    spoken: '三個人玩',
-    pieces: [
-      ['green', '帥'],
-      ['red', '俥'],
-      ['black', '馬'],
-    ],
-  },
-  {
-    mode: GAME_MODES.classic,
-    spoken: '兩個人玩',
-    pieces: [
-      ['red', '帥'],
-      ['black', '將'],
-    ],
-  },
-];
+import { GAMES, HomeGame } from '../ui/games';
+import { COLORS, MAX_FONT_SCALE, ONE_LINE, SHORT_SCREEN } from '../ui/theme';
 
 interface HomeScreenProps {
-  onPlay: () => void;
-  onSetup: () => void;
+  games?: HomeGame[];
+  onContinue: () => void;
+  onOpen: (gameId: string) => void;
   onPastGames: () => void;
   onSettings: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
-  onPlay,
-  onSetup,
+  games = GAMES,
+  onContinue,
+  onOpen,
   onPastGames,
   onSettings,
 }) => {
-  const { currentMode, setMode, newMatch, match } = useGameStore();
-  const { opponent, level, teamsUp, cheats } = useGameStore();
+  const { others, match } = useGameStore();
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
-  const [askRestart, setAskRestart] = useState(false);
-  const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
-  const setup = describeSetup({
-    opponent,
-    level,
-    teamsUp: teamsUp && canTeamUp(currentMode, opponent),
-    cheats,
-  });
-
-  const start = () => {
-    newMatch();
-    onPlay();
-  };
+  const isOnly = games.length === 1;
+  const emblemSize = isOnly ? 156 : isShort ? 66 : 104;
 
   return (
     <View style={styles.screen}>
@@ -75,79 +41,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <IconButton icon="gear" label="設定" onPress={onSettings} />
       </View>
       <ScrollView contentContainerStyle={[styles.content, isShort && styles.shortContent]}>
-        <Text
-          {...ONE_LINE}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          accessibilityRole="header"
-          style={[styles.title, isShort && styles.shortTitle]}
-        >
-          三人成棋
-        </Text>
-
-        <View style={styles.modes}>
-          {MODES.map(({ mode, spoken, pieces }) => {
-            const isChosen = mode.id === currentMode.id;
-            return (
-              <Pressable
-                key={mode.id}
-                accessibilityRole="radio"
-                accessibilityLabel={`${mode.name}，${spoken}`}
-                accessibilityState={{ checked: isChosen }}
-                onPress={() => setMode(mode)}
-                style={[styles.mode, isChosen && styles.modeChosen]}
+        <AppTitle />
+        <View style={[styles.games, isShort && styles.shortGames]}>
+          {games.map(({ id, name, Emblem }) => (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              onPress={() => onOpen(id)}
+              style={({ pressed }) => [
+                styles.game,
+                isOnly && styles.onlyGame,
+                isShort && styles.shortGame,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View importantForAccessibility="no-hide-descendants">
+                <Emblem size={emblemSize} />
+              </View>
+              <Text
+                {...ONE_LINE}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                style={[styles.name, isOnly && styles.onlyName]}
               >
-                <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
-                  {pieces.map(([color, glyph]) => (
-                    <SampleDisc key={color} type="King" color={color} glyph={glyph} size={36} />
-                  ))}
-                </View>
-                <Text
-                  {...ONE_LINE}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  style={[styles.modeName, isChosen && styles.modeNameChosen]}
-                >
-                  {mode.name}
-                </Text>
-              </Pressable>
-            );
-          })}
+                {name}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`更改對局設定，現在是${setup}`}
-          onPress={onSetup}
-          style={({ pressed }) => [styles.setup, pressed && styles.pressed]}
-        >
-          <Text
-            {...ONE_LINE}
-            maxFontSizeMultiplier={MAX_READING_SCALE}
-            testID="setup"
-            style={styles.setupText}
-          >
-            {setup}
-          </Text>
-          <Icon name="next" size={20} color={COLORS.textMuted} />
-        </Pressable>
-
-        <View style={styles.actions}>
-          {canContinue && (
-            <Button
-              kind="primary"
-              label={match.mode.id === currentMode.id ? '繼續' : `繼續${match.mode.name}`}
-              onPress={onPlay}
-            />
-          )}
-          <Button
-            kind={canContinue ? 'quiet' : 'primary'}
-            label={canContinue ? '新的一局' : '開始'}
-            onPress={canContinue ? () => setAskRestart(true) : start}
-          />
-        </View>
+        {isUnfinished({ match }) && <Button kind="primary" label="繼續" onPress={onContinue} />}
       </ScrollView>
 
-      {askRestart && <RestartDialog onConfirm={start} onCancel={() => setAskRestart(false)} />}
-      {showRules && <RulesDialog mode={currentMode} onClose={() => setShowRules(false)} />}
+      {showRules && <RulesDialog mode={modeFor(others)} onClose={() => setShowRules(false)} />}
     </View>
   );
 };
@@ -166,43 +91,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingTop: 8,
     // Level with the middle of the whole screen, corner included
-    paddingBottom: 58,
-    gap: 22,
+    paddingBottom: 50,
+    gap: 28,
   },
-  shortContent: { paddingBottom: 16, gap: 14 },
-  title: {
-    marginBottom: 14,
-    // No letter spacing: Android versions differ in where they put the space at the ends, which
-    // moved the title off centre. Four characters fit a 320 dp wide phone at the largest size.
-    fontSize: 48,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    color: COLORS.text,
-  },
-  shortTitle: { marginBottom: 0, fontSize: 42 },
-  modes: { flexDirection: 'row', gap: 12 },
-  mode: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 16,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  modeChosen: { borderColor: COLORS.accent, backgroundColor: COLORS.surface },
-  pieces: { flexDirection: 'row', gap: 4, marginBottom: 10 },
-  modeName: { fontSize: 19, fontWeight: 'bold', color: COLORS.textMuted },
-  modeNameChosen: { color: COLORS.text },
-  setup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    gap: 4,
-    borderRadius: 12,
-  },
-  setupText: { flexShrink: 1, fontSize: 17, color: COLORS.text },
+  shortContent: { paddingBottom: 12, gap: 12 },
+  games: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 10 },
+  shortGames: { rowGap: 0 },
+  game: { width: '50%', alignItems: 'center', paddingVertical: 8, gap: 8, borderRadius: 16 },
+  onlyGame: { width: 200, paddingVertical: 14 },
+  shortGame: { paddingVertical: 5, gap: 4 },
   pressed: { backgroundColor: COLORS.pressed },
-  actions: { gap: 12 },
+  name: { fontSize: 19, fontWeight: 'bold', color: COLORS.text },
+  onlyName: { fontSize: 24 },
 });
