@@ -25,8 +25,11 @@ export interface GameResult {
  * app writes them to storage and sends them to other phones. Aim for a state under 4 KB.
  */
 export interface GameEngine<S, A> {
-  /** `playerCount` is one of the game's `playerCounts`; use `random` for every shuffle */
-  start(playerCount: number, random: () => number): S;
+  /**
+   * `playerCount` is one of the game's `playerCounts`; use `random` for every shuffle. `variant`
+   * is the id of one of its `variants`; without one, or with one it does not know, the first.
+   */
+  start(playerCount: number, random: () => number, variant?: string): S;
   /**
    * Everyone who may act now: usually one player, several where all prepare at once, such as
    * setting up hidden pieces. Empty only once there is a result.
@@ -122,6 +125,18 @@ export interface GameRules {
   details: string[];
 }
 
+/** One of the boards a game can be played on */
+export interface GameVariant {
+  /** Lower case, used in storage. Never changes once released. */
+  id: string;
+  /** One or two characters, such as 大 */
+  name: string;
+  /** What else is different, in a few characters, such as 10 顆 */
+  note: string;
+  /** The board at the start of a game, small enough to choose from */
+  Picture: React.FC<{ size: number }>;
+}
+
 export interface GameDefinition<S = unknown, A = unknown> {
   /** Lower case, used in storage. Never changes once released. */
   id: string;
@@ -129,6 +144,13 @@ export interface GameDefinition<S = unknown, A = unknown> {
   name: string;
   /** The usual number of players first; 3 is always among them */
   playerCounts: (2 | 3)[];
+  /**
+   * Boards to choose from on the page with the seats, the usual one first. Left out when there is
+   * only one. The state says which one it is played on.
+   */
+  variants?: GameVariant[];
+  /** Id of the variant a state is played on; needed together with `variants` */
+  variantOf?(state: S): string;
   /** Raise when saved states of older versions can no longer be read */
   version: number;
   /** People passing one phone must not see each other's side: the app covers it between turns */
@@ -149,7 +171,7 @@ export interface GameDefinition<S = unknown, A = unknown> {
   Emblem: React.FC<{ size: number }>;
   Board: React.FC<BoardProps<S, A>>;
   /** How to play. The app shows it as cards to swipe through, also before the first game. */
-  rules(playerCount: number): GameRules;
+  rules(playerCount: number, variant?: string): GameRules;
   /** Shown by a press on a player's card, such as what they took. Left out if there is no more. */
   PlayerDetail?: React.FC<{ state: S; player: number }>;
 }

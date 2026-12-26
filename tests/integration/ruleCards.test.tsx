@@ -15,10 +15,12 @@ type Element = ReturnType<typeof screen.getByText>;
 const ALL: [string, GameRules][] = [
   ...Object.entries(DARK_CHESS_RULES),
   ...BOARD_GAMES.flatMap(game =>
-    game.playerCounts.map((count): [string, GameRules] => [
-      `${game.id}, ${count}`,
-      game.rules(count),
-    ])
+    game.playerCounts.flatMap(count =>
+      (game.variants?.map(({ id }) => id) ?? ['']).map((board): [string, GameRules] => [
+        `${game.id}, ${count} ${board}`,
+        game.rules(count, board),
+      ])
+    )
   ),
 ];
 

@@ -7,11 +7,10 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '../../components/IconButton';
 import { Actor, Spot as Pixels, Stage } from '../../components/Stage';
 import { COLORS, FACTION_INK } from '../../ui/theme';
-import type { GameRules, PictureProps, RuleCard, SideColor } from '../types';
+import type { GameRules, PictureProps, SideColor } from '../types';
 import { Marble } from './Marble';
-import { PLACES, STAR_HEIGHT, STAR_WIDTH } from './drawing';
-import { MOVES_PER_PLAYER } from './engine';
-import { HOLES, SIDES } from './star';
+import { getDrawing } from './drawing';
+import { SIZES, Star, getStar } from './star';
 
 const ROW = Math.sqrt(3) / 2;
 const COLUMNS = 5;
@@ -119,32 +118,34 @@ const Holes: React.FC<PictureProps & Diagram> = ({
   );
 };
 
-/** All ten go to the corner on the other side, row by row */
-const Home: RuleCard['Picture'] = ({ height, isPlaying }) => {
-  const unit = (height - 8) / STAR_HEIGHT;
-  const side = SIDES[3][0];
+/** All of them go to the corner on the other side, row by row */
+const Home: React.FC<PictureProps & { star: Star }> = ({ star, height, isPlaying }) => {
+  const drawing = getDrawing(star);
+  const { places } = drawing;
+  const unit = (height - 8) / drawing.height;
+  const side = star.sides[3][0];
   const isGoal = new Set(side.goalHoles);
   const isStart = new Set(side.homeHoles);
-  const spotOf = (index: number): Pixels => [PLACES[index].x * unit, PLACES[index].y * unit];
+  const spotOf = (index: number): Pixels => [places[index].x * unit, places[index].y * unit];
   const marble = unit * 0.9;
   const arrow = unit * 5;
   // Whoever stands in front goes first, and all the way to the point
   const byHeight = (holes: readonly number[]) =>
-    [...holes].sort((a, b) => PLACES[a].y - PLACES[b].y || PLACES[a].x - PLACES[b].x);
+    [...holes].sort((a, b) => places[a].y - places[b].y || places[a].x - places[b].x);
   const [from, to] = [byHeight(side.homeHoles), byHeight(side.goalHoles)];
   const groupOf = (i: number) => Math.floor(i / 3.4);
   const moments = groupOf(from.length - 1) + 2;
 
   return (
     <Stage
-      width={STAR_WIDTH * unit}
-      height={STAR_HEIGHT * unit}
+      width={drawing.width * unit}
+      height={drawing.height * unit}
       moments={moments}
       rest={80}
-      still={2}
+      still={moments - 2}
       isPlaying={isPlaying}
     >
-      {HOLES.map(({ index }) => {
+      {star.holes.map(({ index }) => {
         const isRed = isGoal.has(index) || isStart.has(index);
         const size = unit * (isRed ? 0.6 : 0.4);
         return (
@@ -153,7 +154,7 @@ const Home: RuleCard['Picture'] = ({ height, isPlaying }) => {
           </Actor>
         );
       })}
-      <Actor at={[(STAR_WIDTH * unit) / 2, (STAR_HEIGHT * unit) / 2]} size={arrow}>
+      <Actor at={[(drawing.width * unit) / 2, (drawing.height * unit) / 2]} size={arrow}>
         <View style={styles.up}>
           <Icon name="down" size={arrow} color={COLORS.capture} />
         </View>
@@ -173,35 +174,44 @@ const Home: RuleCard['Picture'] = ({ height, isPlaying }) => {
   );
 };
 
-export const rules = (playerCount: number): GameRules => ({
-  cards: [
-    {
-      line: '走到旁邊的空洞',
-      spoken: '一次走一顆，走到旁邊的空洞',
-      Picture: size => <Holes {...size} {...STEP} />,
-    },
-    {
-      line: '隔一顆棋跳，能一直跳',
-      spoken: '隔壁有棋，後面是空的，就能跳過去；跳完還能跳就可以繼續',
-      Picture: size => <Holes {...size} {...JUMPS} />,
-    },
-    {
-      line: '十顆先全到對面就贏',
-      spoken: '十顆棋先全部走到對面的角就贏',
-      Picture: Home,
-    },
-  ],
-  details: [
-    '誰的棋都能跳過，不會被吃',
-    '對面的角圈著你的顏色',
-    '到家的棋不能再出來',
-    '別人的角可以跳過，不能停',
-    ...(playerCount === 2 ? ['對手不肯走：角填滿，你過半也算'] : []),
-    `每人 ${MOVES_PER_PLAYER} 步後比到家棋數`,
-    '一樣多就比誰離得近',
-    '誰先走用抽的',
-  ],
-});
+/** Numbers of pieces, in words */
+const COUNTS: Record<number, string> = { 6: '六', 10: '十' };
+
+export function rules(playerCount: number, variant?: string): GameRules {
+  const star = getStar(SIZES.find(size => size === variant) ?? SIZES[0]);
+  const count = COUNTS[star.piecesPerPlayer];
+  // Where somebody else starts in a goal, they might never leave it
+  const canBeBlocked = playerCount === 2 || star.size === 'small';
+  return {
+    cards: [
+      {
+        line: '走到旁邊的空洞',
+        spoken: '一次走一顆，走到旁邊的空洞',
+        Picture: size => <Holes {...size} {...STEP} />,
+      },
+      {
+        line: '隔一顆棋跳，能一直跳',
+        spoken: '隔壁有棋，後面是空的，就能跳過去；跳完還能跳就可以繼續',
+        Picture: size => <Holes {...size} {...JUMPS} />,
+      },
+      {
+        line: `${count}顆先全到對面就贏`,
+        spoken: `${count}顆棋先全部走到對面的角就贏`,
+        Picture: size => <Home {...size} star={star} />,
+      },
+    ],
+    details: [
+      '誰的棋都能跳過，不會被吃',
+      '對面的角圈著你的顏色',
+      '到家的棋不能再出來',
+      '別人的角可以跳過，不能停',
+      ...(canBeBlocked ? ['對手不肯走：角填滿，你過半也算'] : []),
+      `每人 ${star.movesPerPlayer} 步後比到家棋數`,
+      '一樣多就比誰離得近',
+      '誰先走用抽的',
+    ],
+  };
+}
 
 const styles = StyleSheet.create({
   board: { borderRadius: 6, backgroundColor: COLORS.board },

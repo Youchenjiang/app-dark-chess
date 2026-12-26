@@ -14,6 +14,7 @@ import {
   findPersonToAct,
   findUndoStep,
   seatsAtTable,
+  variantAtTable,
   playToText,
   summarizePlay,
   textToPlay,
@@ -58,6 +59,9 @@ interface BoardGamesState {
   /** The seats to the left and right of the person, by game */
   others: Record<string, Seat[]>;
   setOther: (gameId: string, index: number, seat: Seat) => void;
+  /** Id of the chosen board, by game; left out until somebody chooses */
+  variants: Record<string, string>;
+  setVariant: (gameId: string, variant: string) => void;
   records: Record<string, PlayRecord>;
   /** The latest decided games, newest first */
   pastPlays: PastPlay[];
@@ -74,7 +78,7 @@ interface BoardGamesState {
 
   /** Start a game with whoever sits at its table */
   start: (gameId: string) => void;
-  /** Start again with the same players as the latest game */
+  /** Start again with the same players and board as the latest game */
   rematch: (gameId: string) => void;
   act: (gameId: string, player: number, action: unknown) => void;
   playComputerTurn: (gameId: string) => void;
@@ -102,8 +106,8 @@ let lastPlayId = 0;
 
 export const useBoardGames = create<BoardGamesState>((set, get) => {
   const saveShared = () => {
-    const { others, records, pastPlays, lastGameId } = get();
-    remember(SHARED_KEY, JSON.stringify({ others, records, pastPlays, lastGameId }));
+    const { others, variants, records, pastPlays, lastGameId } = get();
+    remember(SHARED_KEY, JSON.stringify({ others, variants, records, pastPlays, lastGameId }));
   };
 
   const update = (game: AnyGame, play: Play) => {
@@ -141,12 +145,12 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     saveShared();
   };
 
-  const begin = (game: AnyGame, seats: Player[]) => {
+  const begin = (game: AnyGame, seats: Player[], variant?: string) => {
     // Decided for whoever was knocked out and did not watch the rest
     const last = get().plays[game.id];
     if (last && !game.engine.result(last.state) && areAllOut(game, last)) keep(game, last);
     lastPlayId += 1;
-    const state = game.engine.start(seats.length, Math.random);
+    const state = game.engine.start(seats.length, Math.random, variant);
     update(game, { id: lastPlayId, gameId: game.id, seats, state, steps: [] });
   };
 
@@ -159,6 +163,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
 
   return {
     others: {},
+    variants: {},
     records: {},
     pastPlays: [],
     plays: {},
@@ -181,13 +186,19 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       saveShared();
     },
 
+    setVariant: (gameId, variant) => {
+      set({ variants: { ...get().variants, [gameId]: variant } });
+      saveShared();
+    },
+
     start: gameId => {
       const game = findGame(gameId);
       if (!game) return;
       const others = seatsAtTable(game, get().others[gameId]);
-      begin(game, playersAt(others));
+      begin(game, playersAt(others), variantAtTable(game, get().variants[gameId]));
     },
-    rematch: gameId => withPlay(gameId, (game, { seats }) => begin(game, seats)),
+    rematch: gameId =>
+      withPlay(gameId, (game, { seats, state }) => begin(game, seats, game.variantOf?.(state))),
 
     act: (gameId, player, action) =>
       withPlay(gameId, (game, play) => {
@@ -263,6 +274,8 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
         const pastPlays: PastPlay[] = Array.isArray(shared.pastPlays) ? shared.pastPlays : [];
         set({
           others: Object.fromEntries(others),
+          // One that is unknown by now gives way to the usual board
+          variants: shared.variants ?? {},
           records: shared.records ?? {},
           lastGameId: typeof shared.lastGameId === 'string' ? shared.lastGameId : null,
           // Games this version does not know, or whose old positions it cannot show, are left out

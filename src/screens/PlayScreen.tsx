@@ -293,6 +293,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         <GameRulesDialog
           game={game}
           playerCount={seats.length}
+          variant={game.variantOf?.(state)}
           closeLabel="開始玩"
           onClose={() => markIntroduced(gameId)}
         />
@@ -311,6 +312,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         <GameRulesDialog
           game={game}
           playerCount={seats.length}
+          variant={game.variantOf?.(state)}
           onClose={() => setShowRules(false)}
         />
       )}

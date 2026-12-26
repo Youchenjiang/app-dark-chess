@@ -7,10 +7,11 @@ import { StyleSheet, Text } from 'react-native';
 import type { AnyGame } from '../games';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
+import { PlayMoreDialog } from '../components/PlayMoreDialog';
 import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { NO_RECORD, isPlayUnfinished, playRecordKey, useBoardGames } from '../store/boardGames';
-import { seatsAtTable } from '../store/play';
+import { seatsAtTable, variantAtTable } from '../store/play';
 import { isSolo, playersAt } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
@@ -23,9 +24,19 @@ interface PlayTableScreenProps {
 
 export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, onPlay }) => {
   const { others: allOthers, setOther, plays, records, start } = useBoardGames();
-  const [showRecord, setShowRecord] = useState(false);
+  const { variants, setVariant } = useBoardGames();
+  const [showCorner, setShowCorner] = useState(false);
   const others = seatsAtTable(game, allOthers[game.id]);
-  const closeRecord = () => setShowRecord(false);
+  const play = plays[game.id];
+  const variant = variantAtTable(game, variants[game.id]);
+  // A game from before the usual board was another one is not a changed choice
+  const isOtherBoard = !!play && !!variants[game.id] && game.variantOf?.(play.state) !== variant;
+  const isChanged = !!play && (play.seats.join() !== playersAt(others).join() || isOtherBoard);
+  const record = isSolo(others)
+    ? describeRecord(records[playRecordKey(game.id, others)] ?? NO_RECORD)
+    : undefined;
+  const cornerText = variant ? '更多' : record ? '戰績' : null;
+  const closeCorner = () => setShowCorner(false);
 
   return (
     <>
@@ -36,14 +47,14 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, 
         onChange={(index, seat) => setOther(game.id, index, seat)}
         onHome={onHome}
         corner={
-          isSolo(others)
-            ? { text: '戰績', spoken: '戰績', onPress: () => setShowRecord(true) }
+          cornerText
+            ? { text: cornerText, spoken: cornerText, onPress: () => setShowCorner(true) }
             : undefined
         }
       >
         <StartButtons
-          isUnfinished={isPlayUnfinished(plays[game.id])}
-          isChanged={plays[game.id]?.seats.join() !== playersAt(others).join()}
+          isUnfinished={isPlayUnfinished(play)}
+          isChanged={isChanged}
           onStart={() => {
             start(game.id);
             onPlay();
@@ -51,14 +62,23 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, 
           onContinue={onPlay}
         />
       </SeatsLayout>
-      {showRecord && (
+      {showCorner && game.variants && variant && (
+        <PlayMoreDialog
+          variants={game.variants}
+          variant={variant}
+          onChoose={id => setVariant(game.id, id)}
+          record={record}
+          onClose={closeCorner}
+        />
+      )}
+      {showCorner && !variant && (
         <Dialog
           title="戰績"
-          onClose={closeRecord}
-          footer={<Button kind="primary" label="知道了" onPress={closeRecord} />}
+          onClose={closeCorner}
+          footer={<Button kind="primary" label="知道了" onPress={closeCorner} />}
         >
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.record}>
-            {describeRecord(records[playRecordKey(game.id, others)] ?? NO_RECORD)}
+            {record}
           </Text>
         </Dialog>
       )}

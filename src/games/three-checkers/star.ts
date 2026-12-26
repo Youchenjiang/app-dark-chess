@@ -1,5 +1,5 @@
 /**
- * The star: 121 holes in a six-pointed star, with a corner of ten holes at each point
+ * The star: a hexagon in the middle that everybody shares, with a corner at each of its six sides
  * Pure TypeScript - NO React dependencies
  *
  * Holes use cube coordinates (x + y + z = 0), where one step changes two of them by one.
@@ -10,17 +10,65 @@ export interface Hole {
   x: number;
   y: number;
   z: number;
-  /** Corner this hole belongs to, null in the middle of the board */
+  /** Corner this hole belongs to alone, null in the middle of the board */
   corner: Corner | null;
 }
 
 /** Clockwise as drawn, from the corner nearest to whoever holds the phone */
 export type Corner = 'bottom' | 'bottom-left' | 'top-left' | 'top' | 'top-right' | 'bottom-right';
 
-/** The middle reaches this far along each axis; corners go beyond it */
-const MIDDLE = 4;
-const TIP = 8;
-export const PIECES_PER_PLAYER = 10;
+export type PlayerCount = 2 | 3;
+
+/** Written into saved games, so none of them ever changes its name or its shape */
+export type Size = 'small' | 'six' | 'standard' | 'large';
+export const SIZES: readonly Size[] = ['small', 'six', 'standard', 'large'];
+
+interface Shape {
+  /** The middle reaches this far along each axis; the points of the star reach twice as far */
+  middle: number;
+  /** Rows of pieces, counted from the point: four are ten pieces, three are six */
+  rows: number;
+  /** Moves in a game before it is stopped and counted, far more than one ever needs */
+  movesPerPlayer: number;
+}
+
+const SHAPES: Record<Size, Shape> = {
+  // The front row stands on the edge of the middle
+  small: { middle: 3, rows: 4, movesPerPlayer: 100 },
+  six: { middle: 3, rows: 3, movesPerPlayer: 100 },
+  standard: { middle: 4, rows: 4, movesPerPlayer: 100 },
+  // A free row lies between the pieces and the middle
+  large: { middle: 5, rows: 4, movesPerPlayer: 150 },
+};
+
+export interface Side {
+  home: Corner;
+  goal: Corner;
+  homeHoles: readonly number[];
+  goalHoles: readonly number[];
+  /** The hole at the very point of the goal */
+  goalTip: number;
+  /** For each hole, whether it is in the goal */
+  isGoal: readonly boolean[];
+  /**
+   * For each hole, whether this player's pieces may end a move in it. Corners and goals of others
+   * may be crossed, not used as a resting place.
+   */
+  isOpen: readonly boolean[];
+}
+
+export interface Star extends Shape {
+  size: Size;
+  piecesPerPlayer: number;
+  /** Every hole, row by row from the top, left to right */
+  holes: readonly Hole[];
+  /** For each hole, its neighbour in each of the six directions; null past the edge */
+  neighbours: readonly (readonly (number | null)[])[];
+  /** Corners of each player, by number of players */
+  sides: Record<PlayerCount, readonly Side[]>;
+  /** Steps between two holes on an empty board */
+  distance: (from: number, to: number) => number;
+}
 
 const STEPS = [
   [1, 0, -1],
@@ -31,46 +79,16 @@ const STEPS = [
   [1, -1, 0],
 ] as const;
 
-function cornerAt(x: number, y: number, z: number): Corner | null {
-  if (y > MIDDLE) return 'bottom';
-  if (x < -MIDDLE) return 'bottom-left';
-  if (z > MIDDLE) return 'top-left';
-  if (y < -MIDDLE) return 'top';
-  if (x > MIDDLE) return 'top-right';
-  if (z < -MIDDLE) return 'bottom-right';
-  return null;
-}
-
-/** Every hole, row by row from the top, left to right */
-export const HOLES: readonly Hole[] = (() => {
-  const holes: Hole[] = [];
-  for (let y = -TIP; y <= TIP; y++) {
-    for (let x = -TIP; x <= TIP; x++) {
-      const z = -x - y;
-      // Two big triangles, one pointing each way, make the star
-      const isInUpper = Math.min(x, y, z) >= -MIDDLE;
-      const isInLower = Math.max(x, y, z) <= MIDDLE;
-      if (isInUpper || isInLower) {
-        holes.push({ index: holes.length, x, y, z, corner: cornerAt(x, y, z) });
-      }
-    }
-  }
-  return holes;
-})();
-
-const indexByPlace = new Map(HOLES.map(({ x, y, index }) => [`${x},${y}`, index]));
-
-/** For each hole, its neighbour in each of the six directions; null past the edge */
-export const NEIGHBOURS: readonly (readonly (number | null)[])[] = HOLES.map(({ x, y }) =>
-  STEPS.map(([dx, dy]) => indexByPlace.get(`${x + dx},${y + dy}`) ?? null)
-);
-
-/** Steps between two holes on an empty board */
-export function distance(from: number, to: number): number {
-  const a = HOLES[from];
-  const b = HOLES[to];
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
-}
+/** Which axis a corner lies along, and at which end of it */
+const AXES: Record<Corner, readonly ['x' | 'y' | 'z', 1 | -1]> = {
+  bottom: ['y', 1],
+  'bottom-left': ['x', -1],
+  'top-left': ['z', 1],
+  top: ['y', -1],
+  'top-right': ['x', 1],
+  'bottom-right': ['z', -1],
+};
+const CORNERS = Object.keys(AXES) as Corner[];
 
 const OPPOSITE: Record<Corner, Corner> = {
   bottom: 'top',
@@ -81,34 +99,82 @@ const OPPOSITE: Record<Corner, Corner> = {
   'bottom-right': 'top-left',
 };
 
-export type PlayerCount = 2 | 3;
-
-/** Where each player starts, clockwise. Three players sit at every other corner, so each goal is empty. */
+/** Where each player starts, clockwise. Three sit at every other corner, so each goal is free. */
 const HOMES: Record<PlayerCount, readonly Corner[]> = {
   2: ['bottom', 'top'],
   3: ['bottom', 'top-left', 'top-right'],
 };
 
-export interface Side {
-  home: Corner;
-  goal: Corner;
-  homeHoles: readonly number[];
-  goalHoles: readonly number[];
-  /** The hole at the very point of the goal */
-  goalTip: number;
+function createStar(size: Size): Star {
+  const shape = SHAPES[size];
+  const { middle, rows } = shape;
+  const tip = middle * 2;
+
+  const holes: Hole[] = [];
+  for (let y = -tip; y <= tip; y++) {
+    for (let x = -tip; x <= tip; x++) {
+      const place = { x, y, z: -x - y };
+      // Two big triangles, one pointing each way, make the star
+      const isInUpper = Math.min(place.x, place.y, place.z) >= -middle;
+      const isInLower = Math.max(place.x, place.y, place.z) <= middle;
+      if (isInUpper || isInLower) {
+        const corner = CORNERS.find(c => place[AXES[c][0]] * AXES[c][1] > middle) ?? null;
+        holes.push({ index: holes.length, ...place, corner });
+      }
+    }
+  }
+
+  const indexByPlace = new Map(holes.map(({ x, y, index }) => [`${x},${y}`, index]));
+  const neighbours = holes.map(({ x, y }) =>
+    STEPS.map(([dx, dy]) => indexByPlace.get(`${x + dx},${y + dy}`) ?? null)
+  );
+  const distance = (from: number, to: number) => {
+    const [a, b] = [holes[from], holes[to]];
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
+  };
+
+  const describeSides = (homes: readonly Corner[]): Side[] =>
+    homes.map(home =>
+      describeSide(
+        home,
+        homes.map(other => OPPOSITE[other])
+      )
+    );
+  const describeSide = (home: Corner, goals: Corner[]): Side => {
+    const tipOf = (corner: Corner) => {
+      const [axis, end] = AXES[corner];
+      return holes.find(hole => hole[axis] === end * tip)!.index;
+    };
+    const rowsFrom = (point: number) =>
+      holes.filter(({ index }) => distance(index, point) < rows).map(({ index }) => index);
+    const goal = OPPOSITE[home];
+    const goalTip = tipOf(goal);
+    const homeHoles = rowsFrom(tipOf(home));
+    const goalHoles = rowsFrom(goalTip);
+    const goalsOfOthers = goals
+      .filter(other => other !== goal)
+      .map(other => rowsFrom(tipOf(other)));
+    const isOpen = holes.map(({ index, corner }) => {
+      if (corner !== null) return corner === home || corner === goal;
+      const isOwn = homeHoles.includes(index) || goalHoles.includes(index);
+      return isOwn || !goalsOfOthers.some(other => other.includes(index));
+    });
+    const isGoal = holes.map(({ index }) => goalHoles.includes(index));
+    return { home, goal, homeHoles, goalHoles, goalTip, isGoal, isOpen };
+  };
+
+  return {
+    ...shape,
+    size,
+    piecesPerPlayer: (rows * (rows + 1)) / 2,
+    holes,
+    neighbours,
+    sides: { 2: describeSides(HOMES[2]), 3: describeSides(HOMES[3]) },
+    distance,
+  };
 }
 
-const holesOf = (corner: Corner) => HOLES.filter(h => h.corner === corner).map(h => h.index);
+const stars: Partial<Record<Size, Star>> = {};
 
-function describeSide(home: Corner): Side {
-  const goal = OPPOSITE[home];
-  const goalHoles = holesOf(goal);
-  const goalTip = goalHoles.find(i => NEIGHBOURS[i].filter(n => n !== null).length === 2)!;
-  return { home, goal, homeHoles: holesOf(home), goalHoles, goalTip };
-}
-
-/** Corners of each player, by number of players */
-export const SIDES: Record<PlayerCount, readonly Side[]> = {
-  2: HOMES[2].map(describeSide),
-  3: HOMES[3].map(describeSide),
-};
+/** The star of a size, worked out once */
+export const getStar = (size: Size): Star => (stars[size] ??= createStar(size));

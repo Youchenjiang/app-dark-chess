@@ -2,12 +2,14 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/three-checkers';
-import { PLACES } from '../../../src/games/three-checkers/drawing';
+import { getDrawing } from '../../../src/games/three-checkers/drawing';
 import { Move, State, findStops } from '../../../src/games/three-checkers/engine';
-import { HOLES, SIDES } from '../../../src/games/three-checkers/star';
+import { SIZES, getStar } from '../../../src/games/three-checkers/star';
 import { checkGame, createRandom } from '../checkGame';
 
 const { engine, Board, Emblem } = game;
+const { holes: HOLES, sides: SIDES } = getStar('standard');
+const PLACES = getDrawing(getStar('standard')).places;
 const HIDDEN = { includeHiddenElements: true };
 /** Wide enough for 20 dp between holes */
 const UNIT = 20;
@@ -16,6 +18,7 @@ const SIZE = { width: 13 * UNIT + 14, height: 600 };
 const at = (row: number, place: number) => HOLES.filter(hole => hole.y === row - 8)[place].index;
 const only = (pieces: Record<number, number>, changes: Partial<State> = {}): State => ({
   playerCount: 3,
+  size: 'standard',
   pieces: HOLES.map(({ index }) => pieces[index] ?? null),
   turn: 0,
   movesLeft: 200,
@@ -59,10 +62,10 @@ const isPickedUp = () => screen.queryByTestId('picked-up') !== null;
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-describe('跳棋', () => checkGame(game, { games: 12, mostTurns: 300 }));
+describe('跳棋', () => checkGame(game, { games: 4, mostTurns: 450 }));
 
 describe('board of 跳棋', () => {
-  const start = engine.start(3, () => 0);
+  const start = engine.start(3, () => 0, 'standard');
   const middle = at(8, 4);
 
   it('should name every hole, with whose piece and whose goal it is', () => {
@@ -74,12 +77,30 @@ describe('board of 跳棋', () => {
     expect(screen.getByLabelText('第9排第5個，空位')).toBeTruthy();
   });
 
+  it('should play a game from before there was a choice on the board it began on', () => {
+    const old = { ...start };
+    delete old.size;
+    show(old);
+    expect(screen.getAllByRole('button')).toHaveLength(121);
+    expect(game.variantOf!(old)).toBe('standard');
+    expect(engine.legalActions(old, 0)).toEqual(engine.legalActions(start, 0));
+  });
+
+  it('should colour a goal also where somebody else still stands in it', () => {
+    show(engine.start(3, () => 0));
+    expect(screen.getAllByRole('button')).toHaveLength(73);
+    expect(screen.getByLabelText('第4排第4個，綠棋，紅方終點')).toBeTruthy();
+    expect(screen.getByLabelText('第4排第5個，空位，紅方終點')).toBeTruthy();
+    expect(screen.getByLabelText('第10排第4個，紅棋，黑方終點')).toBeTruthy();
+  });
+
   it('should give two players red and black', () => {
-    show(engine.start(2, () => 0));
+    show(engine.start(2, () => 0, 'standard'));
     expect(screen.getByLabelText('第1排第1個，黑棋，紅方終點')).toBeTruthy();
   });
 
-  it('should stay inside its space on every size of screen', () => {
+  it.each(SIZES)('should stay inside its space on every screen, on the %s board', board => {
+    const start = engine.start(3, () => 0, board);
     [
       [300, 330],
       [340, 560],
@@ -279,10 +300,20 @@ describe('words and pictures of 跳棋', () => {
     expect(say(at(4, 4), at(3, 0))).toBe('一顆到家');
   });
 
-  it('should tell how two people end a game only when there are two', () => {
-    const about = (count: number) => game.rules(count).details.filter(line => /不肯走/.test(line));
-    expect(about(2)).toHaveLength(1);
-    expect(about(3)).toHaveLength(0);
+  it('should tell how a full corner counts where somebody else may stand in it', () => {
+    const about = (count: number, board?: string) =>
+      game.rules(count, board).details.filter(line => /不肯走/.test(line)).length;
+    expect([about(3), about(3, 'six'), about(3, 'standard'), about(3, 'large')]).toEqual([
+      1, 0, 0, 0,
+    ]);
+    SIZES.forEach(board => expect(about(2, board)).toBe(1));
+  });
+
+  it('should tell how many pieces have to get home', () => {
+    const line = (board?: string) => game.rules(3, board).cards[2].line;
+    expect(line()).toBe('十顆先全到對面就贏');
+    expect(line('six')).toBe('六顆先全到對面就贏');
+    expect(game.rules(3, 'large').details).toContain('每人 150 步後比到家棋數');
   });
 
   it('should draw its emblem inside the given size', () => {

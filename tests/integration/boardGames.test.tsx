@@ -31,6 +31,7 @@ beforeEach(() => {
   useGameStore.setState({ introducedModeIds: ['secrets', 'three-checkers'], match: null });
   useBoardGames.setState({
     others: {},
+    variants: {},
     records: {},
     pastPlays: [],
     plays: {},
@@ -218,5 +219,40 @@ describe('A game with secrets', () => {
     press('猜數');
     press('戰績');
     expect(screen.getByText('1 勝 0 敗 0 和')).toBeTruthy();
+  });
+
+  it('should let one choose the board of 跳棋, which counts as another game', async () => {
+    await openTable('跳棋', ['normal', 'friend']);
+    press('開始');
+    const cells = () => screen.getAllByTestId(/^cell-/).length;
+    expect(cells()).toBe(73);
+    const { state, seats } = useBoardGames.getState().plays['three-checkers'];
+    const game = findGame('three-checkers')!;
+    const [player] = game.engine.playersToAct(state);
+    expect(seats).toHaveLength(3);
+    act(() => {
+      const [action] = game.engine.legalActions(state, player);
+      useBoardGames.getState().act(game.id, player, action);
+    });
+    pressIcon('選單');
+    press('跳棋');
+    expect(startButtons()).toEqual(['繼續', '新的一局']);
+
+    press('更多');
+    expect(screen.queryByTestId('record')).toBeNull(); // Not alone against computers
+    const boards = screen.getAllByRole('radio');
+    expect(boards.map(b => b.props.accessibilityLabel)).toEqual([
+      '棋盤小，10 顆',
+      '棋盤小，6 顆',
+      '棋盤標準，10 顆',
+      '棋盤大，10 顆',
+    ]);
+    expect(boards[0].props.accessibilityState).toEqual({ checked: true });
+    fireEvent.press(screen.getByTestId('variant-standard'));
+    press('完成');
+    expect(startButtons()).toEqual(['新的一局', '繼續']);
+    press('新的一局');
+    press('重新開始');
+    expect(cells()).toBe(121);
   });
 });

@@ -4,10 +4,12 @@
  */
 
 import type { GameEngine, GameResult } from '../types';
-import { HOLES, NEIGHBOURS, PIECES_PER_PLAYER, PlayerCount, SIDES, Side, distance } from './star';
+import { PlayerCount, SIZES, Side, Size, Star, getStar } from './star';
 
 export interface State {
   playerCount: PlayerCount;
+  /** Which board it is played on; left out of games from before there was a choice */
+  size?: Size;
   /** Player whose piece is in each hole, null for an empty hole */
   pieces: (number | null)[];
   /** Player to move; of no meaning once the game has ended */
@@ -21,26 +23,17 @@ export interface Move {
   to: number;
 }
 
-type Position = Pick<State, 'playerCount' | 'pieces'>;
-
-/** A usual game takes 30 to 50; this only stops games that go nowhere */
-export const MOVES_PER_PLAYER = 100;
-/** With this many of their own in a full corner, a player is home whoever else sits in it */
-const ENOUGH_IN_GOAL = PIECES_PER_PLAYER / 2 + 1;
+export type Position = Pick<State, 'playerCount' | 'size' | 'pieces'>;
 
 const END_REASONS = { home: '全部到家', counted: '步數到了，比誰走得遠' };
 
-export const sideOf = ({ playerCount }: Position, player: number): Side =>
-  SIDES[playerCount][player];
+/** The board of a position. The only one there was at first is the standard one. */
+export const starOf = ({ size = 'standard' }: Pick<State, 'size'>): Star => getStar(size);
 
-/** Whether a player's piece may end its move in a hole, given where it started */
-function mayStop(side: Side, from: number, to: number): boolean {
-  const { corner } = HOLES[to];
-  // Once in the goal a piece stays there
-  if (HOLES[from].corner === side.goal) return corner === side.goal;
-  // Other corners may be crossed, not used as a resting place
-  return corner === null || corner === side.goal || corner === side.home;
-}
+const sidesOf = (position: Position): readonly Side[] =>
+  starOf(position).sides[position.playerCount];
+
+export const sideOf = (position: Position, player: number): Side => sidesOf(position)[player];
 
 /**
  * Every hole the piece in a hole can end in: one step away, or jumps in a row, each over one
@@ -49,30 +42,33 @@ function mayStop(side: Side, from: number, to: number): boolean {
  */
 function explore(position: Position, from: number): { stops: number[]; cameFrom: number[] } {
   const { pieces } = position;
-  const side = sideOf(position, pieces[from]!);
+  const { neighbours } = starOf(position);
+  const { isGoal, isOpen } = sideOf(position, pieces[from]!);
+  // Once in the goal a piece stays there
+  const mayStop = isGoal[from] ? isGoal : isOpen;
   const stops: number[] = [];
   const cameFrom: number[] = [];
   cameFrom[from] = from;
 
   const jumped = [from];
   for (const at of jumped) {
-    const around = NEIGHBOURS[at];
+    const around = neighbours[at];
     for (let direction = 0; direction < around.length; direction++) {
       const over = around[direction];
       // The hole it left is empty by now, so there is nothing to jump over
       if (over === null || over === from || pieces[over] === null) continue;
-      const landing = NEIGHBOURS[over][direction];
+      const landing = neighbours[over][direction];
       if (landing === null || pieces[landing] !== null) continue;
       if (cameFrom[landing] !== undefined) continue;
       cameFrom[landing] = at;
       jumped.push(landing);
-      if (mayStop(side, from, landing)) stops.push(landing);
+      if (mayStop[landing]) stops.push(landing);
     }
   }
 
   // Jumps never lead to a hole next to the first one, so no hole comes up twice
-  for (const next of NEIGHBOURS[from]) {
-    if (next !== null && pieces[next] === null && mayStop(side, from, next)) stops.push(next);
+  for (const next of neighbours[from]) {
+    if (next !== null && pieces[next] === null && mayStop[next]) stops.push(next);
   }
   return { stops, cameFrom };
 }
@@ -82,11 +78,11 @@ export function findStops(position: Position, from: number): number[] {
 }
 
 /** The way a move went, worked out from the position after it */
-export function findPathOf({ playerCount, pieces }: Position, { from, to }: Move): number[] {
-  const before = [...pieces];
-  before[from] = pieces[to];
+export function findPathOf(position: Position, { from, to }: Move): number[] {
+  const before = [...position.pieces];
+  before[from] = position.pieces[to];
   before[to] = null;
-  const { cameFrom } = explore({ playerCount, pieces: before }, from);
+  const { cameFrom } = explore({ ...position, pieces: before }, from);
   if (cameFrom[to] === undefined) return [from, to]; // A step
   const path = [to];
   while (path[0] !== from) path.unshift(cameFrom[path[0]]);
@@ -105,11 +101,11 @@ export function countInGoal(position: Position, player: number): number {
 
 /**
  * Home once the goal is full. With two players the goal is where the other one started, and
- * pieces that never leave it cannot spoil the game: more than half of the corner is enough.
+ * pieces that never leave it cannot spoil the game: having more than half there is enough.
  */
 export function isHome(position: Position, player: number): boolean {
   return (
-    countInGoal(position, player) >= ENOUGH_IN_GOAL &&
+    countInGoal(position, player) > starOf(position).piecesPerPlayer / 2 &&
     sideOf(position, player).goalHoles.every(hole => position.pieces[hole] !== null)
   );
 }
@@ -117,13 +113,14 @@ export function isHome(position: Position, player: number): boolean {
 /** Steps a player's pieces are from the point of the goal, all together */
 export function countSteps(position: Position, player: number): number {
   const { goalTip } = sideOf(position, player);
+  const { distance } = starOf(position);
   return position.pieces.reduce<number>(
     (sum, owner, hole) => (owner === player ? sum + distance(hole, goalTip) : sum),
     0
   );
 }
 
-const playersOf = ({ playerCount }: Position) => SIDES[playerCount].map((_, player) => player);
+const playersOf = (position: Position) => sidesOf(position).map((_, player) => player);
 
 /** Most pieces home, then fewest steps to go; null when the best are level */
 function findFurthest(position: Position): number | null {
@@ -156,15 +153,17 @@ function passTurn(state: State): State {
 }
 
 export const engine: GameEngine<State, Move> = {
-  start(playerCount, random) {
+  start(playerCount, random, variant) {
     const count = playerCount as PlayerCount;
-    const pieces: State['pieces'] = HOLES.map(() => null);
-    SIDES[count].forEach(({ homeHoles }, player) => {
+    const star = getStar(SIZES.find(size => size === variant) ?? SIZES[0]);
+    const pieces: State['pieces'] = star.holes.map(() => null);
+    star.sides[count].forEach(({ homeHoles }, player) => {
       for (const hole of homeHoles) pieces[hole] = player;
     });
     // Going first helps a little in a race, so chance decides who does
     const turn = Math.floor(random() * count);
-    return { playerCount: count, pieces, turn, movesLeft: MOVES_PER_PLAYER * count };
+    const movesLeft = star.movesPerPlayer * count;
+    return { playerCount: count, size: star.size, pieces, turn, movesLeft };
   },
 
   playersToAct: state => (result(state) ? [] : [state.turn]),

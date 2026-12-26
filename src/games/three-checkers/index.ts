@@ -6,15 +6,17 @@ import type { GameDefinition } from '../types';
 import { Board } from './Board';
 import { chooseAction } from './computer';
 import { Emblem } from './Emblem';
-import { Move, State, countInGoal, engine, findPathOf, sideOf } from './engine';
+import { Move, State, countInGoal, engine, findPathOf, sideOf, starOf } from './engine';
 import { rules } from './ruleCards';
+import { variants } from './variants';
 import { SIDE_COLORS } from './sides';
-import { HOLES, distance } from './star';
 
 const game: GameDefinition<State, Move> = {
   id: 'three-checkers',
   name: '跳棋',
   playerCounts: [3, 2],
+  variants,
+  variantOf: state => starOf(state).size,
   version: 1,
   hasSecrets: false,
 
@@ -37,9 +39,9 @@ const game: GameDefinition<State, Move> = {
 export default game;
 
 function describeMove(before: State, player: number, { from, to }: Move): string {
-  const { goal } = sideOf(before, player);
-  if (HOLES[to].corner === goal && HOLES[from].corner !== goal) return '一顆到家';
-  if (distance(from, to) === 1) return '走一步';
+  const { goalHoles } = sideOf(before, player);
+  if (goalHoles.includes(to) && !goalHoles.includes(from)) return '一顆到家';
+  if (starOf(before).distance(from, to) === 1) return '走一步';
   const pieces = [...before.pieces];
   pieces[from] = null;
   pieces[to] = player;

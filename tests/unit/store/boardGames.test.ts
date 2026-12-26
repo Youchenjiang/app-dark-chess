@@ -28,6 +28,7 @@ const pasts = () => [...storage.keys()].filter(key => key.startsWith('@tricrown:
 const forget = () =>
   useBoardGames.setState({
     others: {},
+    variants: {},
     records: {},
     pastPlays: [],
     plays: {},
@@ -283,4 +284,35 @@ it('should write a whole game of 跳棋 in little room, and read it back exactly
   expect(text.length / steps.length).toBeLessThan(200);
   expect(textToPlay(game, text, 4)).toEqual(whole);
   expect(textToPlay({ ...game, version: 2 }, text, 4)).toBeNull();
+});
+
+describe('Boards to choose from', () => {
+  const CHECKERS = 'three-checkers';
+  const boardOf = () => (store().plays[CHECKERS].state as { size: string }).size;
+
+  it('should start on the usual board, then on the chosen one, and remember it', async () => {
+    store().start(CHECKERS);
+    expect(boardOf()).toBe('small');
+    store().setVariant(CHECKERS, 'large');
+    expect(boardOf()).toBe('small'); // The game being played keeps its board
+    store().rematch(CHECKERS);
+    expect(boardOf()).toBe('small');
+    store().start(CHECKERS);
+    expect(boardOf()).toBe('large');
+
+    await flush();
+    forget();
+    await store().restore();
+    expect(store().variants).toEqual({ [CHECKERS]: 'large' });
+    expect(boardOf()).toBe('large');
+  });
+
+  it('should start on the usual board when the chosen one is unknown', () => {
+    store().setVariant(CHECKERS, 'gone');
+    store().start(CHECKERS);
+    expect(boardOf()).toBe('small');
+    store().setVariant(ID, 'any');
+    store().start(ID);
+    expect(play().steps).toHaveLength(0);
+  });
 });

@@ -18,11 +18,11 @@ import {
 } from 'react-native';
 import { COLORS, FACTION_INK } from '../../ui/theme';
 import type { BoardProps } from '../types';
-import { LINES, PLACES, Point, STAR_HEIGHT, STAR_WIDTH, findNearest } from './drawing';
-import { MOVES_PER_PLAYER, Move, State, findPathOf, findStops, sideOf } from './engine';
+import { Point, findNearest, getDrawing } from './drawing';
+import { Move, State, findPathOf, findStops, sideOf, starOf } from './engine';
 import { Marble } from './Marble';
 import { SIDE_COLORS, SIDE_NAMES } from './sides';
-import { HOLES, SIDES, PlayerCount } from './star';
+import type { PlayerCount, Star } from './star';
 
 const WOOD = require('../../../assets/game/board.jpg');
 const FRAME = 7;
@@ -50,9 +50,13 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
   onHint,
 }) => {
   const { playerCount, pieces, movesLeft } = state;
+  const star = starOf(state);
+  const { holes } = star;
+  const drawing = getDrawing(star);
+  const { places } = drawing;
   const unit = Math.max(
     1,
-    Math.min((width - FRAME * 2) / STAR_WIDTH, (height - FRAME * 2) / STAR_HEIGHT, MAX_UNIT)
+    Math.min((width - FRAME * 2) / drawing.width, (height - FRAME * 2) / drawing.height, MAX_UNIT)
   );
 
   // What is touched belongs to one position, so it is gone after a move or an undo. Kept outside
@@ -69,7 +73,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
 
   const stops = useMemo(() => stopsOf(state, selected), [state, selected]);
   const own = useMemo(
-    () => HOLES.map(h => h.index).filter(hole => player !== null && pieces[hole] === player),
+    () => pieces.flatMap((owner, hole) => (player !== null && owner === player ? [hole] : [])),
     [pieces, player]
   );
 
@@ -104,8 +108,8 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
   const handleGrant = (event: GestureResponderEvent) => {
     const point = pointOf(event);
     const held = getTouch().selected;
-    const stop = findNearest(stopsOf(state, held), point, REACH);
-    const piece = findNearest(own, point, REACH);
+    const stop = findNearest(places, stopsOf(state, held), point, REACH);
+    const piece = findNearest(places, own, point, REACH);
     pressedAgain.current = false;
     if (stop && (!piece || stop.away <= piece.away)) {
       change({ aim: stop.hole });
@@ -113,11 +117,8 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
       pressedAgain.current = piece.hole === held;
       if (!pressedAgain.current) pickUp(piece.hole);
     } else {
-      const other = findNearest(
-        PLACES.map((_, hole) => hole),
-        point,
-        REACH / 2
-      );
+      const all = holes.map(({ index }) => index);
+      const other = findNearest(places, all, point, REACH / 2);
       const isOther = other !== null && pieces[other.hole] !== null;
       change({ selected: null, aim: null, note: isOther ? '這是別人的棋' : null });
     }
@@ -126,8 +127,8 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
     const held = getTouch().selected;
     if (held === null) return;
     const point = pointOf(event);
-    const isAtPiece = findNearest([held], point, DRAG) !== null;
-    const stop = isAtPiece ? null : findNearest(stopsOf(state, held), point, REACH);
+    const isAtPiece = findNearest(places, [held], point, DRAG) !== null;
+    const stop = isAtPiece ? null : findNearest(places, stopsOf(state, held), point, REACH);
     const next = stop?.hole ?? null;
     if (next === getTouch().aim) return;
     pressedAgain.current = false;
@@ -147,14 +148,14 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
   }, [movesLeft]);
   const last = recent[0]?.action;
   const path = useMemo(
-    () => (last && pieces[last.to] !== null ? findPathOf({ playerCount, pieces }, last) : []),
-    [last, playerCount, pieces]
+    () => (last && pieces[last.to] !== null ? findPathOf(state, last) : []),
+    [last, state, pieces]
   );
 
   const at = (hole: number, size: number) => ({
     position: 'absolute' as const,
-    left: (PLACES[hole].x - size / 2) * unit,
-    top: (PLACES[hole].y - size / 2) * unit,
+    left: (places[hole].x - size / 2) * unit,
+    top: (places[hole].y - size / 2) * unit,
     width: size * unit,
     height: size * unit,
     borderRadius: (size / 2) * unit,
@@ -165,10 +166,10 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
       <View style={styles.wood}>
         <Image source={WOOD} fadeDuration={0} resizeMode="cover" style={styles.woodPicture} />
       </View>
-      <View style={{ width: STAR_WIDTH * unit, height: STAR_HEIGHT * unit }}>
+      <View style={{ width: drawing.width * unit, height: drawing.height * unit }}>
         {/* Pictures only: presses go to the layers above */}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Star playerCount={playerCount} unit={unit} />
+          <Ground star={star} playerCount={playerCount} unit={unit} />
 
           {recent.map(({ player: mover, action }) => (
             <React.Fragment key={mover}>
@@ -204,7 +205,12 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
                 ]}
               >
                 {isLast ? (
-                  <Travelling key={movesLeft} path={path} unit={unit} animates={isNew}>
+                  <Travelling
+                    key={movesLeft}
+                    path={path.map(way => places[way])}
+                    unit={unit}
+                    animates={isNew}
+                  >
                     {marble}
                   </Travelling>
                 ) : (
@@ -231,7 +237,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
           ))}
         </View>
 
-        {HOLES.map(({ index }) => (
+        {holes.map(({ index }) => (
           <Pressable
             key={index}
             testID={`cell-${index}`}
@@ -276,38 +282,42 @@ const stopsOf = (state: State, hole: number | null) =>
 function describeTouch(state: State, player: number, selected: number | null): string | null {
   const { playerCount, movesLeft } = state;
   if (selected !== null) {
-    const isInGoal = HOLES[selected].corner === sideOf(state, player).goal;
+    const isInGoal = sideOf(state, player).goalHoles.includes(selected);
     return isInGoal ? '到家了，只能在角裡動' : '點黃點走過去';
   }
   if (movesLeft <= LAST_ROUNDS * playerCount) return `再 ${movesLeft} 步就比誰走得遠`;
-  const isFirstTurn = movesLeft > (MOVES_PER_PLAYER - 1) * playerCount;
+  const isFirstTurn = movesLeft > (starOf(state).movesPerPlayer - 1) * playerCount;
   return isFirstTurn ? '走到對面同色的角' : null;
 }
 
 function describeHole(state: State, hole: number, isTarget: boolean): string {
-  const { y, corner } = HOLES[hole];
+  const { holes, middle, sides } = starOf(state);
+  const { y } = holes[hole];
   const { playerCount } = state;
-  const row = HOLES.filter(other => other.y === y);
-  const where = `第${y + 9}排第${row.findIndex(other => other.index === hole) + 1}個`;
+  const row = holes.filter(other => other.y === y);
+  const where = `第${y + middle * 2 + 1}排第${row.findIndex(other => other.index === hole) + 1}個`;
   const owner = state.pieces[hole];
   const content = owner === null ? '空位' : `${SIDE_NAMES[SIDE_COLORS[playerCount][owner]]}棋`;
-  const goalOf = SIDES[playerCount].findIndex(side => side.goal === corner);
+  const goalOf = sides[playerCount].findIndex(side => side.goalHoles.includes(hole));
   const goal = goalOf < 0 ? '' : `，${SIDE_NAMES[SIDE_COLORS[playerCount][goalOf]]}方終點`;
   return `${where}，${content}${goal}${isTarget ? '，走得到' : ''}`;
 }
 
 /** Lines and holes, which never change during a game. Each goal has the colour of its player. */
-const Star = React.memo(function Star({
+const Ground = React.memo(function Ground({
+  star,
   playerCount,
   unit,
 }: {
+  star: Star;
   playerCount: PlayerCount;
   unit: number;
 }) {
+  const { places, lines } = getDrawing(star);
   const thickness = Math.max(1, unit * 0.055);
   return (
     <>
-      {LINES.map(({ from, to, angle }, i) => {
+      {lines.map(({ from, to, angle }, i) => {
         const length = Math.hypot(to.x - from.x, to.y - from.y) * unit;
         return (
           <View
@@ -325,8 +335,8 @@ const Star = React.memo(function Star({
           />
         );
       })}
-      {HOLES.map(({ index, corner }) => {
-        const goalOf = SIDES[playerCount].findIndex(side => side.goal === corner);
+      {star.holes.map(({ index }) => {
+        const goalOf = star.sides[playerCount].findIndex(side => side.goalHoles.includes(index));
         const size = (goalOf < 0 ? HOLE : 0.62) * unit;
         return (
           <View
@@ -337,8 +347,8 @@ const Star = React.memo(function Star({
                 width: size,
                 height: size,
                 borderRadius: size / 2,
-                left: PLACES[index].x * unit - size / 2,
-                top: PLACES[index].y * unit - size / 2,
+                left: places[index].x * unit - size / 2,
+                top: places[index].y * unit - size / 2,
               },
               goalOf >= 0 && {
                 borderWidth: unit * 0.12,
@@ -353,8 +363,8 @@ const Star = React.memo(function Star({
 });
 
 interface TravellingProps {
-  /** Every hole it touched; it is already placed in the last one */
-  path: number[];
+  /** Middle of every hole it touched; it is already placed in the last one */
+  path: Point[];
   unit: number;
   animates: boolean;
   children: React.ReactNode;
@@ -377,12 +387,12 @@ const Travelling: React.FC<TravellingProps> = ({ path, unit, animates, children 
   }, [progress, hops]);
 
   if (hops < 1) return <>{children}</>;
-  const end = PLACES[path[hops]];
+  const end = path[hops];
   const inputRange = path.map((_, i) => i / hops);
   const along = (axis: 'x' | 'y') =>
     progress.interpolate({
       inputRange,
-      outputRange: path.map(hole => (PLACES[hole][axis] - end[axis]) * unit),
+      outputRange: path.map(place => (place[axis] - end[axis]) * unit),
     });
   return (
     <Animated.View style={{ transform: [{ translateX: along('x') }, { translateY: along('y') }] }}>

@@ -9,11 +9,16 @@ import { RuleCards } from './RuleCards';
 interface GameRulesDialogProps {
   game: AnyGame;
   playerCount: number;
+  /** Id of the board it is played on, for games that have several */
+  variant?: string;
   /** Words on the button that closes it */
   closeLabel?: string;
   onClose: () => void;
 }
 
-export const GameRulesDialog: React.FC<GameRulesDialogProps> = ({ game, playerCount, ...rest }) => (
-  <RuleCards title={game.name} rules={game.rules(playerCount)} {...rest} />
-);
+export const GameRulesDialog: React.FC<GameRulesDialogProps> = ({
+  game,
+  playerCount,
+  variant,
+  ...rest
+}) => <RuleCards title={game.name} rules={game.rules(playerCount, variant)} {...rest} />;

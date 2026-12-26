@@ -1,5 +1,4 @@
 import {
-  MOVES_PER_PLAYER,
   Move,
   State,
   countInGoal,
@@ -8,13 +7,11 @@ import {
   findPathOf,
   findStops,
 } from '../../../src/games/three-checkers/engine';
-import {
-  HOLES,
-  NEIGHBOURS,
-  PlayerCount,
-  SIDES,
-  distance,
-} from '../../../src/games/three-checkers/star';
+import { PlayerCount, SIZES, getStar } from '../../../src/games/three-checkers/star';
+
+const STANDARD = getStar('standard');
+const { holes: HOLES, neighbours: NEIGHBOURS, sides: SIDES, distance } = STANDARD;
+const begin = (count: number, random = () => 0) => engine.start(count, random, 'standard');
 
 /** Hole at a row (0 at the top) and a place in it, from the left */
 const at = (row: number, place: number) => HOLES.filter(hole => hole.y === row - 8)[place].index;
@@ -26,6 +23,7 @@ function position(
 ): State {
   return {
     playerCount,
+    size: 'standard',
     pieces: HOLES.map(({ index }) => pieces[index] ?? null),
     turn: 0,
     movesLeft: 50,
@@ -78,20 +76,20 @@ describe('the star', () => {
 
 describe('starting', () => {
   it.each<PlayerCount>([2, 3])('should fill the homes of %i players', count => {
-    const state = engine.start(count, () => 0);
+    const state = begin(count);
     SIDES[count].forEach(({ homeHoles }, player) =>
       homeHoles.forEach(hole => expect(state.pieces[hole]).toBe(player))
     );
     expect(state.pieces.filter(p => p !== null)).toHaveLength(count * 10);
-    expect(state.movesLeft).toBe(MOVES_PER_PLAYER * count);
+    expect(state.movesLeft).toBe(STANDARD.movesPerPlayer * count);
   });
 
   it('should let chance decide who goes first', () => {
-    expect([0, 0.4, 0.99].map(n => engine.start(3, () => n).turn)).toEqual([0, 1, 2]);
+    expect([0, 0.4, 0.99].map(n => begin(3, () => n).turn)).toEqual([0, 1, 2]);
   });
 
   it('should have the fourteen usual first moves', () => {
-    const state = engine.start(3, () => 0);
+    const state = begin(3);
     expect(engine.legalActions(state, 0)).toHaveLength(14);
     expect(engine.legalActions(state, 1)).toEqual([]);
   });
@@ -195,7 +193,7 @@ describe('moving', () => {
 
 describe('playing', () => {
   it('should leave the old state alone and pass the turn', () => {
-    const before = engine.start(3, () => 0);
+    const before = begin(3);
     const copy = JSON.stringify(before);
     const move = engine.legalActions(before, 0)[0];
     const after = engine.apply(before, 0, move);
@@ -207,7 +205,7 @@ describe('playing', () => {
   });
 
   it('should refuse what the rules do not allow', () => {
-    const state = engine.start(3, () => 0);
+    const state = begin(3);
     const move = engine.legalActions(state, 0)[0];
     const illegal: [number, Move, string][] = [
       [1, move, 'turn'],
@@ -222,7 +220,7 @@ describe('playing', () => {
   });
 
   it('should hide nothing and knock nobody out', () => {
-    const state = engine.start(3, () => 0);
+    const state = begin(3);
     expect(engine.viewFor(state, 1)).toBe(state);
     expect(engine.revealed(state, engine.legalActions(state, 0)[0])).toBe(false);
     expect(engine.isOut(state, 2)).toBe(false);
@@ -296,7 +294,7 @@ describe('ending', () => {
 
     it('should not be home with fewer, so a few early arrivals win nothing', () => {
       expect(engine.result(filled(5))).toBeNull();
-      expect(engine.result(engine.start(2, () => 0))).toBeNull();
+      expect(engine.result(begin(2))).toBeNull();
     });
   });
 
@@ -318,14 +316,94 @@ describe('ending', () => {
     });
 
     it('should be a draw when the best are level', () => {
-      const start = engine.start(3, () => 0);
+      const start = begin(3);
       expect(engine.result({ ...start, movesLeft: 0 })).toEqual({ winner: null, reason });
     });
 
     it('should end with the last move', () => {
-      const state = { ...engine.start(3, () => 0), movesLeft: 1 };
+      const state = { ...begin(3), movesLeft: 1 };
       const after = engine.apply(state, 0, engine.legalActions(state, 0)[0]);
       expect(engine.result(after)?.reason).toBe(reason);
+    });
+  });
+});
+
+describe('the four boards', () => {
+  it.each([
+    ['small', 73, 10],
+    ['six', 73, 6],
+    ['standard', 121, 10],
+    ['large', 181, 10],
+  ] as const)('should make the %s one of %i holes with %i pieces each', (size, holes, pieces) => {
+    const star = getStar(size);
+    expect(star.holes).toHaveLength(holes);
+    expect(star.piecesPerPlayer).toBe(pieces);
+    ([2, 3] as const).forEach(count => {
+      const state = engine.start(count, () => 0, size);
+      expect(state.size).toBe(size);
+      star.sides[count].forEach(({ homeHoles, goalHoles, goalTip }, player) => {
+        expect(homeHoles).toHaveLength(pieces);
+        expect(goalHoles).toHaveLength(pieces);
+        expect(goalHoles).toContain(goalTip);
+        expect(state.pieces.filter(owner => owner === player)).toHaveLength(pieces);
+        expect(countInGoal(state, player)).toBe(0);
+      });
+    });
+  });
+
+  it('should list every size, the usual one first', () => {
+    expect(SIZES[0]).toBe(engine.start(3, () => 0).size);
+    expect(engine.start(3, () => 0, 'unknown').size).toBe(SIZES[0]);
+    expect(getStar('large')).toBe(getStar('large'));
+  });
+
+  describe('on the small one, where homes and goals of neighbours share a hole', () => {
+    const { holes, sides, neighbours } = getStar('small');
+    const [first, second] = sides[3];
+    const shared = first.goalHoles.filter(hole => second.homeHoles.includes(hole));
+    const alone = (hole: number, player: number): State => ({
+      playerCount: 3,
+      size: 'small',
+      pieces: holes.map(({ index }) => (index === hole ? player : null)),
+      turn: player,
+      movesLeft: 50,
+    });
+
+    it('should share exactly one', () => {
+      expect(shared).toHaveLength(1);
+      expect(holes[shared[0]].corner).toBeNull();
+    });
+
+    it('should let nobody stop in the goal of somebody else, but for their own home', () => {
+      holes.forEach(({ index, corner }) => {
+        if (corner !== null) return;
+        findStops(alone(index, 2), index).forEach(stop => {
+          const isFirstGoal = first.goalHoles.includes(stop);
+          expect(isFirstGoal && !sides[3][2].homeHoles.includes(stop)).toBe(false);
+        });
+      });
+      const beside = neighbours[shared[0]].find(n => n !== null && holes[n].corner === null)!;
+      expect(findStops(alone(beside, 1), beside)).toContain(shared[0]);
+    });
+
+    it('should be won although a neighbour never leaves the shared hole', () => {
+      const pieces: State['pieces'] = holes.map(() => null);
+      first.goalHoles.forEach(hole => (pieces[hole] = 0));
+      const state = { ...alone(0, 0), pieces };
+      pieces[shared[0]] = 1;
+      expect(engine.result(state)).toEqual({ winner: 0, reason: '全部到家' });
+      pieces[shared[0]] = null;
+      expect(engine.result(state)).toBeNull();
+    });
+  });
+
+  it('should let pieces rest in the free row before their own corner on the large one', () => {
+    const { holes, sides } = getStar('large');
+    const row = holes.filter(({ y }) => y === 6 || y === -6);
+    row.forEach(({ index, corner }) => {
+      if (corner !== 'bottom' && corner !== 'top') return;
+      expect(sides[3][0].isOpen[index]).toBe(true);
+      expect(sides[3][1].isOpen[index]).toBe(false);
     });
   });
 });

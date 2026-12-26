@@ -4,41 +4,51 @@
  *
  * easy: sees only holes up to two away, and does not always take the best of them
  * normal: the best single move, long chains of jumps included
- * hard: also plans its own next moves, so it builds ladders of pieces to jump over
+ * hard: also plans its own next moves, so it builds ladders of pieces to jump over, and leaves the
+ *   others less to jump over
  */
 
 import type { Level, ThinkingOptions } from '../types';
-import { Move, State, findMoves, isHome } from './engine';
-import { HOLES, PlayerCount, SIDES, distance } from './star';
-
-type Position = Pick<State, 'playerCount' | 'pieces'>;
+import { Move, Position, State, findMoves, isHome, sideOf, starOf } from './engine';
+import type { Star } from './star';
 
 /** How many moves the hard computer looks into, at each move of its plan */
 const PLAN_WIDTHS = [8];
 /** Own moves the hard computer makes a plan for */
 const FIRST_MOVES = 20;
+/** What a planned move counts for, since the others may well be in the way by then */
+const PLAN_PART = 0.7;
+/** What the best next move of another player counts for: leaving them less is good too */
+const RIVAL_PART = 0.4;
+/** From this part of the moves on it only hurries home, so nobody stands in the way for good */
+const HURRY_AFTER = 0.35;
 /** A little chance between moves that are nearly as good, so games differ */
 const VARIETY = 0.3;
 
 /**
- * What a piece in a hole still costs its player, by number of players, player and hole. Grows
- * faster far from the goal, so nobody is left behind, and a little away from the middle line,
- * where there is most to jump over.
+ * What a piece in a hole still costs a player who goes to a goal. Grows faster far from the goal,
+ * so nobody is left behind, and a little away from the middle line, where there is most to jump
+ * over.
  */
-const COSTS: Record<PlayerCount, number[][]> = {
-  2: SIDES[2].map(costsOf),
-  3: SIDES[3].map(costsOf),
-};
-
-function costsOf({ goalTip }: { goalTip: number }): number[] {
-  const tip = HOLES[goalTip];
-  return HOLES.map(hole => {
+function weigh({ holes, middle, distance }: Star, goalTip: number): number[] {
+  const tip = holes[goalTip];
+  // Two of the three coordinates are alike on the line from the home to the goal
+  const [a, b] = (['x', 'y', 'z'] as const).filter(axis => Math.abs(tip[axis]) !== middle * 2);
+  return holes.map(hole => {
     const steps = distance(hole.index, goalTip);
-    // Two of the three coordinates are alike on the line from the home to the goal
-    const others = (['x', 'y', 'z'] as const).filter(axis => Math.abs(tip[axis]) !== 8);
-    const aside = Math.abs(hole[others[0]] - hole[others[1]]);
-    return steps + 0.04 * steps * steps + 0.08 * aside;
+    return steps + 0.04 * steps * steps + 0.08 * Math.abs(hole[a] - hole[b]);
   });
+}
+
+/** Worked out once for each board and goal */
+const weights = new Map<string, number[]>();
+function costsOf(position: Position, player: number): number[] {
+  const star = starOf(position);
+  const { goalTip } = sideOf(position, player);
+  const key = `${star.size}:${goalTip}`;
+  const costs = weights.get(key) ?? weigh(star, goalTip);
+  weights.set(key, costs);
+  return costs;
 }
 
 interface Plan {
@@ -76,11 +86,22 @@ function planAhead(
   return best;
 }
 
-function playFor({ playerCount, pieces }: Position, player: number, { from, to }: Move): Position {
-  const next = [...pieces];
-  next[from] = null;
-  next[to] = player;
-  return { playerCount, pieces: next };
+function playFor(position: Position, player: number, { from, to }: Move): Position {
+  const pieces = [...position.pieces];
+  pieces[from] = null;
+  pieces[to] = player;
+  return { ...position, pieces };
+}
+
+/** What the best next moves of the other players bring them, all together; below zero if any */
+function leftToOthers(position: Position, player: number): number {
+  let sum = 0;
+  for (let other = 0; other < position.playerCount; other++) {
+    if (other === player) continue;
+    const [best] = rankMoves(position, other, costsOf(position, other));
+    if (best) sum += best.cost;
+  }
+  return sum;
 }
 
 export function chooseAction(
@@ -90,22 +111,28 @@ export function chooseAction(
   options: ThinkingOptions
 ): Move {
   const { random } = options;
-  const costs = COSTS[view.playerCount][player];
+  const costs = costsOf(view, player);
+  const { distance } = starOf(view);
   let plans = rankMoves(view, player, costs);
 
   if (level === 'easy') {
-    const seen = plans.filter(({ move, cost }) => cost < 0 && distance(move.from, move.to) <= 2);
-    const choices = seen.length > 0 ? seen : plans;
+    const forward = plans.filter(({ cost }) => cost < 0);
+    const seen = forward.filter(({ move }) => distance(move.from, move.to) <= 2);
+    const choices = [seen, forward, plans].find(({ length }) => length > 0)!;
     return choices[Math.floor(random() * Math.min(choices.length, 4))].move;
   }
 
   if (level === 'hard') {
-    plans = plans.slice(0, FIRST_MOVES).map(({ move, cost }) => ({
-      move,
-      cost: options.isPastDeadline()
-        ? cost
-        : cost + planAhead(playFor(view, player, move), player, costs, PLAN_WIDTHS, options),
-    }));
+    const { movesPerPlayer } = starOf(view);
+    const isLate = view.movesLeft < movesPerPlayer * view.playerCount * (1 - HURRY_AFTER);
+    const rivalPart = isLate ? 0 : RIVAL_PART;
+    plans = plans.slice(0, FIRST_MOVES).map(({ move, cost }) => {
+      if (options.isPastDeadline()) return { move, cost };
+      const next = playFor(view, player, move);
+      const ahead = planAhead(next, player, costs, PLAN_WIDTHS, options);
+      const total = cost + PLAN_PART * ahead - rivalPart * leftToOthers(next, player);
+      return { move, cost: total };
+    });
   }
   const varied = plans.map(({ move, cost }) => ({ move, cost: cost + random() * VARIETY }));
   return varied.reduce((best, plan) => (plan.cost < best.cost ? plan : best)).move;

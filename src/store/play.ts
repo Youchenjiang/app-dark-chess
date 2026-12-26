@@ -181,6 +181,11 @@ export function textToPlay(game: AnyGame, text: string | null, id: number): Play
   }
 }
 
+/** Id of the board a game starts on; undefined for games that have only one */
+export function variantAtTable({ variants }: AnyGame, chosen?: string): string | undefined {
+  return (variants?.find(({ id }) => id === chosen) ?? variants?.[0])?.id;
+}
+
 /** The two seats beside the person that a game can start with */
 export function seatsAtTable(game: AnyGame, others: Seat[] | undefined): Seat[] {
   const canBeEmpty = game.playerCounts.includes(2);

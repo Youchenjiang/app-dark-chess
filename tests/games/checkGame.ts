@@ -37,17 +37,36 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
     expect([...game.name].length).toBeLessThanOrEqual(3);
   });
 
-  describe.each(game.playerCounts.map(count => [count]))('with %i players', count => {
+  it('should tell its boards apart, and say which one a game is on', () => {
+    const ids = (game.variants ?? []).map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    if (ids.length === 0) return;
+    const boardOf = (variant?: string) =>
+      game.variantOf!(engine.start(3, createRandom(1), variant));
+    expect(ids.map(boardOf)).toEqual(ids);
+    expect([boardOf(), boardOf('unknown')]).toEqual([ids[0], ids[0]]);
+    game.variants!.forEach(({ name, note }) => {
+      expect([...name].length).toBeLessThanOrEqual(2);
+      expect([...note].length).toBeLessThanOrEqual(5);
+    });
+  });
+
+  const boards = game.variants?.map(({ id }) => id) ?? [undefined];
+  const tables = game.playerCounts.flatMap(count =>
+    boards.map(board => ({ count, board, on: board ? ` on ${board}` : '' }))
+  );
+  describe.each(tables)('with $count players$on', ({ count, board }) => {
     const players = Array.from({ length: count }, (_, player) => player);
 
     it('should start the same way from the same random numbers', () => {
-      expect(engine.start(count, createRandom(1))).toEqual(engine.start(count, createRandom(1)));
+      const [one, other] = [1, 1].map(seed => engine.start(count, createRandom(seed), board));
+      expect(one).toEqual(other);
     });
 
     it('should play random games to an end, keeping every promise on the way', () => {
       for (let seed = 1; seed <= games; seed++) {
         const random = createRandom(seed);
-        let state = engine.start(count, random);
+        let state = engine.start(count, random, board);
         let turn = 0;
         for (; engine.result(state) === null; turn++) {
           if (turn >= mostTurns) throw new Error(`Game ${seed} did not end`);
@@ -91,7 +110,7 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
     });
 
     it('should explain itself on a few cards of one short line each', () => {
-      const { cards, details } = game.rules(count);
+      const { cards, details } = game.rules(count, board);
       expect(cards.length).toBeGreaterThanOrEqual(3);
       expect(cards.length).toBeLessThanOrEqual(5);
       cards.forEach(({ line }) => expect([...line].length).toBeLessThanOrEqual(11));
@@ -104,7 +123,7 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
       'should have a %s computer that plays legally',
       level => {
         const random = createRandom(7);
-        let state = engine.start(count, random);
+        let state = engine.start(count, random, board);
         for (let turn = 0; turn < 24 && engine.result(state) === null; turn++) {
           const [player] = engine.playersToAct(state);
           const deadline = Date.now() + 60;
