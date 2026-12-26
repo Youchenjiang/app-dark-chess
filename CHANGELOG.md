@@ -31,6 +31,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
   teaming and cheats moved to a setup page.
 - A side's card shows only its pieces left; pressing it lists which are gone. The row of captured
   pieces is gone, and who leads on captures shows only when they are about to be counted.
+- Marks say what they mean when they show up: the hint names what a rival piece can do, and a press
+  on the countdown says what is counted.
 - About half as much text. The rules are move diagrams, with the exact rules behind a tap.
 
 ### Added

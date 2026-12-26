@@ -2,7 +2,7 @@
  * User-facing wording (Traditional Chinese)
  */
 
-import { getCaptureLeader } from '../core/GameEngine';
+import { getCaptureLeader, getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
 import type { Cheat, Opponent } from '../store/gameStore';
 import type { ComputerLevel } from '../core/ComputerPlayer';
@@ -59,13 +59,18 @@ const CLASSIC_NOTES: Partial<Record<PieceType, string>> = {
   Pawn: '能吃帥將',
 };
 
-/** The piece that was tapped: whose it is if not one's own, or what the marks do not show */
+/** The piece that was tapped: what the marks on another side's piece mean, or a surprising rule */
 export function describeSelection(match: Match, piece: Piece): string | null {
   const own = getPlayerFaction(match, match.currentPlayerIndex);
   const side = match.factions.find(f => f.id === piece.factionId)!;
   const glyph = getPieceGlyph(piece);
   const isClassic = match.mode.id === 'classic';
-  if (own?.id !== side.id) return `${own ? '對手' : factionName(side.color)}的${glyph}`;
+  if (own?.id !== side.id) {
+    const { moves, captures } = getPieceReach(match, match.board.indexOf(piece));
+    const marks =
+      captures.length > 0 ? '，能吃圈起來的' : moves.length > 0 ? '能走到這些點' : '現在不能走';
+    return `${own ? '對手' : factionName(side.color)}的${glyph}${marks}`;
+  }
   const note = piece.type === 'Cannon' ? '隔一顆才能吃' : isClassic && CLASSIC_NOTES[piece.type];
   return note ? `${glyph}：${note}` : null;
 }

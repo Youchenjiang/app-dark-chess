@@ -255,7 +255,7 @@ describe('Playing', () => {
     );
     const before = useGameStore.getState().match;
     tap(2);
-    expect(screen.getByText('對手的傌')).toBeTruthy();
+    expect(screen.getByText('對手的傌，能吃圈起來的')).toBeTruthy();
     expect(screen.getByTestId('target-11')).toBeTruthy(); // It threatens the pawn
     expect(screen.getByTestId('target-13')).toBeTruthy();
     // Looked at, not picked up

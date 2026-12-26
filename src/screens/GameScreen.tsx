@@ -20,6 +20,7 @@ import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import {
+  END_REASONS,
   describeCheat,
   describeOnlyChoice,
   describeEvent,
@@ -225,7 +226,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onName={setNotice}
         />
         {match.movesWithoutCapture !== null && !isEnded ? (
-          <Countdown left={match.movesWithoutCapture} isNear={isCountNear(match)} />
+          <Countdown
+            left={match.movesWithoutCapture}
+            isNear={isCountNear(match)}
+            onPress={() => setNotice(END_REASONS['most-captures'])}
+          />
         ) : (
           <View style={styles.spacer} />
         )}

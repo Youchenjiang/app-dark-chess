@@ -24,7 +24,7 @@ const CANNON = { screen: [3, 2], target: [4, 2] } satisfies Partial<Move>;
 const THREE_KINGDOMS_MOVES: Move[] = [
   { name: '帥將俥車', glyph: '俥', color: 'red', moves: LINE, spoken: '直線走多遠都行' },
   {
-    name: '炮包',
+    name: '炮包跳吃',
     glyph: '炮',
     color: 'red',
     moves: LINE.filter(([col]) => col < 3),

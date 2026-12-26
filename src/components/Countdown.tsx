@@ -1,23 +1,36 @@
 /**
- * Countdown - Actions left until captures are counted
+ * Countdown - Actions left until captures are counted; a press says what that is about
  */
 
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
-export const Countdown: React.FC<{ left: number; isNear: boolean }> = ({ left, isNear }) => (
-  <Text
-    {...ONE_LINE}
-    maxFontSizeMultiplier={MAX_FONT_SCALE}
+interface CountdownProps {
+  left: number;
+  isNear: boolean;
+  onPress: () => void;
+}
+
+export const Countdown: React.FC<CountdownProps> = ({ left, isNear, onPress }) => (
+  <Pressable
+    accessibilityRole="button"
     accessibilityLabel={`再 ${left} 步沒人吃子就結算`}
-    style={[styles.count, isNear && styles.near]}
+    onPress={onPress}
+    style={styles.area}
   >
-    {`${left} 步結算`}
-  </Text>
+    <Text
+      {...ONE_LINE}
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      style={[styles.text, isNear && styles.near]}
+    >
+      {`再 ${left} 步結算`}
+    </Text>
+  </Pressable>
 );
 
 const styles = StyleSheet.create({
-  count: { flex: 1, fontSize: 13, textAlign: 'center', color: COLORS.textMuted },
+  area: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  text: { fontSize: 13, textAlign: 'center', color: COLORS.textMuted },
   near: { fontWeight: 'bold', color: COLORS.warning },
 });

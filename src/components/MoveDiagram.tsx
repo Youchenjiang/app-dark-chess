@@ -5,7 +5,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { FactionColor } from '../core/types';
-import { COLORS, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { SampleDisc } from './PieceDisc';
 
 const LINES = 5;
@@ -37,7 +37,11 @@ export const MoveDiagram: React.FC<{ move: Move; cell?: number }> = ({ move, cel
   const steps = Array.from({ length: LINES }, (_, i) => i);
 
   return (
-    <View accessible accessibilityLabel={`${move.name}：${move.spoken}`} style={styles.diagram}>
+    <View
+      accessible
+      accessibilityLabel={`${move.name}：${move.spoken}`}
+      style={[styles.diagram, { width: LINES * cell }]}
+    >
       <View style={[styles.board, { width: LINES * cell, height: LINES * cell }]}>
         {steps.map(i => (
           <React.Fragment key={i}>
@@ -77,13 +81,15 @@ export const MoveDiagram: React.FC<{ move: Move; cell?: number }> = ({ move, cel
           <View
             style={[
               styles.target,
-              { width: cell, height: cell, borderRadius: cell / 2 },
-              at(move.target, cell),
+              { width: cell * 1.2, height: cell * 1.2, borderRadius: cell * 0.6 },
+              at(move.target, cell * 1.2),
             ]}
-          />
+          >
+            <SampleDisc type="Horse" color="black" glyph="馬" size={cell} />
+          </View>
         )}
       </View>
-      <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.name}>
+      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.name}>
         {move.name}
       </Text>
     </View>
@@ -95,6 +101,11 @@ const styles = StyleSheet.create({
   board: { borderRadius: 6, backgroundColor: COLORS.board },
   line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.5 },
   move: { backgroundColor: COLORS.move },
-  target: { borderWidth: 3, borderColor: COLORS.capture, backgroundColor: COLORS.pieceFace },
-  name: { fontSize: 15, color: COLORS.text },
+  target: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.capture,
+  },
+  name: { fontSize: 14, textAlign: 'center', color: COLORS.text },
 });

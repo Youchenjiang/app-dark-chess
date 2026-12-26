@@ -67,17 +67,12 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames, on
               </Text>
             </View>
             <View style={styles.row}>
-              {faction && !isOut && (
-                <View style={[styles.piece, { borderColor: ink }]}>
-                  <View style={[styles.pieceRing, { borderColor: ink }]} />
-                </View>
-              )}
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 {...ONE_LINE}
                 style={[styles.left, isTurn && styles.onInk]}
               >
-                {!faction ? ' ' : isOut ? '出局' : `${left}`}
+                {!faction ? ' ' : isOut ? '出局' : `剩 ${left}`}
               </Text>
               {isLeader && (
                 <Text
@@ -110,18 +105,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   side: { fontSize: 17, fontWeight: 'bold' },
   name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
-  /** A plain wooden piece in small */
-  piece: {
-    width: 14,
-    height: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 7,
-    borderWidth: 1,
-    backgroundColor: COLORS.pieceFace,
-  },
-  pieceRing: { width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
-  left: { fontSize: 15, fontWeight: 'bold', color: COLORS.text },
+  left: { fontSize: 14, color: COLORS.text },
   leads: { flexShrink: 1, fontSize: 12.5, color: COLORS.warning, fontWeight: 'bold' },
   onInk: { color: '#FFFFFF' },
 });
