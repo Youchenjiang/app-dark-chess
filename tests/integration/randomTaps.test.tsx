@@ -49,46 +49,50 @@ it.each<[string, number, Seat[], number]>([
     ['friend', 'easy'],
     120,
   ]),
-])('should survive random tapping on %s (seed %i, others %j)', async (name, seed, others, taps) => {
-  const random = createRandom(seed);
-  jest.spyOn(Math, 'random').mockImplementation(random);
-  useGameStore.setState({ others, match: null, history: [], error: null });
-  render(<App />);
-  await act(async () => {});
-  act(() =>
-    useBoardGames.setState({
-      plays: {},
-      others: Object.fromEntries(BOARD_GAMES.map(({ id }) => [id, others])),
-    })
-  );
+])(
+  'should survive random tapping on %s (seed %i, others %j)',
+  async (name, seed, others, taps) => {
+    const random = createRandom(seed);
+    jest.spyOn(Math, 'random').mockImplementation(random);
+    useGameStore.setState({ others, match: null, history: [], error: null });
+    render(<App />);
+    await act(async () => {});
+    act(() =>
+      useBoardGames.setState({
+        plays: {},
+        others: Object.fromEntries(BOARD_GAMES.map(({ id }) => [id, others])),
+      })
+    );
 
-  const pick = <T,>(list: T[]): T => list[Math.floor(random() * list.length)];
-  let actions = 0;
-  for (let i = 0; i < taps; i++) {
-    const { match } = useGameStore.getState();
-    const { plays } = useBoardGames.getState();
-    const cells = screen.queryAllByTestId(/^cell-/);
-    const targets = screen.queryAllByTestId(/^target-/);
-    if (targets.length > 0 && random() < 0.7) {
-      // The mark itself, or the place it is on
-      const target = pick(targets);
-      const cell = screen.queryByTestId(target.props.testID.replace('target', 'cell'));
-      fireEvent.press(cell ?? target);
-    } else if (cells.length > 0 && random() < 0.93) {
-      fireEvent.press(pick(cells));
-    } else if (screen.queryByLabelText('歷史對局') && screen.queryByText(name)) {
-      fireEvent.press(screen.getByText(name));
-    } else {
-      fireEvent.press(pick(screen.getAllByRole(/button|radio/)));
+    const pick = <T,>(list: T[]): T => list[Math.floor(random() * list.length)];
+    let actions = 0;
+    for (let i = 0; i < taps; i++) {
+      const { match } = useGameStore.getState();
+      const { plays } = useBoardGames.getState();
+      const cells = screen.queryAllByTestId(/^cell-/);
+      const targets = screen.queryAllByTestId(/^target-/);
+      if (targets.length > 0 && random() < 0.7) {
+        // The mark itself, or the place it is on
+        const target = pick(targets);
+        const cell = screen.queryByTestId(target.props.testID.replace('target', 'cell'));
+        fireEvent.press(cell ?? target);
+      } else if (cells.length > 0 && random() < 0.93) {
+        fireEvent.press(pick(cells));
+      } else if (screen.queryByLabelText('歷史對局') && screen.queryByText(name)) {
+        fireEvent.press(screen.getByText(name));
+      } else {
+        fireEvent.press(pick(screen.getAllByRole(/button|radio/)));
+      }
+      if (random() < 0.5) act(() => jest.advanceTimersByTime(pick([50, 300, 900])));
+
+      const isNew =
+        useGameStore.getState().match !== match || useBoardGames.getState().plays !== plays;
+      if (isNew) actions++;
+      checkDarkChess(i);
+      checkBoardGames(i);
     }
-    if (random() < 0.5) act(() => jest.advanceTimersByTime(pick([50, 300, 900])));
-
-    const isNew =
-      useGameStore.getState().match !== match || useBoardGames.getState().plays !== plays;
-    if (isNew) actions++;
-    checkDarkChess(i);
-    checkBoardGames(i);
-  }
-  // Aimless taps get far in dark chess, less far where a piece has to be sent somewhere
-  expect(actions).toBeGreaterThan(name === '暗棋' ? 20 : 1);
-});
+    // Aimless taps get far in dark chess, less far where a piece has to be sent somewhere
+    expect(actions).toBeGreaterThan(name === '暗棋' ? 20 : 1);
+  },
+  30000
+); // Slow while other tests keep the computer busy

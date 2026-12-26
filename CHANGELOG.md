@@ -47,6 +47,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 ### Added
 
+- 象棋, for three sides on one board or for two, and 打馬, a race with three dice from the Song
+  dynasty. Six games on the menu now
 - A web version, put on GitHub Pages by every merge into main. The browser's back button goes back a
   screen, arrow keys walk over the board, and sounds start with the first press
 - Past games: the latest 20 decided games, played back from the menu. They are stored position by

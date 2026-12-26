@@ -138,7 +138,7 @@ describe('A game with secrets', () => {
     wait(800);
     does({ guess: 1, at: 1 });
     pressIcon('悔棋');
-    expect(screen.getByText('看到新的棋，不能悔棋')).toBeTruthy();
+    expect(screen.getByText('結果出來了，不能悔棋')).toBeTruthy();
     expect((secrets().state as State).turn).toBe(1);
   });
 

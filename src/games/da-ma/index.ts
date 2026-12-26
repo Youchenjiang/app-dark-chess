@@ -8,7 +8,7 @@ import { chooseAction } from './computer';
 import { Emblem } from './Emblem';
 import { Action, State, engine, findTarget } from './engine';
 import { HOME, STATIONS, isShared } from './path';
-import { Rules } from './Rules';
+import { rules } from './ruleCards';
 import { SIDE_NAMES, sidesOf } from './sides';
 
 const game: GameDefinition<State, Action> = {
@@ -45,6 +45,6 @@ const game: GameDefinition<State, Action> = {
 
   Emblem,
   Board,
-  Rules,
+  rules,
 };
 export default game;

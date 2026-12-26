@@ -26,7 +26,7 @@ const MAX_WIDTH = 340;
 /** The part of the screen a dialog may fill */
 const DIALOG_PART = 0.88;
 /** What the dialog needs besides the picture */
-const OTHER_HEIGHT = 295;
+const OTHER_HEIGHT = 315;
 /** How much of that grows with the text size */
 const TEXT_HEIGHT = 110;
 const MIN_HEIGHT = 120;

@@ -33,6 +33,8 @@ import { playSound } from '../ui/sounds';
 
 /** Long enough to follow the last move before a computer answers */
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
+/** The part of that between two actions of one player, such as a throw and the moves after it */
+const SAME_PLAYER_PART = 0.6;
 /** When the piece of a move has landed, and when everything of the last one is over */
 const LANDING_MS = 200;
 const WIN_SOUND_DELAY_MS = 550;
@@ -72,7 +74,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const people = peopleIn(seats);
   const names = getPlayerNames(seats);
   const person = findPersonToAct(game, play);
-  const isComputerTurn = findComputerToAct(game, play) !== null;
+  const computer = findComputerToAct(game, play);
+  const isComputerTurn = computer !== null;
+  const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
   const isOut = areAllOut(game, play);
   /** Knocked out, and not yet asked whether to watch the rest */
   const isAskingToWatch = isOut && !isEnded && !watchesOn;
@@ -97,7 +101,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
     if (!isComputerTurn || isAskingToWatch || isIntroUp || isCovered) return;
-    const pause = isOut ? 300 : COMPUTER_PAUSE_MS[pace];
+    const part = goesOn ? SAME_PLAYER_PART : 1;
+    const pause = isOut ? 300 : COMPUTER_PAUSE_MS[pace] * part;
     const timer = setTimeout(() => playComputerTurn(gameId), pause);
     return () => clearTimeout(timer);
   }, [
@@ -107,6 +112,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isIntroUp,
     isCovered,
     isOut,
+    goesOn,
     pace,
     playComputerTurn,
     gameId,
@@ -223,7 +229,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           onPress={() => undo(gameId)}
           onDisabledPress={
             !canUndo && !isEnded && !isOut && hasPlayed
-              ? () => setNotice('看到新的棋，不能悔棋')
+              ? () => setNotice('結果出來了，不能悔棋')
               : undefined
           }
           onName={setNotice}

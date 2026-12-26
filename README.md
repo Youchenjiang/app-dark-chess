@@ -1,6 +1,6 @@
 # 三人成棋（TriCrown）
 
-給三個人玩的棋。目前有三國暗棋，也能玩兩個人的經典暗棋。使用 React Native 與 Expo 開發。
+給三個人玩的棋。目前有暗棋、象棋、軍棋、跳棋、黑白棋和打馬，每種也都能兩個人玩。使用 React Native 與 Expo 開發。
 
 **[打開就能玩](https://youchenjiang.github.io/app-dark-chess/)**，手機、平板和電腦都可以，不用安裝。
 

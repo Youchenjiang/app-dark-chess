@@ -2,13 +2,12 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/da-ma';
-import { CARDS, DETAILS } from '../../../src/games/da-ma/cards';
 import { Action, State } from '../../../src/games/da-ma/engine';
 import { HOME, START } from '../../../src/games/da-ma/path';
 import { checkGame, createRandom } from '../checkGame';
 import { put } from './positions';
 
-const { engine, Board, Emblem, Rules } = game;
+const { engine, Board, Emblem } = game;
 const HIDDEN = { includeHiddenElements: true };
 const waiting = [0, 0, 0, 0];
 const move = (from: number, die: number): Action => ({ kind: 'move', from, die });
@@ -206,32 +205,6 @@ describe('words and pictures of 打馬', () => {
     expect(text(move(39, 4)).text).toBe('到終點');
     expect(game.describePlayer(state, 1)).toEqual({ color: 'green', text: '到 0 匹' });
     expect(game.describePlayer(put([waiting, waiting]), 1).color).toBe('black');
-  });
-
-  it('should leaf through four rule cards', () => {
-    render(<Rules playerCount={3} />);
-    expect(CARDS).toHaveLength(4);
-    CARDS.forEach(({ line, spoken }) => {
-      expect(screen.getByText(line)).toBeTruthy();
-      expect(screen.getByLabelText(spoken)).toBeTruthy();
-      fireEvent.press(screen.getByLabelText('下一張'));
-    });
-    fireEvent.press(screen.getByLabelText('上一張'));
-    expect(screen.getByText(CARDS[2].line)).toBeTruthy();
-    const swipe = (from: number, to: number) => {
-      const card = screen.getByTestId('rule-card');
-      fireEvent(card, 'touchStart', { nativeEvent: { pageX: from } });
-      fireEvent(card, 'touchEnd', { nativeEvent: { pageX: to } });
-    };
-    swipe(50, 200);
-    expect(screen.getByText(CARDS[1].line)).toBeTruthy();
-    swipe(200, 50);
-    swipe(200, 190);
-    expect(screen.getByText(CARDS[2].line)).toBeTruthy();
-    fireEvent.press(screen.getByText('詳細'));
-    DETAILS.forEach(detail => expect(screen.getByText(detail)).toBeTruthy());
-    fireEvent.press(screen.getByText('看圖'));
-    expect(screen.getByText(CARDS[2].line)).toBeTruthy();
   });
 
   it('should draw its emblem at any size', () => {
