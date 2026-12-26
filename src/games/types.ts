@@ -72,6 +72,11 @@ export interface BoardProps<S, A> {
   state: S;
   /** Who is looking and may act, or null while watching, waiting, or looking back */
   player: number | null;
+  /**
+   * The player this phone belongs to, also while they wait. Stays the same through a game, so a
+   * board with sides can turn towards them. Null when nobody's side comes first.
+   */
+  viewer?: number | null;
   /** The latest actions, newest first, to mark on the board: one per other player */
   recent: { player: number; action: A }[];
   /** The action the hint button suggests, to mark on the board */

@@ -37,7 +37,7 @@ export const IntroDialog: React.FC<IntroDialogProps> = ({ mode, note, onStart, o
         <SampleDisc type="Rook" color="black" size={SIZE} />
         <SampleDisc type="Rook" color="red" glyph="俥" size={SIZE} />
       </Step>
-      <Step text="綠點能走，紅圈能吃">
+      <Step text="黃點能走，紅圈能吃">
         <View style={styles.move}>
           <View style={styles.moveDot} />
         </View>
