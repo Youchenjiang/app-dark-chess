@@ -204,8 +204,7 @@ const lastOneOf = (sides: readonly SideColor[]) => {
 };
 
 const DETAILS = [
-  '開局先選五顆，站到圈圈裡',
-  `同一種最多帶 ${MOST_OF_A_KIND} 顆`,
+  `同一種最多 ${MOST_OF_A_KIND} 顆，站到圈圈裡`,
   '大家都排好才看得到別人的',
   '拉得越遠，彈得越用力',
   `前 ${FENCED_SHOTS} 次出手有圍欄，不會掉`,
@@ -221,7 +220,7 @@ export const rules = (playerCount: number): GameRules => {
     { line: '往後拉，放開就彈出去', spoken: '手指按住紅棋往後拉，放開後往前衝', Picture: PullBack },
     { line: '撞出沙場就沒了', spoken: '紅象把黑卒撞出沙場', Picture: KnockOff },
     {
-      line: '五種棋子各有本事',
+      line: '開局從五種裡選五顆',
       spoken: UNITS.map(({ word, skill }) => `${word}：${skill}`).join('。'),
       Picture: Kinds,
     },
