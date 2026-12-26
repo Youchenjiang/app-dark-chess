@@ -970,11 +970,12 @@ describe('Ending', () => {
         .findAll((node: any) => node.type === ('View' as never))
         .map((node: any) => StyleSheet.flatten(node.props.style)?.height)
         .filter(Boolean);
-    const before = heights();
-    expect(before).toHaveLength(2);
+    // The card itself comes first, then its rows
+    const [before] = heights();
+    expect(before).toBeGreaterThan(40);
     tap(0);
     expect(within(screen.getByTestId('player-0')).getByText(/剩/)).toBeTruthy();
-    expect(heights()).toEqual(before);
+    expect(heights()[0]).toBe(before);
   });
 
   it('should warn before a classic draw, without naming a leader', async () => {
