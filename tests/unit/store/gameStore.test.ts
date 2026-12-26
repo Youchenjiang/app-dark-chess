@@ -277,6 +277,21 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   expect(store().match?.turnCount).toBe(2);
 });
 
+it('should give a classic game begun without a limit one from now on', async () => {
+  store().setOther(0, 'friend');
+  store().setOther(1, 'empty');
+  store().newMatch();
+  useGameStore.setState({ match: { ...store().match!, movesWithoutCapture: null } });
+  store().flipPiece(0);
+  store().flipPiece(1);
+  expect(store().match!.movesWithoutCapture).toBeNull();
+  await flush();
+  relaunch();
+  await store().restore();
+  expect(store().match!.movesWithoutCapture).toBe(60);
+  expect(store().history.map(match => match.movesWithoutCapture)).toEqual([60, 60]);
+});
+
 it('should bring back a whole game, move by move', async () => {
   store().setOther(0, 'friend');
   store().setOther(1, 'friend');

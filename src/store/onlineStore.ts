@@ -50,6 +50,8 @@ interface OnlineState {
   address: string | null;
   problem: Problem | null;
   seats: SeatState[];
+  /** Somebody with another version of the app tried to come in */
+  metOtherVersion: boolean;
   /** This phone lost the room and is looking for it */
   isCut: boolean;
   /** The others are gone for good, or the room is */
@@ -74,6 +76,7 @@ const LOBBY: Situation = {
   address: null,
   problem: null,
   seats: [],
+  metOtherVersion: false,
   isCut: false,
   isOver: false,
   wantsAgain: false,
@@ -176,6 +179,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
             const isTimely = message.turn === (match?.turnCount ?? 0);
             // Something was missed over there when it cannot be played here
             if (!action || !isTimely || !playFor(seat, action)) sendWhole(seat);
+          },
+          onOtherVersion: () => {
+            if (now === visit) set({ metOtherVersion: true });
           },
           onLeave: () => {
             if (game === 0) return;

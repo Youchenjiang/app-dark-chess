@@ -79,16 +79,16 @@ describe('Full random games', () => {
     expect(endings['most-captures']).toBeGreaterThan(10);
   });
 
-  it('should never leave a Classic player without a legal action', () => {
-    let finished = 0;
+  it('should end every Classic game, if need be in a draw', () => {
+    const endings: Record<string, number> = {};
     for (let seed = 1; seed <= 40; seed++) {
       Math.random = createRandom(seed);
       const match = playRandomGame(GAME_MODES.classic, createRandom(seed + 1000), 1500);
-      if (match.status === 'ended') {
-        expect(match.winner).toBeTruthy();
-        finished++;
-      }
+      expect(match.status).toBe('ended');
+      expect(match.winner === null).toBe(match.endReason === 'draw');
+      endings[match.endReason!] = (endings[match.endReason!] ?? 0) + 1;
     }
-    expect(finished).toBeGreaterThan(20);
+    expect(endings.draw).toBeGreaterThan(5);
+    expect(endings['most-captures']).toBeUndefined();
   });
 });

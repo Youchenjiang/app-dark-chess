@@ -85,14 +85,14 @@ describe('跳棋', () => {
     press('開始');
     wait(3000);
     expect(useBoardGames.getState().plays['three-checkers'].steps).toHaveLength(0);
-    expect(screen.getByText('走一步')).toBeTruthy();
+    expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
     press('開始玩');
     pressIcon('玩法');
-    expect(screen.getAllByText('悔棋')).toHaveLength(1); // What the pictures above the board do
+    expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
     press('知道了');
     pressIcon('選單');
     pressIcon('玩法');
-    expect(screen.getByText('走一步')).toBeTruthy();
+    expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
   });
 });
 

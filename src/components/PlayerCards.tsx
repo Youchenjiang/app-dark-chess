@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { FactionColor } from '../core/types';
 import { factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
@@ -27,75 +27,82 @@ export interface PlayerCardItem {
   onPress?: () => void;
 }
 
-export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }) => (
-  <View style={styles.strip}>
-    {players.map((player, index) => {
-      const { color, name, text, spoken, isTurn, isOut, leads, hint, onPress } = player;
-      const ink = color ? FACTION_INK[color] : COLORS.textMuted;
-      const side = color ? factionName(color) : '未定';
-      return (
-        <Pressable
-          key={index}
-          testID={`player-${index}`}
-          accessible
-          accessibilityRole={onPress ? 'button' : undefined}
-          accessibilityLabel={[side, name, isOut ? '出局' : (spoken ?? text)]
-            .filter(part => part?.trim())
-            .join('，')}
-          accessibilityHint={onPress && hint}
-          accessibilityState={{ selected: isTurn }}
-          disabled={!onPress}
-          onPress={onPress}
-          style={({ pressed }) => [
-            styles.card,
-            pressed && styles.pressed,
-            isTurn && { backgroundColor: ink },
-            isOut && styles.out,
-          ]}
-        >
-          <View style={styles.row}>
-            <Text
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              {...ONE_LINE}
-              style={[styles.side, { color: ink }, isTurn && styles.onInk]}
-            >
-              {side}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              {...ONE_LINE}
-              style={[styles.name, isTurn && styles.onInk]}
-            >
-              {name}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              {...ONE_LINE}
-              style={[styles.left, isTurn && styles.onInk]}
-            >
-              {isOut ? '出局' : text}
-            </Text>
-            {leads && (
+/** Heights at normal text size: fixed, so that no word that appears moves the board */
+const NAME_ROW = 25;
+const COUNT_ROW = 21;
+
+export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }) => {
+  const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
+  return (
+    <View style={styles.strip}>
+      {players.map((player, index) => {
+        const { color, name, text, spoken, isTurn, isOut, leads, hint, onPress } = player;
+        const ink = color ? FACTION_INK[color] : COLORS.textMuted;
+        const side = color ? factionName(color) : '未定';
+        return (
+          <Pressable
+            key={index}
+            testID={`player-${index}`}
+            accessible
+            accessibilityRole={onPress ? 'button' : undefined}
+            accessibilityLabel={[side, name, isOut ? '出局' : (spoken ?? text)]
+              .filter(part => part?.trim())
+              .join('，')}
+            accessibilityHint={onPress && hint}
+            accessibilityState={{ selected: isTurn }}
+            disabled={!onPress}
+            onPress={onPress}
+            style={({ pressed }) => [
+              styles.card,
+              pressed && styles.pressed,
+              isTurn && { backgroundColor: ink },
+              isOut && styles.out,
+            ]}
+          >
+            <View style={[styles.row, { height: Math.round(NAME_ROW * scale) }]}>
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 {...ONE_LINE}
-                style={[styles.leads, isTurn && styles.onInk]}
+                style={[styles.side, { color: ink }, isTurn && styles.onInk]}
               >
-                領先
+                {side}
               </Text>
-            )}
-            {onPress && (
-              // There is more to see behind the card
-              <Icon name="next" size={14} color={isTurn ? '#FFFFFF' : COLORS.textMuted} />
-            )}
-          </View>
-        </Pressable>
-      );
-    })}
-  </View>
-);
+              <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                {...ONE_LINE}
+                style={[styles.name, isTurn && styles.onInk]}
+              >
+                {name}
+              </Text>
+            </View>
+            <View style={[styles.row, { height: Math.round(COUNT_ROW * scale) }]}>
+              <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                {...ONE_LINE}
+                style={[styles.left, isTurn && styles.onInk]}
+              >
+                {isOut ? '出局' : text}
+              </Text>
+              {leads && (
+                <Text
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  {...ONE_LINE}
+                  style={[styles.leads, isTurn && styles.onInk]}
+                >
+                  領先
+                </Text>
+              )}
+              {onPress && (
+                // There is more to see behind the card
+                <Icon name="next" size={14} color={isTurn ? '#FFFFFF' : COLORS.textMuted} />
+              )}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', gap: 6 },

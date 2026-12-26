@@ -24,7 +24,7 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames, on
       players={playerNames.map((name, playerIndex) => {
         const isTurn = match.status !== 'ended' && match.currentPlayerIndex === playerIndex;
         const faction = getPlayerFaction(match, playerIndex);
-        if (!faction) return { color: null, name, text: ' ', isTurn, isOut: false };
+        if (!faction) return { color: null, name, text: '', isTurn, isOut: false };
         const left = countPieces(match, faction.id);
         const leads = faction.id === leaderId;
         return {

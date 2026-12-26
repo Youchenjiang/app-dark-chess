@@ -7,7 +7,7 @@ import { Board } from './Board';
 import { chooseAction } from './computer';
 import { Emblem } from './Emblem';
 import { Move, State, countInGoal, engine, findPathOf, sideOf } from './engine';
-import { Rules } from './Rules';
+import { rules } from './ruleCards';
 import { SIDE_COLORS } from './sides';
 import { HOLES, distance } from './star';
 
@@ -32,7 +32,7 @@ const game: GameDefinition<State, Move> = {
 
   Emblem,
   Board,
-  Rules,
+  rules,
 };
 export default game;
 

@@ -95,9 +95,11 @@ function nextPlayerIndex(match: Match, playerIndex: number): number {
 
 /**
  * The faction still playing that has captured the most, or null when several share first
- * place. Factions that are out cannot win, however much they captured.
+ * place, or when captures do not decide this mode. Factions that are out cannot win, however
+ * much they captured.
  */
 export function getCaptureLeader(match: Match): string | null {
+  if (!match.mode.ruleSet.mostCapturesWin) return null;
   const counts = match.activeFactions.map(id => match.capturedByFaction[id].length);
   const most = Math.max(...counts);
   const leaders = match.activeFactions.filter((_, i) => counts[i] === most);

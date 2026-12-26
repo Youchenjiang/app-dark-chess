@@ -22,17 +22,29 @@ export interface Move {
   /** What a cannon jumps over, and what it takes */
   screen?: Spot;
   target?: Spot;
+  /** What it jumps over; face down when left out */
+  between?: { glyph: string; color: FactionColor };
+  /** What stands there; a black horse when left out */
+  taken?: { glyph: string; color: FactionColor };
   /** Read out in place of the picture */
   spoken: string;
 }
 
-export const MoveDiagram: React.FC<{ move: Move; cell?: number }> = ({ move, cell = 17 }) => {
+interface MoveDiagramProps {
+  move: Move;
+  cell?: number;
+  hidesName?: boolean;
+}
+
+export const MoveDiagram: React.FC<MoveDiagramProps> = ({ move, cell = 17, hidesName }) => {
+  const taken = move.taken ?? { glyph: '馬', color: 'black' };
   const at = ([col, row]: Spot, size: number) => ({
     position: 'absolute' as const,
     left: (col + 0.5) * cell - size / 2,
     top: (row + 0.5) * cell - size / 2,
   });
-  const piece = cell * 1.3;
+  // On a very small board the piece it is about stands out
+  const piece = cell * (cell < 24 ? 1.3 : 1);
   const mark = cell * 0.5;
   const steps = Array.from({ length: LINES }, (_, i) => i);
 
@@ -74,7 +86,7 @@ export const MoveDiagram: React.FC<{ move: Move; cell?: number }> = ({ move, cel
         </View>
         {move.screen && (
           <View style={at(move.screen, cell)}>
-            <SampleDisc type="King" color="black" size={cell} />
+            <SampleDisc type="King" color="black" {...move.between} size={cell} />
           </View>
         )}
         {move.target && (
@@ -85,13 +97,15 @@ export const MoveDiagram: React.FC<{ move: Move; cell?: number }> = ({ move, cel
               at(move.target, cell * 1.2),
             ]}
           >
-            <SampleDisc type="Horse" color="black" glyph="馬" size={cell} />
+            <SampleDisc type="Horse" {...taken} size={cell} />
           </View>
         )}
       </View>
-      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.name}>
-        {move.name}
-      </Text>
+      {!hidesName && (
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.name}>
+          {move.name}
+        </Text>
+      )}
     </View>
   );
 };

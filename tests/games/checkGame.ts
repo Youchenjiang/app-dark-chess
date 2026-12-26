@@ -90,6 +90,16 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
       }
     });
 
+    it('should explain itself on a few cards of one short line each', () => {
+      const { cards, details } = game.rules(count);
+      expect(cards.length).toBeGreaterThanOrEqual(3);
+      expect(cards.length).toBeLessThanOrEqual(5);
+      cards.forEach(({ line }) => expect([...line].length).toBeLessThanOrEqual(11));
+      details.forEach(line => expect([...line].length).toBeLessThanOrEqual(15));
+      const lines = [...cards.map(card => card.line), ...details];
+      expect(new Set(lines).size).toBe(lines.length);
+    });
+
     it.each<Level>(['easy', 'normal', 'hard'])(
       'should have a %s computer that plays legally',
       level => {

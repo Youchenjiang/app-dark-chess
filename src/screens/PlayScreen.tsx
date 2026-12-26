@@ -305,7 +305,6 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         <GameRulesDialog
           game={game}
           playerCount={seats.length}
-          showsIcons
           onClose={() => setShowRules(false)}
         />
       )}

@@ -339,6 +339,8 @@ export class ThreeKingdomsRules implements RuleSet {
     return { hasEnded: false };
   }
 
+  readonly mostCapturesWin = true;
+
   /**
    * Check if game should end in a draw (60-move rule)
    */

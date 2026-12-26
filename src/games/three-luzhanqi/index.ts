@@ -6,7 +6,7 @@ import { GameDefinition } from '../types';
 import { Board } from './Board';
 import { Emblem } from './Emblem';
 import { PlayerDetail } from './PlayerDetail';
-import { Rules } from './Rules';
+import { rules } from './ruleCards';
 import { chooseAction } from './computer';
 import { ArmyAction, ArmyState, engine } from './engine';
 import { describeAction, describePlayer } from './notes';
@@ -23,7 +23,7 @@ const armyChess: GameDefinition<ArmyState, ArmyAction> = {
   describeAction,
   Emblem,
   Board,
-  Rules,
+  rules,
   PlayerDetail,
 };
 

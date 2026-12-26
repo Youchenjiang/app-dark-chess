@@ -22,9 +22,15 @@ Installed and played on an Android phone. Sound and speed there are not confirme
   hollow dots of its own, and the hint starts with 「對手的」
 - The buttons above the board ran off narrow screens at the largest text size
 - A stray light line along the top edge of the board
+- The board moved a little when a side became known, because the cards above it grew
 
 ### Changed
 
+- How to play is now a few cards to swipe through, one picture and one short line each, in every
+  game and before its first one. Every other rule stands behind 詳細
+- Classic games end in a draw after 60 actions in a row without a capture, with a warning at 10.
+  The computers close in, flip and take more care the longer nobody captures. Phones that play
+  together must both have this version
 - The app is now called 三人成棋, and TriCrown on phones set to English. The package id is now
   `com.youchenjiang.tricrown`, so it installs next to the old app and starts without its data
 - New app icon and splash image: three stacked pieces and a crown, with a one-colour version for

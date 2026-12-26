@@ -12,7 +12,6 @@ import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
 import { Countdown } from '../components/Countdown';
 import { IconButton } from '../components/IconButton';
-import { IntroDialog } from '../components/IntroDialog';
 import { KeepAwake } from '../components/KeepAwake';
 import { KnockedOutDialog } from '../components/KnockedOutDialog';
 import { LeaveDialog } from '../components/LeaveDialog';
@@ -25,8 +24,8 @@ import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import {
-  END_REASONS,
   describeCheat,
+  describeCount,
   describeOnlyChoice,
   describeEvent,
   describeLastAction,
@@ -254,7 +253,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           <Countdown
             left={match.movesWithoutCapture}
             isNear={isCountNear(match)}
-            onPress={() => setNotice(END_REASONS['most-captures'])}
+            end={match.mode.ruleSet.mostCapturesWin ? '結算' : '和棋'}
+            onPress={() => setNotice(describeCount(match))}
           />
         ) : (
           <View style={gameStyles.spacer} />
@@ -320,16 +320,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       )}
       {isIntroUp && (
-        <IntroDialog
+        <RulesDialog
           mode={match.mode}
           note={
             matchCheat?.color ? `${playerNames[0]}是${factionName(matchCheat.color)}` : undefined
           }
-          onStart={() => markIntroduced(match.mode.id)}
-          onRules={() => {
-            markIntroduced(match.mode.id);
-            setShowRules(true);
-          }}
+          closeLabel="開始玩"
+          onClose={() => markIntroduced(match.mode.id)}
         />
       )}
       {isApart && <KeepAwake />}
@@ -367,7 +364,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       {showRules && (
         <RulesDialog
           mode={match.mode}
-          showsIcons
           note={matchCheat ? `作弊：${describeCheat(matchCheat, seats)}` : undefined}
           onClose={() => setShowRules(false)}
         />

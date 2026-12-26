@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/three-reversi';
 import type { ReversiState } from '../../../src/games/three-reversi/engine';
 
-const { Board, Rules, Emblem, engine } = game;
+const { Board, Emblem, engine } = game;
 const start = engine.start(3, () => 0);
 const first = engine.legalActions(start, 0)[0];
 const next = engine.apply(start, 0, first);
@@ -99,16 +99,8 @@ describe('three-colour Reversi board', () => {
     expect(cell + 2 * grid.props.hitSlop || cell).toBeGreaterThanOrEqual(31);
   });
 
-  it('should explain the rules with a picture first and the rest behind a press', () => {
-    render(
-      <>
-        <Emblem size={56} />
-        <Rules playerCount={3} />
-      </>
-    );
-    expect(screen.queryByText('沒地方夾就跳過這一輪')).toBeNull();
-    fireEvent.press(screen.getByText('勝負和細節'));
-    expect(screen.getByText('沒地方夾就跳過這一輪')).toBeTruthy();
-    render(<Rules playerCount={2} />);
+  it('should draw a picture for the menu', () => {
+    render(<Emblem size={56} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 });

@@ -16,7 +16,10 @@ export interface RuleSet {
   validateMove(match: Match, fromIndex: number, toIndex: number): ValidationResult;
   validateCapture(match: Match, fromIndex: number, toIndex: number): ValidationResult;
   checkWinCondition(match: Match): WinResult;
+  /** Too many actions in a row without a capture */
   checkDrawCondition(match: Match): boolean;
+  /** Whoever captured the most then wins, instead of nobody */
+  readonly mostCapturesWin: boolean;
   getLegalMoves(match: Match): LegalMoveSet;
   getAdjacentIndices(index: number, boardSize: number): number[];
   canPieceCapture(attacker: Piece, target: Piece): boolean;
@@ -65,7 +68,7 @@ export interface Match {
   winner: string | null; // Winning faction ID
   board: Board;
   capturedByFaction: Record<string, Piece[]>; // Captured pieces per faction
-  movesWithoutCapture: number | null; // Actions left before captures are counted (null for Classic)
+  movesWithoutCapture: number | null; // Actions left without a capture (null: no limit, in games saved before Classic had one)
   endReason?: EndReason | null; // Why the match ended (null while playing)
   lastAction?: LastAction | null; // Most recent action, for board highlights
   turnCount?: number; // Number of actions played so far

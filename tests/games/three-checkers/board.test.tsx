@@ -7,7 +7,7 @@ import { Move, State, findStops } from '../../../src/games/three-checkers/engine
 import { HOLES, SIDES } from '../../../src/games/three-checkers/star';
 import { checkGame, createRandom } from '../checkGame';
 
-const { engine, Board, Emblem, Rules } = game;
+const { engine, Board, Emblem } = game;
 const HIDDEN = { includeHiddenElements: true };
 /** Wide enough for 20 dp between holes */
 const UNIT = 20;
@@ -279,19 +279,10 @@ describe('words and pictures of 跳棋', () => {
     expect(say(at(4, 4), at(3, 0))).toBe('一顆到家');
   });
 
-  it('should show the rules, the exact ones behind a press', () => {
-    render(<Rules playerCount={2} />);
-    expect(screen.getByLabelText(/^跳過去/)).toBeTruthy();
-    expect(screen.queryByText(/過半/)).toBeNull();
-    fireEvent.press(screen.getByText('勝負和細節'));
-    expect(screen.getByText(/過半/)).toBeTruthy();
-    expect(screen.getByText(/每人 100 步/)).toBeTruthy();
-  });
-
-  it('should leave out what only happens between two', () => {
-    render(<Rules playerCount={3} />);
-    fireEvent.press(screen.getByText('勝負和細節'));
-    expect(screen.queryByText(/過半/)).toBeNull();
+  it('should tell how two people end a game only when there are two', () => {
+    const about = (count: number) => game.rules(count).details.filter(line => /不肯走/.test(line));
+    expect(about(2)).toHaveLength(1);
+    expect(about(3)).toHaveLength(0);
   });
 
   it('should draw its emblem inside the given size', () => {

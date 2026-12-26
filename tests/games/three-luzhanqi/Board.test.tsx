@@ -10,7 +10,7 @@ import { createRandom } from '../checkGame';
 import { placed, startedGame } from './helpers';
 
 jest.useFakeTimers();
-const { Board, Rules, Emblem } = armyChess;
+const { Board, Emblem } = armyChess;
 const PlayerDetail = armyChess.PlayerDetail!;
 
 type Props = BoardProps<ArmyState, ArmyAction>;
@@ -240,13 +240,6 @@ describe('Pictures and words', () => {
     render(<PlayerDetail state={engine.viewFor(state, 0)} player={1} />);
     expect(screen.getByText('吃了 1')).toBeTruthy();
     expect(screen.getByText('被吃 0')).toBeTruthy();
-  });
-
-  it('should keep the details of the rules behind one press', () => {
-    render(<Rules playerCount={3} />);
-    expect(screen.queryByText(/沒人交戰/)).toBeNull();
-    fireEvent.press(screen.getByText('勝負和細節'));
-    expect(screen.getByText(/連續 60 步沒人交戰/)).toBeTruthy();
   });
 
   it('should draw a picture for the menu', () => {

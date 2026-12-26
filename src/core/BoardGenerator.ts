@@ -194,7 +194,7 @@ function createClassicMatch(mode: GameMode): Match {
     winner: null,
     board,
     capturedByFaction: { red: [], black: [] },
-    movesWithoutCapture: null, // Classic has no draw counter
+    movesWithoutCapture: 60, // 60 actions without a capture are a draw
   };
 }
 

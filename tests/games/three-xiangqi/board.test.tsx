@@ -205,18 +205,11 @@ describe('words', () => {
 });
 
 describe('rules and menu picture', () => {
-  it('should say first what is special with three sides', () => {
-    render(<game.Rules playerCount={3} />);
-    expect(screen.getByText('將死誰，誰的棋就歸你')).toBeTruthy();
-    expect(screen.queryByText('帥將王不能隔空對望')).toBeNull();
-    fireEvent.press(screen.getByText('走法和細節'));
-    expect(screen.getByText('帥將王不能隔空對望')).toBeTruthy();
-  });
-
-  it('should leave that out for two', () => {
-    render(<game.Rules playerCount={2} />);
-    expect(screen.getByText('將死對手就贏')).toBeTruthy();
-    expect(screen.queryByText('中線通往兩家')).toBeNull();
+  it('should explain what is special with three sides, and only there', () => {
+    const lines = (count: number) => game.rules(count).cards.map(card => card.line);
+    expect(lines(3)).toContain('將死誰，誰的棋就歸你');
+    expect(lines(2)).not.toContain('將死誰，誰的棋就歸你');
+    expect(lines(2)).toContain('將死對手就贏');
   });
 
   it('should draw three generals in the menu', () => {

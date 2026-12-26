@@ -186,11 +186,12 @@ describe('Home', () => {
     render(<App />);
     await act(async () => {});
     fireEvent.press(screen.getByLabelText('玩法'));
+    fireEvent.press(screen.getByLabelText('傌馬'));
     expect(screen.getByLabelText(/^傌馬：走日字/)).toBeTruthy();
     // The exact rules are one tap away
-    expect(screen.queryByText(/連續 60 步/)).toBeNull();
-    fireEvent.press(screen.getByText('勝負和細節'));
-    expect(screen.getByText(/連續 60 步/)).toBeTruthy();
+    expect(screen.queryByText(/60 步沒人吃子/)).toBeNull();
+    fireEvent.press(screen.getByText('詳細'));
+    expect(screen.getByText('60 步沒人吃子，吃最多的贏')).toBeTruthy();
     fireEvent.press(screen.getByText('知道了'));
     act(() => useGameStore.getState().setOther(1, 'empty'));
     fireEvent.press(screen.getByLabelText('玩法'));
@@ -214,9 +215,9 @@ describe('First game', () => {
     fireEvent.press(screen.getByText('暗棋'));
     sit(1, '空位');
     fireEvent.press(screen.getByText('開始'));
-    fireEvent.press(screen.getByText('玩法'));
-    expect(screen.queryByText('開始玩')).toBeNull();
     expect(screen.getByText('大吃小，一樣大也能吃')).toBeTruthy();
+    fireEvent.press(screen.getByText('開始玩'));
+    expect(screen.queryByText('大吃小，一樣大也能吃')).toBeNull();
   });
 });
 
@@ -947,6 +948,51 @@ describe('Ending', () => {
     waitForResult();
     expect(screen.getByText('玩家二贏了！')).toBeTruthy();
     expect(screen.getByText('60 步沒人吃子，吃最多的贏')).toBeTruthy();
+  });
+
+  it('should keep the height of the cards whatever is written on them', async () => {
+    await openGame();
+    const heights = () =>
+      screen
+        .getByTestId('player-0')
+        .findAll((node: any) => node.type === ('View' as never))
+        .map((node: any) => StyleSheet.flatten(node.props.style)?.height)
+        .filter(Boolean);
+    const before = heights();
+    expect(before).toHaveLength(2);
+    tap(0);
+    expect(within(screen.getByTestId('player-0')).getByText(/剩/)).toBeTruthy();
+    expect(heights()).toEqual(before);
+  });
+
+  it('should warn before a classic draw, without naming a leader', async () => {
+    const pieces = {
+      0: piece('King', 'red'),
+      20: piece('Rook', 'black'),
+      31: piece('Pawn', 'red'),
+    };
+    await openGame(
+      midGame(GAME_MODES.classic, pieces, {
+        movesWithoutCapture: 11,
+        capturedByFaction: { red: [], black: [piece('Pawn', 'red')] },
+      })
+    );
+    tap(0);
+    tap(1);
+    expect(screen.getByText('再 10 步沒吃子就和棋')).toBeTruthy();
+    expect(screen.queryByText(/領先/)).toBeNull();
+    fireEvent.press(screen.getByText('再 10 步和棋'));
+    expect(screen.getByText('60 步沒人吃子，算和棋')).toBeTruthy();
+    act(() =>
+      useGameStore.setState({
+        match: { ...useGameStore.getState().match!, movesWithoutCapture: 1 },
+      })
+    );
+    tap(20);
+    tap(24);
+    waitForResult();
+    expect(screen.getByText('和棋')).toBeTruthy();
+    expect(screen.getByText('60 步沒人吃子，算和棋')).toBeTruthy();
   });
 });
 

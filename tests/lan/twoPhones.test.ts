@@ -116,7 +116,7 @@ describe('Two phones', () => {
     const { host, wirePort } = await openRoom();
     const guest = new Phone({
       CONNECT_PORT: `${wirePort}`,
-      EDIT: JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 1', 'ROOM_VERSION = 2']),
+      EDIT: JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 2', 'ROOM_VERSION = 3']),
     });
     await guest.tell({ do: 'join', typed: '1' });
     await until(() => guest.last?.online.problem === 'version');

@@ -72,8 +72,10 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
 
   useEffect(() => {
     if (player === null) onHint(null);
-    else if (touched === null) onHint(describeTurn(state, player));
-    else onHint(describeTouched(state, player, touched, reach));
+    // After an undo, what was touched may be gone a moment before it is let go
+    else if (touched === null || state.board[touched] === EMPTY) {
+      onHint(describeTurn(state, player));
+    } else onHint(describeTouched(state, player, touched, reach));
   }, [state, player, touched, reach, onHint]);
 
   const threatened = useMemo(

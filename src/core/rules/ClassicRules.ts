@@ -28,7 +28,7 @@ import {
  * - Rank hierarchy enforced (King > Guard > ... > Pawn)
  * - Special rules: King cannot capture Pawn, Cannon requires screen
  * - Win condition: Capture-all or stalemate
- * - No draw counter
+ * - Draw: 60 actions in a row without a capture
  */
 export class ClassicRules implements RuleSet {
   /**
@@ -185,12 +185,13 @@ export class ClassicRules implements RuleSet {
     return { hasEnded: false };
   }
 
+  readonly mostCapturesWin = false;
+
   /**
-   * Check if game should end in a draw
-   * Classic mode has no draw condition
+   * Check if game should end in a draw (60 actions without a capture)
    */
-  checkDrawCondition(_match: Match): boolean {
-    return false; // Classic mode has no draw counter
+  checkDrawCondition(match: Match): boolean {
+    return match.movesWithoutCapture === 0;
   }
 
   /**

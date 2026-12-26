@@ -5,7 +5,7 @@
 import type { GameDefinition } from '../types';
 import { Board } from './Board';
 import { Emblem } from './Emblem';
-import { Rules } from './Rules';
+import { rules } from './ruleCards';
 import { chooseAction } from './computer';
 import { XiangqiAction, XiangqiState, engine } from './engine';
 import { describeAction, describePlayer } from './words';
@@ -22,7 +22,7 @@ const game: GameDefinition<XiangqiState, XiangqiAction> = {
   describeAction,
   Emblem,
   Board,
-  Rules,
+  rules,
 };
 
 export default game;

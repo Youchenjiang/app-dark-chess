@@ -96,6 +96,22 @@ export interface PlayerCard {
   text: string;
 }
 
+export interface RuleCard {
+  /** The one line under the picture, at most 11 characters */
+  line: string;
+  /** Stays inside this space. It may hold something to press, but nothing that scrolls. */
+  Picture: React.FC<{ width: number; height: number }>;
+  /** Read out in place of the picture. Left out when what is in it speaks for itself. */
+  spoken?: string;
+}
+
+export interface GameRules {
+  /** Three to five: what a turn is, how pieces go, what takes what, how one wins */
+  cards: RuleCard[];
+  /** Every rule that no card tells, one short sentence each */
+  details: string[];
+}
+
 export interface GameDefinition<S = unknown, A = unknown> {
   /** Lower case, used in storage. Never changes once released. */
   id: string;
@@ -122,8 +138,8 @@ export interface GameDefinition<S = unknown, A = unknown> {
   /** Picture for the menu, readable at 56 dp */
   Emblem: React.FC<{ size: number }>;
   Board: React.FC<BoardProps<S, A>>;
-  /** Body of the rules dialog: pictures, a few short lines, details behind one press */
-  Rules: React.FC<{ playerCount: number }>;
+  /** How to play. The app shows it as cards to swipe through, also before the first game. */
+  rules(playerCount: number): GameRules;
   /** Shown by a press on a player's card, such as what they took. Left out if there is no more. */
   PlayerDetail?: React.FC<{ state: S; player: number }>;
 }

@@ -40,7 +40,13 @@ const stones: GameDefinition<Stones, number> = {
   describeAction: (_, __, taken) => ({ text: `拿 ${taken} 顆`, sound: 'capture' }),
   Emblem: () => null,
   Board: () => null,
-  Rules: () => null,
+  rules: () => ({
+    cards: ['拿一到三顆', '輪流拿', '拿到最後一顆就贏'].map(line => ({
+      line,
+      Picture: () => null,
+    })),
+    details: [],
+  }),
 };
 
 describe('Stones', () => checkGame(stones, { mostTurns: 14 }));

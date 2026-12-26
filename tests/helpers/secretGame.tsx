@@ -92,7 +92,10 @@ export const secretGame: GameDefinition<State, Action> = {
     sound: 'guess' in action ? 'capture' : 'move',
   }),
   Emblem: () => <View />,
-  Rules: ({ playerCount }) => <Text>{`${playerCount} 個人猜`}</Text>,
+  rules: playerCount => ({
+    cards: [{ line: `${playerCount} 個人猜`, Picture: () => <Text>？</Text> }],
+    details: ['猜中就贏'],
+  }),
   PlayerDetail: ({ state, player }) => <Text>{`數字 ${state.numbers[player]}`}</Text>,
   Board: ({ state, player, viewer, recent, suggestion, onAction, onHint }) => (
     <View>

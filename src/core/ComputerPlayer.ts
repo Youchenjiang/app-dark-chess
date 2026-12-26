@@ -375,6 +375,9 @@ class Position {
     return this.order.every(f => this.isOnOurSide(f) || this.pieceCount[f] === 0) ? WIN_SCORE : 0;
   }
 
+  /** How much closing in on weaker pieces matters */
+  chase = 1;
+
   /** Small extra for pieces that press on enemies they can take without being taken back */
   pressure(): number {
     const { cells, cols, values } = this;
@@ -401,7 +404,7 @@ class Position {
         }
       }
     }
-    return total * 0.08;
+    return total * 0.08 * this.chase;
   }
 
   /** Follow captures only; anyone may also decline */
@@ -554,6 +557,12 @@ export function chooseComputerAction(
   const target = canTeamUp && random() < TEAM_CHANCE ? targetFactionId : null;
   const position = new Position(match, factionId, target, isSharp);
   const self = match.factions.findIndex(f => f.id === factionId);
+  const isCounted = match.mode.ruleSet.mostCapturesWin;
+  const countRun = 1 - (match.movesWithoutCapture ?? DRAW_COUNTER_START) / DRAW_COUNTER_START;
+  // Where captures decide nothing, a long wait only ends in a draw: close in, flip, and play well
+  const haste = isCounted ? 0 : countRun;
+  position.chase = 1 + MAX_CHASE * haste;
+  const noise = settings.noise * (1 - haste);
   const seenBoards = new Set(recentBoards.map(boardKey));
 
   const candidates = [...legal.captures, ...legal.moves].map(({ fromIndex, toIndex }) => ({
@@ -638,13 +647,12 @@ export function chooseComputerAction(
   }
 
   // With captures about to be counted, a risky exchange beats another quiet turn
-  const drawIn = match.movesWithoutCapture;
-  const captureUrge = drawIn === null ? 0 : MAX_CAPTURE_URGE * (1 - drawIn / DRAW_COUNTER_START);
+  const captureUrge = isCounted ? MAX_CAPTURE_URGE * countRun : 0;
 
   let best: Action | null = null;
   let bestScore = -Infinity;
   const consider = (action: Action, score: number) => {
-    const noisy = score + random() * settings.noise;
+    const noisy = score + random() * noise;
     if (noisy > bestScore) {
       bestScore = noisy;
       best = action;
@@ -659,7 +667,7 @@ export function chooseComputerAction(
   );
 
   (flips ?? judgeFlips()).forEach(({ pieceIndex, score }) =>
-    consider({ type: 'flip', pieceIndex }, score)
+    consider({ type: 'flip', pieceIndex }, score + MAX_FLIP_URGE * haste)
   );
   return best!;
 }
@@ -681,6 +689,9 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 const REPEAT_PENALTY = 1.5;
 /** Extra worth of a capture just before captures are counted */
 const MAX_CAPTURE_URGE = 6;
+/** Extra weight of closing in, and extra worth of a flip, just before the count ends in a draw */
+const MAX_CHASE = 10;
+const MAX_FLIP_URGE = 8;
 /** New pieces open the game up */
 const FLIP_BONUS = 0.3;
 /** Turning a piece over helps two rivals and only one self */

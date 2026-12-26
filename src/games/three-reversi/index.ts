@@ -5,7 +5,7 @@ import { Board } from './Board';
 import { chooseAction } from './computer';
 import { Emblem } from './Emblem';
 import { ReversiAction, ReversiState, countStones, engine } from './engine';
-import { Rules } from './Rules';
+import { rules } from './ruleCards';
 import { SIDE_COLORS } from './sides';
 
 const game: GameDefinition<ReversiState, ReversiAction> = {
@@ -28,7 +28,7 @@ const game: GameDefinition<ReversiState, ReversiAction> = {
   },
   Emblem,
   Board,
-  Rules,
+  rules,
 };
 
 export default game;

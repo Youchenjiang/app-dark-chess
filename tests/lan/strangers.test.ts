@@ -9,7 +9,7 @@ jest.setTimeout(60_000);
 afterEach(hangUp);
 
 describe('Strangers', () => {
-  const hello = { t: 'hello', app: 'tricrown', version: 1 };
+  const hello = { t: 'hello', app: 'tricrown', version: 2 };
   const line = (message: unknown) => `${JSON.stringify(message)}\n`;
 
   /** Say something to the room, and see what it answers until it hangs up */

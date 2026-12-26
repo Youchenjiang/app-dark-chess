@@ -7,11 +7,12 @@ import type { GameDefinition } from './types';
 import threeCheckers from './three-checkers';
 import threeLuzhanqi from './three-luzhanqi';
 import threeReversi from './three-reversi';
+import threeXiangqi from './three-xiangqi';
 
 /** The app never looks inside a state or an action, so it does not care what they are */
 export type AnyGame = GameDefinition<any, any>;
 
-export const BOARD_GAMES: AnyGame[] = [threeCheckers, threeReversi, threeLuzhanqi];
+export const BOARD_GAMES: AnyGame[] = [threeXiangqi, threeCheckers, threeReversi, threeLuzhanqi];
 
 export const findGame = (id: string): AnyGame | undefined =>
   BOARD_GAMES.find(game => game.id === id);

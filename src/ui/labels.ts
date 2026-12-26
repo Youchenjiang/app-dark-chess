@@ -216,6 +216,7 @@ export function describeEvent(
   }
 
   if (match.movesWithoutCapture === COUNT_WARNING) {
+    if (!match.mode.ruleSet.mostCapturesWin) return `再 ${COUNT_WARNING} 步沒吃子就和棋`;
     const leader = getCaptureLeader(match);
     const standing = leader ? `${names[findPlayerByFaction(match, leader)]}領先` : '平手';
     return `再 ${COUNT_WARNING} 步結算，${standing}`;
@@ -250,20 +251,31 @@ export function describeSuggestion(match: Match, action: Action): string {
   return target ? `${glyph}吃${getPieceGlyph(target)}` : `${glyph}走到藍圈`;
 }
 
-export const END_REASONS: Record<EndReason, string> = {
+const END_REASONS: Record<EndReason, string> = {
   'capture-all': '吃光對手',
   elimination: '另外兩方出局',
   stalemate: '對手沒棋可走',
   'most-captures': '60 步沒人吃子，吃最多的贏',
   draw: '60 步沒人吃子，吃得一樣多',
 };
+const DRAW_WITHOUT_COUNT = '60 步沒人吃子，算和棋';
+
+/** Why a game ended */
+export const describeEndReason = ({ endReason, mode }: Match): string =>
+  (endReason ?? 'draw') === 'draw' && !mode.ruleSet.mostCapturesWin
+    ? DRAW_WITHOUT_COUNT
+    : END_REASONS[endReason ?? 'draw'];
+
+/** What the count above the board leads to */
+export const describeCount = ({ mode }: Match): string =>
+  mode.ruleSet.mostCapturesWin ? END_REASONS['most-captures'] : DRAW_WITHOUT_COUNT;
 
 /** Why a room could not be opened or reached */
 export const ONLINE_PROBLEMS: Record<Problem, string> = {
   'no-wifi': '先連上 Wi-Fi',
   'no-port': '開不了房，再試一次',
   'not-found': '找不到房間',
-  version: '兩支手機的版本不同',
+  version: '版本不同，兩支都要更新',
   full: '房間滿了',
   closed: '房間關了',
 };

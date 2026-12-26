@@ -57,7 +57,7 @@ describe('ClassicRules', () => {
       winner: null,
       board,
       capturedByFaction: { red: [], black: [] },
-      movesWithoutCapture: null,
+      movesWithoutCapture: 60,
     };
   }
 
@@ -265,10 +265,11 @@ describe('ClassicRules', () => {
   });
 
   describe('checkDrawCondition (T023)', () => {
-    it('should always return false for Classic mode', () => {
+    it('should be a draw once the count is used up', () => {
       const match = createTestMatch();
-      const result = classicRules.checkDrawCondition(match);
-      expect(result).toBe(false);
+      expect(classicRules.checkDrawCondition(match)).toBe(false);
+      expect(classicRules.checkDrawCondition({ ...match, movesWithoutCapture: 1 })).toBe(false);
+      expect(classicRules.checkDrawCondition({ ...match, movesWithoutCapture: 0 })).toBe(true);
     });
   });
 

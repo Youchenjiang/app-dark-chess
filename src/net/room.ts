@@ -10,7 +10,7 @@ import { Message, Peer, TIMING, Timing } from './peer';
 export const ROOM_PORT = 28617;
 
 /** Raise it whenever phones with different versions could not play together */
-export const ROOM_VERSION = 1;
+export const ROOM_VERSION = 2; // 2: classic games can end in a draw
 const APP = 'tricrown';
 
 /** Connections that have not said who they are; more than this are turned away */
@@ -37,6 +37,8 @@ interface HostOptions {
   onMessage: (seat: number, data: unknown) => void;
   /** Somebody left on purpose; the seat is open again */
   onLeave: (seat: number) => void;
+  /** Somebody could not come in, because their app is older or newer */
+  onOtherVersion?: () => void;
   port?: number;
   timing?: Timing;
 }
@@ -58,6 +60,7 @@ export async function hostRoom({
   onArrive,
   onMessage,
   onLeave,
+  onOtherVersion = () => {},
   port = ROOM_PORT,
   timing = TIMING,
 }: HostOptions): Promise<HostedRoom> {
@@ -107,7 +110,10 @@ export async function hostRoom({
   const receive = (peer: Peer, message: Message) => {
     strangers.delete(peer);
     if (message.t !== 'hello' || message.app !== APP) return peer.close();
-    if (message.version !== ROOM_VERSION) return peer.close({ t: 'refused', reason: 'version' });
+    if (message.version !== ROOM_VERSION) {
+      onOtherVersion();
+      return peer.close({ t: 'refused', reason: 'version' });
+    }
 
     const known = guests.findIndex(guest => guest !== null && guest.ticket === message.ticket);
     const free = known >= 0 ? known : guests.indexOf(null);

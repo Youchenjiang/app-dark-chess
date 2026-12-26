@@ -11,6 +11,7 @@ import {
   validateMove,
 } from '../../../src/core/GameEngine';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
+import { chooseComputerAction } from '../../../src/core/ComputerPlayer';
 import { GAME_MODES } from '../../../src/core/GameModes';
 import { getPieceGlyph } from '../../../src/core/glyphs';
 import { useGameStore } from '../../../src/store/gameStore';
@@ -177,6 +178,38 @@ describe('Three Kingdoms turn flow', () => {
     });
     expect(run(2, 5, 5)).toMatchObject({ winner: null, endReason: 'draw' });
     expect(run(2, 5, 1, ['team-a', 'team-c'])).toMatchObject({ winner: 'team-a' }); // B is out
+  });
+
+  it('should end a classic game in a draw, whoever captured more', () => {
+    const capturedByFaction = { red: [piece('Pawn', 'black')], black: [] };
+    const start = classic(
+      { 0: piece('King', 'red'), 20: piece('Rook', 'black'), 21: piece('Pawn', 'red') },
+      { movesWithoutCapture: 2, capturedByFaction }
+    );
+    const last = executeMove(start, 0, 1);
+    expect(last.status).toBe('in-progress');
+    expect(executeMove(last, 20, 24)).toMatchObject({
+      status: 'ended',
+      winner: null,
+      endReason: 'draw',
+    });
+    // A capture with the last action starts the count again
+    expect(executeCapture(last, 20, 21)).toMatchObject({
+      status: 'in-progress',
+      movesWithoutCapture: 60,
+    });
+  });
+
+  it('should play on without a limit from a position saved before there was one', () => {
+    const pieces = {
+      0: piece('King', 'red'),
+      20: piece('Rook', 'black'),
+      21: piece('Pawn', 'red'),
+    };
+    const match = executeMove(classic(pieces, { movesWithoutCapture: null }), 0, 1);
+    expect(match.movesWithoutCapture).toBeNull();
+    expect(chooseComputerAction(match, 'easy').type).toBeTruthy();
+    expect(executeCapture(match, 20, 21).movesWithoutCapture).toBeNull();
   });
 
   // Red's diagonals all land on red pieces, so red has nothing to play

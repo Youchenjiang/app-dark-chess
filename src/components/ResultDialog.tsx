@@ -5,7 +5,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Match, Piece } from '../core/types';
-import { END_REASONS, countPieces, factionName, findPlayerByFaction } from '../ui/labels';
+import { countPieces, describeEndReason, factionName, findPlayerByFaction } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -82,7 +82,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         ))}
       </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {`${END_REASONS[match.endReason ?? 'draw']}${isCheat ? '（作弊，不計戰績）' : ''}`}
+        {`${describeEndReason(match)}${isCheat ? '（作弊，不計戰績）' : ''}`}
       </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>
