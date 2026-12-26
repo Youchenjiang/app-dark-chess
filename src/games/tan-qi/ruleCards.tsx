@@ -31,14 +31,17 @@ const Finger: React.FC = () => <View style={styles.finger} />;
 
 /** Back with a finger, and off it goes */
 const PullBack = ({ width, height, isPlaying }: PictureProps) => {
-  const size = Math.min(58, height * 0.26);
+  const size = Math.min(50, height * 0.21);
   const x = width / 2;
-  const home: Spot = [x, height * 0.56];
-  const back: Spot = [x, height * 0.86];
-  const away: Spot = [x, height * 0.16];
+  // All of the sand, with room below it to pull
+  const radius = Math.min(width * 0.44, height * 0.36);
+  const middle = radius + 10;
+  const home: Spot = [x, middle + radius * 0.5];
+  const back: Spot = [x, height - size / 2 - 5];
+  const away: Spot = [x, middle - radius * 0.55];
   return (
     <View style={[styles.scene, { width, height }]}>
-      <Sand x={x} y={height * 0.36} radius={Math.min(width * 0.44, height * 0.6)} />
+      <Sand x={x} y={middle} radius={radius} />
       <Stage {...{ width, height, isPlaying }} moments={3} still={1} style={styles.over}>
         {[0, 1, 2, 3].map(i => (
           <Actor key={i} at={[x, home[1] - size * 0.72 - i * 13]} size={8} comes={1}>
@@ -61,9 +64,9 @@ const PullBack = ({ width, height, isPlaying }: PictureProps) => {
 
 /** Whoever is pushed over the edge is gone */
 const KnockOff = ({ width, height, isPlaying }: PictureProps) => {
-  const size = Math.min(58, height * 0.27);
-  const radius = Math.min(width * 0.5, height * 0.95);
-  const [x, y] = [width / 2 - radius * 0.35, height / 2];
+  const size = Math.min(50, height * 0.22);
+  const radius = Math.min(width * 0.36, height / 2 - 10);
+  const [x, y] = [width / 2 - size * 0.6, height / 2];
   const edge = x + radius;
   const target: Spot = [edge - size * 0.75, y];
   return (
@@ -121,9 +124,8 @@ const Kinds = ({ width, height, isPlaying }: PictureProps) => {
 };
 
 /** One after the other goes, until one colour is left */
-const LastOne =
-  (sides: readonly SideColor[]) =>
-  ({ width, height, isPlaying }: PictureProps) => {
+const lastOneOf = (sides: readonly SideColor[]) => {
+  const LastOne: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
     const radius = Math.min(width, height) / 2 - 10;
     const size = radius * 0.46;
     const [x, y] = [width / 2, height / 2];
@@ -161,6 +163,8 @@ const LastOne =
       </View>
     );
   };
+  return LastOne;
+};
 
 const DETAILS = [
   '開局先在自己那區排棋子',
@@ -186,7 +190,7 @@ export const rules = (playerCount: number): GameRules => {
     {
       line: '最後還有棋子就贏',
       spoken: '別人的棋子都掉下去，只剩紅棋',
-      Picture: LastOne(sidesOf(playerCount)),
+      Picture: lastOneOf(sidesOf(playerCount)),
     },
   ];
   return { cards, details: DETAILS };
