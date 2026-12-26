@@ -78,7 +78,7 @@ async function openRoom() {
 /** The app opened a room and this comes in as the other phone */
 async function comeIn() {
   await openRoom();
-  await see('等對手加入…');
+  await see('還沒來');
   // The first player is picked by chance; here it is always the person
   jest.spyOn(Math, 'random').mockReturnValue(0.1);
   guest = joinRoom({
@@ -108,16 +108,17 @@ describe('Opening a room', () => {
     fireEvent.press(screen.getByText('暗棋'));
     fireEvent.press(screen.getByLabelText('左邊：電腦簡單'));
     fireEvent.press(screen.getByLabelText('別支手機'));
-    expect(game().others).toEqual(['guest', 'empty']);
-    // Two phones only for now: choosing somebody else sends the guest away
-    fireEvent.press(screen.getByLabelText('右邊：空位'));
-    fireEvent.press(screen.getByLabelText('朋友'));
-    expect(game().others).toEqual(['empty', 'friend']);
+    expect(game().others).toEqual(['guest', 'hard']);
+    // Anybody can sit beside them, on this phone or on a third one
+    fireEvent.press(screen.getByLabelText('右邊：電腦困難'));
+    fireEvent.press(screen.getAllByLabelText('別支手機')[0]);
+    expect(game().others).toEqual(['guest', 'guest']);
+    expect(screen.queryByText('更多')).toBeNull();
   });
 
   it('should show its number, and close it again', async () => {
     await openRoom();
-    await see('等對手加入…');
+    await see('還沒來');
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByText('127.0.0.1')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('取消'));
@@ -130,7 +131,7 @@ describe('Opening a room', () => {
     await openRoom();
     await see('先連上 Wi-Fi');
     fireEvent.press(screen.getByText('再試一次'));
-    await see('等對手加入…');
+    await see('還沒來');
   });
 
   it('should start by itself, take turns, and leave out what is not for two phones', async () => {
@@ -190,6 +191,9 @@ describe('Going into a room', () => {
     host!.send(1, {
       game: number,
       isWhole,
+      turn: match.turnCount ?? 0,
+      phones: [0, 1],
+      players: ['guest', 'you'],
       text: gameToText({ match, history: shown.slice(0, -1) }),
     });
   };
@@ -205,7 +209,7 @@ describe('Going into a room', () => {
     host = await hostRoom({
       network,
       seatCount: 2,
-      about: { modeId: 'classic' },
+      about: { gameId: 'dark-chess', gameVersion: 1 },
       onSeats: () => {},
       onArrive: () => show(true),
       onMessage: (_, data) => received.push(data),
@@ -247,7 +251,7 @@ describe('Going into a room', () => {
     await openApp();
     fireEvent.press(screen.getByText('加入'));
     fireEvent.press(screen.getByText('加入')); // Nothing typed, nothing tried
-    expect(screen.getByText('兩支手機連同一個 Wi-Fi')).toBeTruthy();
+    expect(screen.getByText('手機都連同一個 Wi-Fi')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('房號'), '1');
     fireEvent.press(screen.getByText('加入'));
     await see('找不到房間');

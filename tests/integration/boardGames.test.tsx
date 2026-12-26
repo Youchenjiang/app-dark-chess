@@ -9,7 +9,10 @@ import App from '../../App';
 import { findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
-import type { Seat } from '../../src/store/seats';
+import { useOnlineStore } from '../../src/store/onlineStore';
+import type { SeatState } from '../../src/net/room';
+import type { Step } from '../../src/store/play';
+import type { Player, Seat } from '../../src/store/seats';
 import type { State } from '../helpers/secretGame';
 
 jest.mock('../../src/games', () => {
@@ -34,6 +37,7 @@ beforeEach(() => {
     records: {},
     pastPlays: [],
     plays: {},
+    apart: null,
     suggestion: null,
     lastGameId: null,
   });
@@ -218,5 +222,117 @@ describe('A game with secrets', () => {
     press('猜數');
     press('戰績');
     expect(screen.getByText('1 勝 0 敗 0 和')).toBeTruthy();
+  });
+});
+
+describe('With other phones', () => {
+  const online = (state: object) =>
+    act(() => useOnlineStore.setState({ stage: 'playing', gameId: 'secrets', ...state }));
+  const others = ['here', 'here', 'here'] as SeatState[];
+  const game = () => useBoardGames.getState().apart!;
+
+  async function sitDown(seats: Player[], state: object) {
+    render(<App />);
+    await act(async () => {});
+    act(() => useBoardGames.getState().startApart('secrets', seats));
+    online({
+      seats: others,
+      isHost: true,
+      isOver: false,
+      isCut: false,
+      wantsAgain: false,
+      ...state,
+    });
+  }
+  afterEach(() => act(() => useOnlineStore.setState({ stage: 'lobby', gameId: null, seats: [] })));
+
+  it('should offer another phone on both seats, and wait for it', async () => {
+    await openTable('猜數', ['normal', 'normal']);
+    for (const [index, side] of ['左邊', '右邊'].entries()) {
+      fireEvent.press(screen.getByLabelText(`${side}：電腦普通`));
+      fireEvent.press(screen.getAllByLabelText('別支手機')[0]);
+      expect(useBoardGames.getState().others.secrets[index]).toBe('guest');
+    }
+    const open = jest.fn();
+    const before = useOnlineStore.getState().open;
+    act(() => useOnlineStore.setState({ open }));
+    press('開始');
+    expect(open).toHaveBeenCalledWith('secrets', ['you', 'guest', 'guest']);
+    act(() => useOnlineStore.setState({ open: before }));
+  });
+
+  it('should be played where it runs, with a computer that waits like everybody', async () => {
+    await sitDown(['guest', 'you', 'easy'], {});
+    ['悔棋', '提示', '重來'].forEach(name => expect(screen.queryByLabelText(name)).toBeNull());
+    does({ hide: 1 });
+    act(() => void useBoardGames.getState().playFor(0, { hide: 3 }, 0));
+    online({ seats: ['away', 'here', 'here'] });
+    expect(screen.getByText('對手斷線，等對方回來')).toBeTruthy();
+    wait(5000);
+    expect(game().play.steps).toHaveLength(2);
+    online({ seats: others });
+    wait(5000);
+    expect(game().play.steps).toHaveLength(3);
+    expect(numbers()).toBe('-1,1,-1');
+    expect(screen.getByText('對手在想…')).toBeTruthy();
+    act(() => void useBoardGames.getState().playFor(0, { pass: true }, 3));
+    expect(screen.getByText('輪到你')).toBeTruthy();
+    expect(screen.getByText(/對手不猜/)).toBeTruthy();
+  });
+
+  it('should ask the phone that runs it, and show what it says', async () => {
+    const askHost = jest.fn();
+    await sitDown(['you', 'guest', 'guest'], { isHost: false });
+    const { state } = game().play as { state: State };
+    const seats: Player[] = ['guest', 'you', 'guest'];
+    const follow = (now: State, isNew: boolean, steps = [] as Step[]) =>
+      act(() =>
+        useBoardGames
+          .getState()
+          .follow({ gameId: 'secrets', play: { seats, state: now, steps }, isNew, askHost })
+      );
+    follow(state, true);
+    does({ hide: 2 });
+    expect(askHost).toHaveBeenCalledWith({ hide: 2 }, 0);
+    expect(screen.queryByTestId(JSON.stringify({ hide: 2 }))).toBeNull(); // Not twice
+    const next = { ...state, numbers: [-1, 2, 0] };
+    // Something that came with its secret left out
+    follow(next, false, [{ player: 0, action: null, before: state }]);
+    expect(numbers()).toBe('-1,2,0');
+    expect(screen.getByText('對手在想…')).toBeTruthy();
+    follow({ ...next, numbers: [-1, 2, -1], out: [false, true, false] }, false);
+    expect(screen.getByText('你出局了')).toBeTruthy();
+    expect(screen.queryByText('看完這局')).toBeNull();
+  });
+
+  it('should let the host decide what happens when somebody leaves', async () => {
+    const [letComputerPlay, leave] = [jest.fn(), jest.fn()];
+    await sitDown(['you', 'guest', 'guest'], { letComputerPlay, leave });
+    online({ seats: ['here', 'open', 'here'] });
+    press('讓電腦接手');
+    expect(letComputerPlay).toHaveBeenCalledTimes(1);
+    online({ isHost: false });
+    expect(screen.queryByText('讓電腦接手')).toBeNull();
+    expect(screen.getByText('對手離開了')).toBeTruthy(); // And waits for the host
+
+    online({ isHost: false, isOver: true });
+    press('選單');
+    expect(leave).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('加入')).toBeTruthy();
+  });
+
+  it('should ask for another game, which begins when everybody wants it', async () => {
+    const again = jest.fn(() => online({ wantsAgain: true }));
+    await sitDown(['you', 'guest'], { again, seats: ['here', 'here'] });
+    does({ hide: 1 });
+    act(() => void useBoardGames.getState().playFor(1, { hide: 2 }, 0));
+    does({ guess: 2, at: 1 });
+    wait(2000);
+    expect(screen.getByText('你贏了！')).toBeTruthy();
+    press('再來一局');
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('等對手…')).toBeTruthy();
+    press('回顧');
+    expect(screen.queryByLabelText('再玩')).toBeNull();
   });
 });

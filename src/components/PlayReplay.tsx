@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import type { AnyGame } from '../games';
 import { Play, findRecent } from '../store/play';
+import { ownPlayer } from '../store/seats';
 import { getPlayerNames } from '../ui/labels';
 import { PlayDetail, cardsOf } from './PlayDetail';
 import { Playback, PlaybackProps } from './Playback';
@@ -62,7 +63,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
           {...area}
           state={at(step).state}
           player={null}
-          viewer={0}
+          viewer={ownPlayer(play.seats) ?? 0}
           recent={findRecent(game, at(step))}
           suggestion={null}
           onAction={ignore}

@@ -331,8 +331,9 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
 
     undo: gameId =>
       withPlay(gameId, (game, play) => {
+        if (get().apart?.play === play) return; // Not without the others
         const index = findUndoStep(game, play);
-        if (index < 0 || get().apart?.play === play) return;
+        if (index < 0) return;
         update(game, {
           ...play,
           state: play.steps[index].before,
