@@ -1,9 +1,10 @@
 /**
- * Every game with three players, on three phones and on fewer: whole games, lost connections,
- * phones that never come back, and nothing sent that somebody hides
+ * Checks that every game must pass with three players, on three phones and on fewer: whole games,
+ * lost connections, phones that never come back, and nothing sent that somebody hides. A game
+ * has a file of its own, so that they run side by side.
  */
 
-import { BOARD_GAMES } from '../../src/games';
+import { findGame } from '../../src/games';
 import type { Match } from '../../src/core/types';
 import type { Play } from '../../src/store/play';
 import {
@@ -19,11 +20,8 @@ import {
   until,
 } from './phones';
 
-jest.setTimeout(90_000);
-afterEach(hangUp);
-
 const isDarkChess = (gameId: string) => gameId === 'dark-chess';
-const GAMES = ['dark-chess', ...BOARD_GAMES.map(({ id }) => id)];
+const HERE = 'here,here,here';
 
 /** Phones that show the same course of the same game, each from its own place */
 async function expectSameGame(host: Phone, guests: Phone[], gameId: string) {
@@ -45,29 +43,34 @@ async function expectNoSecrets(heard: string, host: Phone, guest: Phone, gameId:
     checkNothingLeaked(heard, [await host.everything<Match[]>()]);
     return;
   }
-  const state = (await host.everything<Play>()).state as any;
+  const real = await host.everything<Play>();
+  const state = real.state as any;
   const own = guest.seats.indexOf('you');
-  const sent = heard
+  // Once it is decided, everything is shown
+  const texts: string[] = heard
     .split('\n')
     .filter(line => line.includes('"t":"data"'))
-    .map(line => JSON.parse(line).data);
-  const before = sent.filter(({ text }) => !text.includes(JSON.stringify(state.end ?? 'x')));
-  expect(before.length).toBeGreaterThan(0);
+    .map(line => JSON.parse(line).data)
+    .filter(({ turn }) => turn < real.steps.length)
+    .map(({ text }) => text);
+  expect(texts.length).toBeGreaterThan(10);
   if (gameId === 'three-luzhanqi') {
     const secrets: string[] = state.armies.filter((_: string, side: number) => side !== own);
     expect(secrets.map(army => army.length)).toEqual([25, 25]);
-    before.forEach(({ text }) => secrets.forEach(army => expect(text).not.toContain(army)));
+    texts.forEach(text => secrets.forEach(army => expect(text).not.toContain(army)));
+    expect(texts.join()).toContain(state.armies[own]);
   }
   if (gameId === 'da-ma') {
-    const isEnd = (text: string) => JSON.parse(text).steps.length > 1;
-    const seeds = before
-      .filter(({ text }) => !isEnd(text))
-      .flatMap(({ text }) => [...text.matchAll(/"seed"[\],:]*(\d+)/g)].map(([, seed]) => seed));
-    expect(new Set(seeds)).toEqual(new Set(['0']));
+    // Both as part of a position and as a change to one
+    const seeds = texts.flatMap(text => [...text.matchAll(/"seed"[\],:]*(\d+)/g)]);
+    expect(new Set(seeds.map(([, seed]) => seed))).toEqual(new Set(['0']));
   }
 }
 
-describe.each(GAMES)('%s', gameId => {
+export function checkOnPhones(gameId: string): void {
+  jest.setTimeout(90_000);
+  afterEach(hangUp);
+
   it('should go from start to end on three phones, through lost connections, and again', async () => {
     const { host, guests, wires, everybody } = await startWithThree(gameId, { SEED: '3' });
     expect(host.seats).toContain('you');
@@ -111,6 +114,21 @@ describe.each(GAMES)('%s', gameId => {
       expect(next).toEqual(places.map(place => (place + 2) % 3)); // Somebody else begins
     }
   });
+
+  if (findGame(gameId)?.playerCounts.includes(2)) {
+    it('should be for two phones too, where the other one begins the next game', async () => {
+      const { host, guest } = await startGame({}, gameId, ['you', 'guest']);
+      const place = guest.seats.indexOf('you');
+      await letPlay([host, guest], true);
+      await until(() => hasEnded(host) && hasEnded(guest), 60_000);
+      await expectSameGame(host, [guest], gameId);
+      await letPlay([host, guest], false);
+      await guest.tell({ do: 'again' });
+      await host.tell({ do: 'again' });
+      await until(() => !hasEnded(host) && !hasEnded(guest));
+      expect(guest.seats.indexOf('you')).toBe(1 - place);
+    });
+  }
 
   it('should let the computer go on for a lost phone, and give the seat back', async () => {
     const table = ['you', 'easy', 'guest'];
@@ -159,6 +177,4 @@ describe.each(GAMES)('%s', gameId => {
     await until(() => !hasEnded(host));
     expect([...host.seats].sort()).toEqual(['friend', 'normal', 'you']);
   });
-});
-
-const HERE = 'here,here,here';
+}

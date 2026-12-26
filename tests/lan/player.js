@@ -32,6 +32,7 @@ const compile = (module, filename) => {
     source = source.replace(from, to);
   }
   const { outputText } = ts.transpileModule(source, {
+    fileName: filename,
     compilerOptions: {
       module: 'commonjs',
       target: 'es2020',
