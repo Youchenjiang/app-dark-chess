@@ -174,6 +174,20 @@ describe('board of 跳棋', () => {
       expect(onAction).toHaveBeenCalledWith({ from: middle, to: target });
     });
 
+    it('should not lose a press that is over before the board is drawn again', () => {
+      const { onAction } = show(only({ [middle]: 0 }));
+      const { props } = surface();
+      act(() => {
+        props.onResponderGrant(finger(middle));
+        props.onResponderRelease();
+        props.onResponderGrant(finger(target));
+        props.onResponderRelease();
+        props.onResponderRelease();
+      });
+      expect(onAction).toHaveBeenCalledTimes(1);
+      expect(onAction).toHaveBeenCalledWith({ from: middle, to: target });
+    });
+
     it('should let the finger slide to another hole before it is lifted', () => {
       const { onAction } = show(only({ [middle]: 0 }));
       touch('Grant', finger(middle));
