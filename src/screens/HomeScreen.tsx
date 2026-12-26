@@ -172,15 +172,14 @@ const styles = StyleSheet.create({
   shortContent: { paddingBottom: 16, gap: 14 },
   title: {
     marginBottom: 14,
-    fontSize: 46,
+    // No letter spacing: Android versions differ in where they put the space at the ends, which
+    // moved the title off centre. Four characters fit a 320 dp wide phone at the largest size.
+    fontSize: 48,
     fontWeight: 'bold',
-    letterSpacing: 6,
-    // Balances the space after the last character
-    paddingLeft: 6,
     textAlign: 'center',
     color: COLORS.text,
   },
-  shortTitle: { marginBottom: 0, fontSize: 36 },
+  shortTitle: { marginBottom: 0, fontSize: 42 },
   modes: { flexDirection: 'row', gap: 12 },
   mode: {
     flex: 1,
