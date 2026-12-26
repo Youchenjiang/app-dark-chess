@@ -16,6 +16,19 @@ describe('A lost phone', () => {
     await until(() => host.last!.online.seats[1] === 'here' && !guest.last!.online.isCut);
   });
 
+  it('should go on when the app that keeps the room comes back from the background', async () => {
+    const { host, guest } = await startGame();
+    await host.tell({ do: 'playOn', isOn: true });
+    await guest.tell({ do: 'playOn', isOn: true });
+    await until(() => isAt(guest, 4));
+    host.freeze(true);
+    await until(() => guest.last!.online.isCut);
+    host.freeze(false);
+    await until(() => !guest.last!.online.isCut && host.last!.online.seats[1] === 'here');
+    const turn = guest.turn;
+    await until(() => isAt(host, turn + 4) && isAt(guest, turn + 4));
+  });
+
   it('should give the seat back to someone whose app was closed', async () => {
     const { host, guest, wire, wirePort } = await startGame();
     await host.tell({ do: 'playOn', isOn: true });

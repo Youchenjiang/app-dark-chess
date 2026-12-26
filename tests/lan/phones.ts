@@ -68,6 +68,10 @@ export class Phone {
     await until(() => this.history !== null);
     return this.history!;
   }
+  /** Like an app in the background: it neither says nor hears anything, but is still there */
+  freeze(isFrozen: boolean) {
+    this.child.kill(isFrozen ? 'SIGSTOP' : 'SIGCONT');
+  }
   kill() {
     this.child.kill('SIGKILL');
   }
