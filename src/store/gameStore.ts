@@ -27,7 +27,6 @@ import {
   canTeamUp,
   computersIn,
   isComputer,
-  fitOthers,
   isSolo,
   playersAt,
   readOthers,
@@ -445,10 +444,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     setOther: (index, seat) => {
-      const others = fitOthers(
-        get().others.map((other, i) => (i === index ? seat : other)),
-        index
-      );
+      const others = get().others.map((other, i) => (i === index ? seat : other));
       if (others.every(other => other === 'empty')) return; // Nobody to play with
       set({ others });
       saveSettings();

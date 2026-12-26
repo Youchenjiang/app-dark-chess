@@ -37,14 +37,8 @@ export const isSolo = (seats: Seat[]): boolean =>
   computersIn(seats).length > 0 &&
   seats.every(seat => seat === 'you' || seat === 'empty' || isComputer(seat));
 
-/**
- * Games between phones are for two so far: a guest and anyone else cannot both stay, so the seat
- * chosen last wins and the other one is left empty
- */
-export const fitOthers = (others: Seat[], chosen: number): Seat[] =>
-  others.includes('guest') && !others.includes('empty')
-    ? others.map((seat, i) => (i === chosen ? seat : 'empty'))
-    : others;
+/** Whether the game needs other phones */
+export const needsRoom = (seats: Seat[]): boolean => seats.includes('guest');
 
 /** Two computers can go for the same person */
 export const canTeamUp = (seats: Seat[]): boolean => computersIn(seats).length === 2;
