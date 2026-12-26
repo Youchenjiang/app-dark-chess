@@ -149,20 +149,22 @@ export const freePort = () =>
     });
   });
 
-export async function openRoom() {
+export async function openRoom(env: Record<string, string> = {}) {
   const [port, wirePort] = [await freePort(), await freePort()];
-  const host = new Phone({ LISTEN_PORT: `${port}` });
+  const host = new Phone({ LISTEN_PORT: `${port}`, ...env });
   const wire = new Wire(wirePort, port);
   await host.tell({ do: 'open' });
   await until(() => host.last?.online.stage === 'waiting');
   return { host, wire, port, wirePort };
 }
 
-export async function startGame() {
-  const room = await openRoom();
-  const guest = new Phone({ CONNECT_PORT: `${room.wirePort}` });
+export async function startGame(env: Record<string, string> = {}) {
+  const room = await openRoom(env);
+  const guest = new Phone({ CONNECT_PORT: `${room.wirePort}`, ...env });
   await guest.tell({ do: 'join', typed: '1' });
-  await until(() => guest.last?.online.stage === 'playing' && guest.last.game.match);
+  await until(() =>
+    [room.host, guest].every(({ last }) => last?.online.stage === 'playing' && last.game.match)
+  );
   return { ...room, guest };
 }
 
