@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Seat } from '../store/seats';
-import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 import { ICON_BUTTON_SIZE, IconButton } from './IconButton';
 import { SeatDialog } from './SeatDialog';
 import { SEAT_WIDTH, SeatView } from './SeatView';
@@ -38,7 +38,9 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   corner,
   children,
 }) => {
-  const isShort = useWindowDimensions().height < SHORT_SCREEN;
+  const { width, height } = useWindowDimensions();
+  const isShort = height < SHORT_SCREEN;
+  const isWide = width >= WIDE_SCREEN && !isShort;
   /** Seat being changed */
   const [openSeat, setOpenSeat] = useState<number | null>(null);
 
@@ -59,7 +61,13 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
           </Pressable>
         )}
       </View>
-      <ScrollView contentContainerStyle={[styles.content, isShort && styles.shortContent]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          isShort && styles.shortContent,
+          isWide && styles.wideContent,
+        ]}
+      >
         <Text
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityRole="header"
@@ -129,6 +137,8 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
     gap: 12,
   },
+  /** The buttons stay near the seats, where the mouse is */
+  wideContent: { justifyContent: 'center', gap: 44 },
   shortContent: { paddingTop: 0, paddingBottom: 20 },
   title: { fontSize: 38, fontWeight: 'bold', color: COLORS.text },
   shortTitle: { fontSize: 30 },

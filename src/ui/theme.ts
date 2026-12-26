@@ -44,6 +44,8 @@ export const ONE_LINE = {
 export const MAX_READING_SCALE = 1.5;
 /** Below this height, decoration gives way to what people came for */
 export const SHORT_SCREEN = 640;
+/** From this width on, a computer's window: the menu spreads out over it */
+export const WIDE_SCREEN = 900;
 /** Widest the layout grows on tablets */
 export const MAX_CONTENT_WIDTH = 620;
 

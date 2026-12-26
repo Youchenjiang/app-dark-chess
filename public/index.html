@@ -50,6 +50,13 @@
         height: 100%;
         flex: 1;
       }
+      /* The board would touch the lower edge of a computer's window */
+      @media (min-width: 700px) {
+        #root {
+          box-sizing: border-box;
+          padding: 8px 0 20px;
+        }
+      }
       /* On a very tall screen the start button would end up far from the seats */
       @media (min-width: 700px) and (min-height: 1200px) {
         body {
@@ -63,6 +70,10 @@
       /* A lone space keeps its line, so the board stays put when the sides become known */
       [data-testid^='player-'] [dir] {
         white-space: pre;
+      }
+      /* A piece is dragged over this one: the browser must not take that for scrolling */
+      [data-testid='touch-surface'] {
+        touch-action: none;
       }
       /* A long press names a button instead of offering to save its picture */
       img {

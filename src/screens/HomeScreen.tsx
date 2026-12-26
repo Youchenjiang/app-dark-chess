@@ -15,7 +15,7 @@ import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import { GameRulesDialog } from '../components/GameRulesDialog';
 import { RulesDialog } from '../components/RulesDialog';
 import { DARK_CHESS, GAMES, HomeGame } from '../ui/games';
-import { COLORS, MAX_FONT_SCALE, ONE_LINE, SHORT_SCREEN } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE, ONE_LINE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 
 interface HomeScreenProps {
   games?: HomeGame[];
@@ -36,7 +36,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSettings,
 }) => {
   const { others, match } = useGameStore();
-  const isShort = useWindowDimensions().height < SHORT_SCREEN;
+  const { width, height } = useWindowDimensions();
+  const isShort = height < SHORT_SCREEN;
+  const isWide = width >= WIDE_SCREEN && !isShort;
   const [showRules, setShowRules] = useState(false);
   const { plays, lastGameId, others: othersByGame } = useBoardGames();
   // The one on the screen last comes first; what is left of the others is at their own tables
@@ -46,10 +48,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   /** Whose rules the question mark shows; none is dark chess */
   const lastGame = lastGameId === null ? undefined : findGame(lastGameId);
   const isOnly = games.length === 1;
-  const emblemSize = isOnly ? 156 : isShort ? 66 : 104;
+  const emblemSize = isOnly || isWide ? 156 : isShort ? 66 : 104;
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, isWide && styles.wideScreen]}>
       <View style={styles.corner}>
         {canPlayOnline && (
           <Pressable
@@ -67,7 +69,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <IconButton icon="help" label="玩法" onPress={() => setShowRules(true)} />
         <IconButton icon="gear" label="設定" onPress={onSettings} />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, isShort && styles.shortContent]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          isShort && styles.shortContent,
+          isWide && styles.wideContent,
+        ]}
+      >
         <AppTitle />
         <View style={[styles.games, isShort && styles.shortGames]}>
           {games.map(({ id, name, Emblem }) => (
@@ -80,6 +88,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 styles.game,
                 isOnly && styles.onlyGame,
                 isShort && styles.shortGame,
+                isWide && styles.wideGame,
                 pressed && styles.pressed,
               ]}
             >
@@ -89,7 +98,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Text
                 {...ONE_LINE}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
-                style={[styles.name, isOnly && styles.onlyName]}
+                style={[styles.name, (isOnly || isWide) && styles.largeName]}
               >
                 {name}
               </Text>
@@ -101,6 +110,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             kind="primary"
             label={isOnly ? '繼續' : `繼續${unfinished.name}`}
             onPress={() => onContinue(unfinished.id)}
+            style={isWide && styles.wideContinue}
           />
         )}
       </ScrollView>
@@ -121,6 +131,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  /** Room for all games beside each other */
+  wideScreen: { maxWidth: 1080 },
   corner: {
     flexDirection: 'row',
     paddingHorizontal: 10,
@@ -144,12 +156,15 @@ const styles = StyleSheet.create({
     gap: 28,
   },
   shortContent: { paddingBottom: 12, gap: 12 },
+  wideContent: { gap: 52 },
   games: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 10 },
   shortGames: { rowGap: 0 },
   game: { width: '50%', alignItems: 'center', paddingVertical: 8, gap: 8, borderRadius: 16 },
   onlyGame: { width: 200, paddingVertical: 14 },
   shortGame: { paddingVertical: 5, gap: 4 },
+  wideGame: { width: 204, paddingVertical: 14 },
   pressed: { backgroundColor: COLORS.pressed },
+  wideContinue: { width: 424, alignSelf: 'center' },
   name: { fontSize: 19, fontWeight: 'bold', color: COLORS.text },
-  onlyName: { fontSize: 24 },
+  largeName: { fontSize: 24 },
 });

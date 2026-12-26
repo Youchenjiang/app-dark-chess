@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { Image, useWindowDimensions } from 'react-native';
-import { SHORT_SCREEN } from '../ui/theme';
+import { SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 
 /** Size it is drawn at */
 const WIDTH = 280;
@@ -12,7 +12,9 @@ const HEIGHT = 93;
 
 export const AppTitle: React.FC = () => {
   const screen = useWindowDimensions();
-  const width = Math.min(screen.height < SHORT_SCREEN ? 200 : WIDTH, screen.width * 0.78);
+  const isShort = screen.height < SHORT_SCREEN;
+  const widest = isShort ? 200 : screen.width >= WIDE_SCREEN ? WIDTH * 1.5 : WIDTH;
+  const width = Math.min(widest, screen.width * 0.78);
   return (
     <Image
       source={require('../../assets/title/title-zh.png')}
