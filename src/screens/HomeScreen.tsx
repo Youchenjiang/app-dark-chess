@@ -76,11 +76,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </View>
       <ScrollView contentContainerStyle={[styles.content, isShort && styles.shortContent]}>
         <Text
-          maxFontSizeMultiplier={MAX_READING_SCALE}
+          {...ONE_LINE}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityRole="header"
           style={[styles.title, isShort && styles.shortTitle]}
         >
-          暗棋
+          三人成棋
         </Text>
 
         <View style={styles.modes}>
@@ -171,15 +172,15 @@ const styles = StyleSheet.create({
   shortContent: { paddingBottom: 16, gap: 14 },
   title: {
     marginBottom: 14,
-    fontSize: 54,
+    fontSize: 46,
     fontWeight: 'bold',
-    letterSpacing: 12,
+    letterSpacing: 6,
     // Balances the space after the last character
-    paddingLeft: 12,
+    paddingLeft: 6,
     textAlign: 'center',
     color: COLORS.text,
   },
-  shortTitle: { marginBottom: 0, fontSize: 38 },
+  shortTitle: { marginBottom: 0, fontSize: 36 },
   modes: { flexDirection: 'row', gap: 12 },
   mode: {
     flex: 1,

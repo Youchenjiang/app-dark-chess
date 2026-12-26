@@ -1,6 +1,6 @@
-# 暗棋 (Dark Chess / Banqi) - React Native Game
+# 三人成棋（TriCrown）
 
-三國暗棋與經典暗棋，使用 React Native 與 Expo 開發。
+給三個人玩的棋。目前有三國暗棋，也能玩兩個人的經典暗棋。使用 React Native 與 Expo 開發。
 
 ## 功能特色
 

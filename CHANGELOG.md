@@ -25,6 +25,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 ### Changed
 
+- The app is now called 三人成棋, and TriCrown on phones set to English. The package id stays, so it
+  installs over the old app and keeps its data
 - New app icon and splash image: three stacked pieces and a crown, with a one-colour version for
   Android's themed icons
 - Icons in place of the text buttons above the board, and a calmer area below them: only the player

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dark Chess App",
+    "name": "三人成棋",
     "slug": "dark-chess-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,6 +27,12 @@
     },
     "icon": "./assets/icon.png",
     "plugins": [
+      [
+        "./plugins/withEnglishName",
+        {
+          "name": "TriCrown"
+        }
+      ],
       [
         "expo-av",
         {
