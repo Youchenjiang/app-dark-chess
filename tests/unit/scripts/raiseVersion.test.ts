@@ -41,19 +41,26 @@ describe('Raising it', () => {
   it('should change every place, and nothing when something is wrong', () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'version-'));
     FILES.forEach(name => fs.copyFileSync(path.join(root, name), path.join(folder, name)));
-    const before = FILES.map(name => read(folder, name));
+    const write = (lines: string[]) =>
+      fs.writeFileSync(
+        path.join(folder, 'CHANGELOG.md'),
+        `# Changelog\n\n## Unreleased\n\n${lines.map(line => `- ${line}\n`).join('')}\nDetails\n`
+      );
 
-    expect(() => raiseVersion(folder, 'last', [], '2027-01-02')).toThrow();
-    expect(() => raiseVersion(folder, 'last', ['一', '二', '三', '四'], '2027-01-02')).toThrow();
-    expect(() => raiseVersion(folder, 'last', ['長'.repeat(31)], '2027-01-02')).toThrow();
-    expect(FILES.map(name => read(folder, name))).toEqual(before);
+    [[], ['一', '二', '三', '四'], ['長'.repeat(31)]].forEach(lines => {
+      write(lines);
+      const before = FILES.map(name => read(folder, name));
+      expect(() => raiseVersion(folder, 'last', '2027-01-02')).toThrow();
+      expect(FILES.map(name => read(folder, name))).toEqual(before);
+    });
 
-    const version = raiseVersion(folder, 'last', ['修好 $& 了'], '2027-01-02');
+    write(['修好 $& 了']);
+    const version = raiseVersion(folder, 'last', '2027-01-02');
     expect(JSON.parse(read(folder, 'version.json'))).toEqual({ version, news: ['修好 $& 了'] });
     expect(JSON.parse(read(folder, 'package.json')).version).toBe(version);
     expect(JSON.parse(read(folder, 'package-lock.json')).version).toBe(version);
     expect(read(folder, 'CHANGELOG.md')).toContain(
-      `## Unreleased\n\n## ${version} - 2027-01-02\n\n- 修好 $& 了\n`
+      `## Unreleased\n\n## ${version} - 2027-01-02\n\n- 修好 $& 了\n\nDetails\n`
     );
     fs.rmSync(folder, { recursive: true });
   });

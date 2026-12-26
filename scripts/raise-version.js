@@ -1,13 +1,14 @@
 /**
  * Raises the version everywhere at once, with what is new in it for the people who play:
  *
- *   node scripts/raise-version.js middle "多了五種棋" "玩法改成圖卡"
+ *   node scripts/raise-version.js middle
  *
  *   first   the app becomes something else
  *   middle  the app can do something it could not do before
  *   last    something it could do works better, or works again
  *
- * The lines, one to three, are shown in the settings and on the release page.
+ * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to three lines. It is
+ * shown in the settings and on the release page.
  */
 
 const fs = require('fs');
@@ -26,20 +27,30 @@ function raise(version, place) {
   return raised.join('.');
 }
 
-function raiseVersion(root, place, news, today) {
+/** The list right under a heading, without what comes after it */
+function listUnder(changelog, heading) {
+  const [, after] = changelog.split(heading);
+  const list = [];
+  for (const line of after.trimStart().split('\n')) {
+    if (!line.startsWith('- ')) break;
+    list.push(line.slice(2).trim());
+  }
+  return list;
+}
+
+function raiseVersion(root, place, today) {
   const file = name => path.join(root, name);
   const read = name => JSON.parse(fs.readFileSync(file(name), 'utf8'));
   const write = (name, data) => fs.writeFileSync(file(name), `${JSON.stringify(data, null, 2)}\n`);
 
-  if (news.length < 1 || news.length > 3) throw new Error('Say what is new in one to three lines');
-  const long = news.find(line => [...line].length > MAX_LINE);
-  if (long) throw new Error(`Longer than ${MAX_LINE} characters: ${long}`);
   const version = raise(read('version.json').version, place);
-
   const changelog = fs.readFileSync(file('CHANGELOG.md'), 'utf8');
   const heading = '## Unreleased\n';
   if (!changelog.includes(heading)) throw new Error('No "Unreleased" part in CHANGELOG.md');
-  const lines = news.map(line => `- ${line}`).join('\n');
+  const news = listUnder(changelog, heading);
+  if (news.length < 1 || news.length > 3) throw new Error('Say what is new in one to three lines');
+  const long = news.find(line => [...line].length > MAX_LINE);
+  if (long) throw new Error(`Longer than ${MAX_LINE} characters: ${long}`);
 
   write('version.json', { version, news });
   write('package.json', { ...read('package.json'), version });
@@ -48,7 +59,7 @@ function raiseVersion(root, place, news, today) {
   write('package-lock.json', { ...lock, version });
   fs.writeFileSync(
     file('CHANGELOG.md'),
-    changelog.replace(heading, () => `${heading}\n## ${version} - ${today}\n\n${lines}\n`)
+    changelog.replace(heading, () => `${heading}\n## ${version} - ${today}\n`)
   );
   return version;
 }
@@ -56,7 +67,6 @@ function raiseVersion(root, place, news, today) {
 module.exports = { raise, raiseVersion };
 
 if (require.main === module) {
-  const [place, ...news] = process.argv.slice(2);
   const today = new Date().toISOString().slice(0, 10);
-  console.log(raiseVersion(path.join(__dirname, '..'), place, news, today));
+  console.log(raiseVersion(path.join(__dirname, '..'), process.argv[2], today));
 }
