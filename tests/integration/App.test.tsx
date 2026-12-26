@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { StyleSheet, Vibration } from 'react-native';
 import { Audio } from 'expo-av';
 import App from '../../App';
+import { news, version } from '../../version.json';
 import { HomeScreen } from '../../src/screens/HomeScreen';
 import { FACTION_INK } from '../../src/ui/theme';
 import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
@@ -557,6 +558,17 @@ describe('Cheat mode', () => {
 });
 
 describe('Settings', () => {
+  it('should say which version this is, and what is new in it', async () => {
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByLabelText('設定'));
+    fireEvent.press(screen.getByText(`三人成棋 ${version}`));
+    expect(screen.getByText(`${version} 更新`)).toBeTruthy();
+    news.forEach(line => expect(screen.getByText(line)).toBeTruthy());
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByText(`${version} 更新`)).toBeNull();
+  });
+
   it('should turn sound and vibration off, and set how long computers wait', async () => {
     useGameStore.setState({ others: ['normal', 'normal'] });
     render(<App />);

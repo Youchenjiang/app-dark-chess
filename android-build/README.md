@@ -15,17 +15,30 @@ I-accept-the-Android-SDK-License-Agreement
 
 沒有這個檔案，編譯會直接停止。加進去之後會自動開始第一次編譯。
 
-## 之後：再編一次
+## 出新版本
 
-修改這個資料夾裡的 `request.md`（沒有就新增），寫上日期或原因，就會用當下的程式再編一次。
+```
+node scripts/raise-version.js middle "多了五種棋" "玩法改成圖卡"
+```
+
+- `middle`：多會做一件事，中間的數字加一
+- `last`：修好或做得更順，最後的數字加一
+- `first`：整個 App 大改
+
+後面一到三行是這版更新，會出現在設定頁和 Release。這個指令會一起改 `version.json`、`package.json` 和更新紀錄，
+提交後就會自動編譯 `tricrown-(版本).apk`。
+
+## 不換版本，只編一次來試
+
+修改這個資料夾裡的 `request.md`，寫上日期或原因。檔名會多一段提交編號，例如 `tricrown-1.1.0-2e43bb0.apk`。
 
 ## 放到 Release，讓手機直接下載
 
-新增或修改 `release.json`，就會把已經編譯好的檔案放到公開的預先發行頁（`.github/workflows/android-release.yml`）。
-任何人都能下載，不用登入，所以每次都要由專案的擁有者同意後才加。
+把 `release.json` 改成要公開的版本和它的編譯編號，就會放到公開的預先發行頁（`.github/workflows/android-release.yml`）。
+標題、說明和檔名都從 `version.json` 來。任何人都能下載，不用登入，所以每次都要由專案的擁有者同意後才改。
 
-- `runId`、`file`：哪一次編譯，和它的安裝檔名稱
-- `tag`、`title`、`notes`：發行頁的標籤、標題和說明
+- `version`：例如 `1.1.0`
+- `runId`：哪一次編譯
 
 ## 注意
 

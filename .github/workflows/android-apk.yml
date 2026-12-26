@@ -1,6 +1,7 @@
 # Builds an installable Android file (APK) for trying the game on a real phone.
 #
-# Starts only when one of the two files under "paths" changes, and stops at once unless
+# Starts only when one of the files under "paths" changes: a new version, or a request to try
+# the present state, which gets the commit in its name. Stops at once unless
 # the owner of the repository has accepted the Android SDK terms. See android-build/README.md.
 name: Android APK
 
@@ -12,6 +13,7 @@ on:
     paths:
       - android-build/sdk-terms.md
       - android-build/request.md
+      - version.json
 
 permissions:
   contents: read
@@ -28,6 +30,8 @@ jobs:
       EXPO_NO_TELEMETRY: '1'
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - name: Check that the Android SDK terms were accepted
         run: |
@@ -55,8 +59,11 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon
 
-      - name: Name the file after the commit
-        run: mv android/app/build/outputs/apk/release/app-release.apk "tricrown-${GITHUB_SHA::7}.apk"
+      - name: Name the file after the version
+        run: |
+          version=$(jq -er .version version.json)
+          if git diff --quiet HEAD^ HEAD -- version.json; then version="$version-${GITHUB_SHA::7}"; fi
+          mv android/app/build/outputs/apk/release/app-release.apk "tricrown-$version.apk"
 
       # Android only installs a file over an earlier one when both are signed with the same key.
       # The expected key is the test key that comes with the Expo template.
@@ -69,6 +76,11 @@ jobs:
           "$tools/aapt2" dump badging "$apk" > badging.txt
           echo "::notice title=APK::$(grep -E '^(package|uses-permission|native-code)' badging.txt | tr '\n' ' ')"
           echo "::notice title=Signing key::$cert"
+          version=$(jq -er .version version.json)
+          if ! grep -q "versionName='$version'" badging.txt; then
+            echo "::error::The app inside does not say it is $version."
+            exit 1
+          fi
           if [ "$cert" != "$expected" ]; then
             echo '::error::Signed with another key, so this file would not install over the earlier ones.'
             exit 1

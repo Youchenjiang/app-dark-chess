@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-26
+
+- 多了五種棋：跳棋、黑白棋、軍棋、象棋、打馬
+- 玩法改成圖卡，第一次玩會先看到
+- 經典暗棋 60 步沒人吃子就和棋
+
 Installed and played on an Android phone. Sound and speed there are not confirmed yet.
 
 ### Fixed

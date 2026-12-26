@@ -29,13 +29,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Read the request
+      # The name, the title and the text all come from version.json as it was when the file was built
+      - name: Read the request and the version it is about
         run: |
-          jq -e '[.runId, .file, .tag, .title, .notes] | all(. != null and . != "")' android-build/release.json
-          for key in runId file tag title; do
-            echo "$key=$(jq -r ".$key" android-build/release.json | head -n 1)" >> "$GITHUB_ENV"
-          done
-          jq -r '.notes' android-build/release.json > notes.md
+          runId=$(jq -er .runId android-build/release.json)
+          version=$(jq -er .version android-build/release.json)
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$runId" --jq '.head_sha')
+          gh api "repos/$GH_REPO/contents/version.json?ref=$commit" --jq .content | base64 -d > built.json
+          if [ "$(jq -er .version built.json)" != "$version" ]; then
+            echo "::error::Build $runId is not version $version."
+            exit 1
+          fi
+          jq -er '.news[] | "- " + .' built.json > notes.md
+          {
+            echo "runId=$runId"
+            echo "commit=$commit"
+            echo "tag=v$version"
+            echo "title=三人成棋 $version"
+            echo "file=tricrown-$version.apk"
+          } >> "$GITHUB_ENV"
 
       - name: Fetch the file from the build and compare it with what the build uploaded
         run: |
@@ -45,8 +57,6 @@ jobs:
           gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$file"
           echo "${digest#sha256:}  $file" | sha256sum --check
           unzip -l "$file" AndroidManifest.xml
-          commit=$(gh api "repos/$GH_REPO/actions/runs/$runId" --jq '.head_sha')
-          echo "commit=$commit" >> "$GITHUB_ENV"
 
       - name: Publish the pre-release
         run: |
