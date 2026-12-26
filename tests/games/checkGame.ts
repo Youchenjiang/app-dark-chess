@@ -1,0 +1,107 @@
+/**
+ * Checks that every game must pass, whatever its rules are. Use it in the game's own test:
+ *
+ *   describe('跳棋', () => checkGame(game, { games: 30, mostTurns: 600 }));
+ */
+
+import { GameDefinition, Level } from '../../src/games/types';
+
+/** Small seeded generator, so a failing game can be played again */
+export function createRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
+interface Options {
+  /** Random games for each number of players */
+  games?: number;
+  /** Every game has to end by itself within this many actions */
+  mostTurns: number;
+}
+
+/** Throws when a value would change on its way through storage or to another phone */
+function expectPlain(value: unknown): void {
+  expect(JSON.parse(JSON.stringify(value))).toStrictEqual(value);
+}
+
+export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): void {
+  const { engine } = game;
+  const { games = 20, mostTurns } = options;
+
+  it('should offer a game for three', () => {
+    expect(game.playerCounts).toContain(3);
+    expect(game.id).toMatch(/^[a-z][a-z0-9-]*$/);
+    expect([...game.name].length).toBeLessThanOrEqual(3);
+  });
+
+  describe.each(game.playerCounts.map(count => [count]))('with %i players', count => {
+    const players = Array.from({ length: count }, (_, player) => player);
+
+    it('should start the same way from the same random numbers', () => {
+      expect(engine.start(count, createRandom(1))).toEqual(engine.start(count, createRandom(1)));
+    });
+
+    it('should play random games to an end, keeping every promise on the way', () => {
+      for (let seed = 1; seed <= games; seed++) {
+        const random = createRandom(seed);
+        let state = engine.start(count, random);
+        let turn = 0;
+        for (; engine.result(state) === null; turn++) {
+          if (turn >= mostTurns) throw new Error(`Game ${seed} did not end`);
+          const acting = engine.playersToAct(state);
+          expect(acting.length).toBeGreaterThan(0);
+          const player = acting[Math.floor(random() * acting.length)];
+          expect(engine.isOut(state, player)).toBe(false);
+
+          const actions = engine.legalActions(state, player);
+          expect(actions.length).toBeGreaterThan(0); // Nobody gets stuck
+          const action = actions[Math.floor(random() * actions.length)];
+
+          // Close looks are slow, so not at every turn
+          if (turn % 7 === 0) {
+            expectPlain(state);
+            expectPlain(action);
+            const view = engine.viewFor(state, player);
+            expectPlain(view);
+            expect(engine.legalActions(view, player)).toEqual(actions);
+            expect([...game.describeAction(state, player, action).text].length).toBeLessThan(6);
+            players.forEach(p =>
+              expect([...game.describePlayer(state, p).text].length).toBeLessThan(6)
+            );
+          }
+
+          const before = turn % 7 === 0 ? JSON.stringify(state) : null;
+          const next = engine.apply(state, player, action);
+          if (before) expect(JSON.stringify(state)).toBe(before);
+          state = next;
+        }
+        const { winner } = engine.result(state)!;
+        expect(engine.playersToAct(state)).toEqual([]);
+        if (winner !== null) expect(engine.isOut(state, winner)).toBe(false);
+      }
+    });
+
+    it.each<Level>(['easy', 'normal', 'hard'])(
+      'should have a %s computer that plays legally',
+      level => {
+        const random = createRandom(7);
+        let state = engine.start(count, random);
+        for (let turn = 0; turn < 24 && engine.result(state) === null; turn++) {
+          const [player] = engine.playersToAct(state);
+          const deadline = Date.now() + 60;
+          const action = game.chooseAction(engine.viewFor(state, player), player, level, {
+            random,
+            isPastDeadline: () => Date.now() > deadline,
+            recent: [],
+          });
+          expect(Date.now() - deadline).toBeLessThan(400); // Stops when told to
+          expect(engine.legalActions(state, player)).toContainEqual(action);
+          state = engine.apply(state, player, action);
+        }
+      }
+    );
+  });
+}
