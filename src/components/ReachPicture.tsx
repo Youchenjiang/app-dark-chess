@@ -1,11 +1,11 @@
 /**
- * ReachPicture - One small board, and under it the pieces: a press shows where that one can go
+ * ReachPicture - One small board, and under it the pieces: a press shows how that one goes
  */
 
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { COLORS } from '../ui/theme';
-import { Move, MoveDiagram } from './MoveDiagram';
+import { Move, MoveScene } from './MoveScene';
 import { SampleDisc } from './PieceDisc';
 
 const GAP = 12;
@@ -15,16 +15,18 @@ interface ReachPictureProps {
   moves: Move[];
   width: number;
   height: number;
+  isPlaying: boolean;
 }
 
-export const ReachPicture: React.FC<ReachPictureProps> = ({ moves, width, height }) => {
+export const ReachPicture: React.FC<ReachPictureProps> = ({ moves, width, height, isPlaying }) => {
   const [shown, setShown] = useState(0);
   const place = Math.min(LARGEST, Math.floor(width / moves.length));
   const cell = Math.floor((height - place - GAP) / 5);
 
   return (
     <View style={styles.picture}>
-      <MoveDiagram move={moves[shown]} cell={cell} hidesName />
+      {/* A new scene for each piece, from its beginning */}
+      <MoveScene key={shown} move={moves[shown]} cell={cell} isPlaying={isPlaying} />
       <View style={styles.pieces}>
         {moves.map((move, i) => (
           <Pressable

@@ -5,8 +5,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon } from '../../components/IconButton';
-import { COLORS } from '../../ui/theme';
-import type { GameRules, RuleCard, SideColor } from '../types';
+import { Actor, Spot as Pixels, Stage } from '../../components/Stage';
+import { COLORS, FACTION_INK } from '../../ui/theme';
+import type { GameRules, PictureProps, RuleCard, SideColor } from '../types';
 import { Marble } from './Marble';
 import { PLACES, STAR_HEIGHT, STAR_WIDTH } from './drawing';
 import { MOVES_PER_PLAYER } from './engine';
@@ -20,13 +21,13 @@ const ROWS = 4;
 type Spot = [row: number, place: number];
 
 interface Diagram {
-  piece: Spot;
   others: [Spot, SideColor][];
   moves: Spot[];
+  /** Where the marble goes, one after another */
+  path: Spot[];
 }
 
 const STEP: Diagram = {
-  piece: [2, 2],
   others: [],
   moves: [
     [1, 1],
@@ -36,9 +37,16 @@ const STEP: Diagram = {
     [3, 1],
     [3, 2],
   ],
+  path: [
+    [2, 2],
+    [1, 2],
+    [2, 2],
+    [3, 1],
+    [2, 2],
+    [2, 1],
+  ],
 };
 const JUMPS: Diagram = {
-  piece: [3, 0],
   others: [
     [[2, 1], 'black'],
     [[1, 2], 'green'],
@@ -49,85 +57,119 @@ const JUMPS: Diagram = {
     [1, 3],
     [3, 2],
   ],
+  path: [
+    [3, 0],
+    [1, 1],
+    [1, 3],
+    [3, 2],
+  ],
 };
 
 const round = (size: number) => ({ width: size, height: size, borderRadius: size / 2 });
 
-const Holes: React.FC<Diagram & { width: number }> = ({ piece, others, moves, width }) => {
-  const unit = Math.floor(width / COLUMNS);
-  const at = ([row, place]: Spot, size: number) => ({
-    position: 'absolute' as const,
-    left: (place + (row % 2 ? 1 : 0.5)) * unit - size / 2,
-    top: (row * ROW + 0.6) * unit - size / 2,
-  });
-  const dot = (spot: Spot, size: number) => ({ ...at(spot, size), ...round(size) });
+const Holes: React.FC<PictureProps & Diagram> = ({
+  width,
+  height,
+  isPlaying,
+  others,
+  moves,
+  path,
+}) => {
+  const unit = Math.floor(Math.min(width / COLUMNS, height / ((ROWS - 1) * ROW + 1.2)));
+  const spotOf = ([row, place]: Spot): Pixels => [
+    (place + (row % 2 ? 1 : 0.5)) * unit,
+    (row * ROW + 0.6) * unit,
+  ];
   const spots = Array.from({ length: ROWS }, (_, row) =>
     Array.from({ length: COLUMNS - (row % 2) }, (__, place): Spot => [row, place])
   ).flat();
   const marble = unit * 0.8;
+  const [hole, dot] = [unit * 0.3, unit * 0.45];
 
   return (
-    <View
-      style={[styles.board, { width: COLUMNS * unit, height: ((ROWS - 1) * ROW + 1.2) * unit }]}
+    <Stage
+      width={COLUMNS * unit}
+      height={((ROWS - 1) * ROW + 1.2) * unit}
+      style={styles.board}
+      moments={path.length}
+      still={0}
+      isPlaying={isPlaying}
     >
       {spots.map(spot => (
-        <View key={spot.join()} style={[styles.hole, dot(spot, unit * 0.3)]} />
+        <Actor key={spot.join()} at={spotOf(spot)} size={hole}>
+          <View style={[styles.hole, round(hole)]} />
+        </Actor>
       ))}
       {moves.map(spot => (
-        <View key={`move-${spot.join()}`} style={[styles.move, dot(spot, unit * 0.45)]} />
+        <Actor key={`move-${spot.join()}`} at={spotOf(spot)} size={dot}>
+          <View style={[styles.move, round(dot)]} />
+        </Actor>
       ))}
       {others.map(([spot, color]) => (
-        <View key={`other-${spot.join()}`} style={at(spot, marble)}>
+        <Actor key={`other-${spot.join()}`} at={spotOf(spot)} size={marble}>
           <Marble color={color} size={marble} />
-        </View>
+        </Actor>
       ))}
-      <View style={[styles.move, dot(piece, unit * 0.98)]} />
-      <View style={at(piece, marble)}>
-        <Marble color="red" size={marble} />
-      </View>
-    </View>
+      <Actor at={path.map(spotOf)} size={unit * 0.98}>
+        <View style={[styles.picked, round(unit * 0.98)]}>
+          <Marble color="red" size={marble} />
+        </View>
+      </Actor>
+    </Stage>
   );
 };
 
-/** All ten in the corner they came for, with the way they went */
-const Home: RuleCard['Picture'] = ({ height }) => {
+/** All ten go to the corner on the other side, row by row */
+const Home: RuleCard['Picture'] = ({ height, isPlaying }) => {
   const unit = (height - 8) / STAR_HEIGHT;
   const side = SIDES[3][0];
-  const isHome = new Set(side.goalHoles);
+  const isGoal = new Set(side.goalHoles);
   const isStart = new Set(side.homeHoles);
+  const spotOf = (index: number): Pixels => [PLACES[index].x * unit, PLACES[index].y * unit];
+  const marble = unit * 0.9;
   const arrow = unit * 5;
+  // Whoever stands in front goes first, and all the way to the point
+  const byHeight = (holes: readonly number[]) =>
+    [...holes].sort((a, b) => PLACES[a].y - PLACES[b].y || PLACES[a].x - PLACES[b].x);
+  const [from, to] = [byHeight(side.homeHoles), byHeight(side.goalHoles)];
+  const groupOf = (i: number) => Math.floor(i / 3.4);
+  const moments = groupOf(from.length - 1) + 2;
+
   return (
-    <View style={{ width: STAR_WIDTH * unit, height: STAR_HEIGHT * unit }}>
+    <Stage
+      width={STAR_WIDTH * unit}
+      height={STAR_HEIGHT * unit}
+      moments={moments}
+      rest={80}
+      still={2}
+      isPlaying={isPlaying}
+    >
       {HOLES.map(({ index }) => {
-        const size = unit * (isHome.has(index) ? 0.9 : 0.4);
-        const { x, y } = PLACES[index];
-        const place = { left: x * unit - size / 2, top: y * unit - size / 2 };
-        return isHome.has(index) ? (
-          <View key={index} style={[styles.placed, place]}>
-            <Marble color="red" size={size} />
-          </View>
-        ) : (
-          <View
-            key={index}
-            style={[
-              styles.placed,
-              isStart.has(index) ? styles.start : styles.hole,
-              round(size),
-              place,
-            ]}
-          />
+        const isRed = isGoal.has(index) || isStart.has(index);
+        const size = unit * (isRed ? 0.6 : 0.4);
+        return (
+          <Actor key={index} at={spotOf(index)} size={size}>
+            <View style={[isRed ? styles.corner : styles.hole, round(size)]} />
+          </Actor>
         );
       })}
-      <View
-        style={[
-          styles.placed,
-          styles.up,
-          { left: (STAR_WIDTH * unit - arrow) / 2, top: (STAR_HEIGHT * unit - arrow) / 2 },
-        ]}
-      >
-        <Icon name="down" size={arrow} color={COLORS.capture} />
-      </View>
-    </View>
+      <Actor at={[(STAR_WIDTH * unit) / 2, (STAR_HEIGHT * unit) / 2]} size={arrow}>
+        <View style={styles.up}>
+          <Icon name="down" size={arrow} color={COLORS.capture} />
+        </View>
+      </Actor>
+      {from.map((hole, i) => (
+        <Actor
+          key={hole}
+          at={Array.from({ length: moments }, (_, moment) =>
+            spotOf(moment > groupOf(i) ? to[i] : hole)
+          )}
+          size={marble}
+        >
+          <Marble color="red" size={marble} />
+        </Actor>
+      ))}
+    </Stage>
   );
 };
 
@@ -136,12 +178,12 @@ export const rules = (playerCount: number): GameRules => ({
     {
       line: '走到旁邊的空洞',
       spoken: '一次走一顆，走到旁邊的空洞',
-      Picture: ({ width, height }) => <Holes {...STEP} width={Math.min(width, height * 1.3)} />,
+      Picture: size => <Holes {...size} {...STEP} />,
     },
     {
       line: '隔一顆棋跳，能一直跳',
       spoken: '隔壁有棋，後面是空的，就能跳過去；跳完還能跳就可以繼續',
-      Picture: ({ width, height }) => <Holes {...JUMPS} width={Math.min(width, height * 1.3)} />,
+      Picture: size => <Holes {...size} {...JUMPS} />,
     },
     {
       line: '十顆先全到對面就贏',
@@ -164,8 +206,8 @@ export const rules = (playerCount: number): GameRules => ({
 const styles = StyleSheet.create({
   board: { borderRadius: 6, backgroundColor: COLORS.board },
   hole: { backgroundColor: COLORS.boardLine, opacity: 0.5 },
-  start: { backgroundColor: '#C02A21', opacity: 0.45 },
+  corner: { backgroundColor: FACTION_INK.red, opacity: 0.35 },
   move: { backgroundColor: COLORS.select },
-  placed: { position: 'absolute' },
+  picked: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.select },
   up: { transform: [{ rotate: '180deg' }] },
 });

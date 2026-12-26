@@ -4,9 +4,9 @@
 
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Icon } from '../../components/IconButton';
-import { Move, MoveDiagram } from '../../components/MoveDiagram';
+import { Move, MoveScene } from '../../components/MoveScene';
 import { ReachPicture } from '../../components/ReachPicture';
+import { Actor, Spot, Stage } from '../../components/Stage';
 import { Out, WinnerPicture } from '../../components/WinnerPicture';
 import { COLORS } from '../../ui/theme';
 import type { GameRules, RuleCard } from '../types';
@@ -82,10 +82,10 @@ const reach: RuleCard = {
 const blocked: RuleCard = {
   line: '馬腳、象眼會被擋住',
   spoken: '馬直走的那一步有棋，就跳不過去；象斜走的中間有棋也一樣',
-  Picture: ({ height }) => (
-    <MoveDiagram
-      hidesName
-      cell={Math.floor(height / 5.2)}
+  Picture: ({ height, isPlaying }) => (
+    <MoveScene
+      cell={Math.floor(height / 5)}
+      isPlaying={isPlaying}
       move={{
         name: '',
         glyph: '傌',
@@ -93,6 +93,8 @@ const blocked: RuleCard = {
         moves: HORSE_MOVES.filter(([file]) => file < 4),
         screen: [3, 2],
         between: { glyph: '卒', color: 'black' },
+        blocked: HORSE_MOVES.filter(([file]) => file === 4),
+        tries: [2.35, 2],
         spoken: '',
       }}
     />
@@ -103,7 +105,7 @@ const blocked: RuleCard = {
 const middleFile: RuleCard = {
   line: '中間那條線通往兩家',
   spoken: '中間那條線通往兩家，走到中央可以選一邊',
-  Picture: ({ width, height }) => {
+  Picture: ({ width, height, isPlaying }) => {
     const placing = placePoints(3, 0, width, height);
     const from = toIndex(0, 2, 4);
     const board = new Array<number>(placing.spots.length).fill(0);
@@ -111,55 +113,72 @@ const middleFile: RuleCard = {
     const file = reachOf(getGeometry(3), board, from).filter(to => to % 9 === 4);
     const piece = placing.spacing * 1.7;
     const dot = placing.spacing * 0.6;
+    const spotOf = (index: number): Spot => [placing.spots[index].x, placing.spots[index].y];
+    const start = spotOf(from);
+    /** From the river outwards, on one side of the start */
+    const branch = (side: number) =>
+      file
+        .map(spotOf)
+        .filter(([x]) => (x - start[0]) * side > 1)
+        .sort((a, b) => Math.abs(a[0] - start[0]) - Math.abs(b[0] - start[0]));
+    const bank = file
+      .map(spotOf)
+      .filter(([x, y]) => Math.abs(x - start[0]) <= 1 && y < start[1])
+      .sort((a, b) => a[1] - b[1])[0];
+    const [right, left] = [branch(1), branch(-1)];
+    const visit = (side: Spot[]) => [side[0], side[side.length - 1]];
+    const path = [start, bank, ...visit(right), right[0], bank, ...visit(left)];
     return (
       <View style={[styles.board, { width: placing.width, height: placing.height }]}>
         <Image source={placing.layout.lines} resizeMode="stretch" style={styles.lines} />
-        {file.map(to => (
-          <View
-            key={to}
-            style={[
-              styles.dot,
-              {
-                left: placing.spots[to].x - dot / 2,
-                top: placing.spots[to].y - dot / 2,
-                width: dot,
-                height: dot,
-                borderRadius: dot / 2,
-              },
-            ]}
-          />
-        ))}
-        <View
-          style={[
-            styles.placed,
-            { left: placing.spots[from].x - piece / 2, top: placing.spots[from].y - piece / 2 },
-          ]}
+        <Stage
+          width={placing.width}
+          height={placing.height}
+          moments={path.length}
+          rest={120}
+          still={0}
+          isPlaying={isPlaying}
         >
-          <Disc cell={board[from]} size={piece} />
-        </View>
+          {file.map(to => (
+            <Actor key={to} at={spotOf(to)} size={dot}>
+              <View style={[styles.dot, { width: dot, height: dot, borderRadius: dot / 2 }]} />
+            </Actor>
+          ))}
+          <Actor at={path} size={piece}>
+            <Disc cell={board[from]} size={piece} />
+          </Actor>
+        </Stage>
       </View>
     );
   },
 };
 
+/** Two pieces turn over and are the winner's from then on */
 const inherit: RuleCard = {
   line: '將死誰，誰的棋就歸你',
   spoken: '將死黑方，黑方的車和馬就變成你的',
-  Picture: ({ height }) => {
-    const size = Math.floor(height * 0.27);
+  Picture: ({ width, height, isPlaying }) => {
+    const size = Math.floor(height * 0.36);
+    const middle = width / 2;
     return (
-      <View style={styles.column}>
-        <Out size={size}>
+      <Stage {...{ width, height, isPlaying }} moments={4} still={2}>
+        <Out at={[middle, height * 0.24]} size={size} by={1}>
           <Disc cell={toCell(1, 1, GENERAL)} size={size} />
         </Out>
-        {[CHARIOT, HORSE].map(kind => (
-          <View key={kind} style={styles.row}>
-            <Disc cell={toCell(1, 1, kind)} size={size} />
-            <Icon name="next" size={28} color={COLORS.textMuted} />
-            <Disc cell={toCell(0, 1, kind)} size={size} />
-          </View>
-        ))}
-      </View>
+        {[CHARIOT, HORSE].map((kind, i) => {
+          const at: Spot = [middle + (i - 0.5) * size * 1.35, height * 0.74];
+          return (
+            <React.Fragment key={kind}>
+              <Actor at={at} size={size} turnsAway={i + 2}>
+                <Disc cell={toCell(1, 1, kind)} size={size} />
+              </Actor>
+              <Actor at={at} size={size} turnsUp={i + 2}>
+                <Disc cell={toCell(0, 1, kind)} size={size} />
+              </Actor>
+            </React.Fragment>
+          );
+        })}
+      </Stage>
     );
   },
 };
@@ -171,8 +190,8 @@ const drawGeneral = (side: number) => {
 const wins = (line: string, others: number[]): RuleCard => ({
   line,
   spoken: line,
-  Picture: ({ height }) => (
-    <WinnerPicture height={height} winner={drawGeneral(0)} others={others.map(drawGeneral)} />
+  Picture: size => (
+    <WinnerPicture {...size} winner={drawGeneral(0)} others={others.map(drawGeneral)} />
   ),
 });
 
@@ -206,8 +225,5 @@ export const rules = (playerCount: number): GameRules =>
 const styles = StyleSheet.create({
   board: { borderRadius: 6, overflow: 'hidden', backgroundColor: COLORS.board },
   lines: { position: 'absolute', width: '100%', height: '100%' },
-  dot: { position: 'absolute', backgroundColor: COLORS.move },
-  placed: { position: 'absolute' },
-  column: { alignItems: 'center', gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dot: { backgroundColor: COLORS.move },
 });

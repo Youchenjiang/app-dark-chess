@@ -36,3 +36,8 @@ jest.mock('expo-network', () => ({
   getIpAddressAsync: jest.fn(() => Promise.resolve('127.0.0.1')),
 }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
+
+// React Native's own mock answers this with nothing at all
+jest
+  .spyOn(require('react-native').AccessibilityInfo, 'isReduceMotionEnabled')
+  .mockImplementation(() => Promise.resolve(false));

@@ -33,6 +33,7 @@ const COUNT_ROW = 21;
 
 export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }) => {
   const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
+  const height = Math.round(NAME_ROW * scale) + Math.round(COUNT_ROW * scale) + 8;
   return (
     <View style={styles.strip}>
       {players.map((player, index) => {
@@ -54,6 +55,7 @@ export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }
             onPress={onPress}
             style={({ pressed }) => [
               styles.card,
+              { height },
               pressed && styles.pressed,
               isTurn && { backgroundColor: ink },
               isOut && styles.out,
@@ -75,28 +77,30 @@ export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }
                 {name}
               </Text>
             </View>
-            <View style={[styles.row, { height: Math.round(COUNT_ROW * scale) }]}>
-              <Text
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                {...ONE_LINE}
-                style={[styles.left, isTurn && styles.onInk]}
-              >
-                {isOut ? '出局' : text}
-              </Text>
-              {leads && (
+            {(isOut || !!text.trim() || leads || onPress) && (
+              <View style={[styles.row, { height: Math.round(COUNT_ROW * scale) }]}>
                 <Text
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   {...ONE_LINE}
-                  style={[styles.leads, isTurn && styles.onInk]}
+                  style={[styles.left, isTurn && styles.onInk]}
                 >
-                  領先
+                  {isOut ? '出局' : text}
                 </Text>
-              )}
-              {onPress && (
-                // There is more to see behind the card
-                <Icon name="next" size={14} color={isTurn ? '#FFFFFF' : COLORS.textMuted} />
-              )}
-            </View>
+                {leads && (
+                  <Text
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    {...ONE_LINE}
+                    style={[styles.leads, isTurn && styles.onInk]}
+                  >
+                    領先
+                  </Text>
+                )}
+                {onPress && (
+                  // There is more to see behind the card
+                  <Icon name="next" size={14} color={isTurn ? '#FFFFFF' : COLORS.textMuted} />
+                )}
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -110,7 +114,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingHorizontal: 4,
-    paddingVertical: 4,
+    justifyContent: 'center',
     borderRadius: 10,
   },
   pressed: { backgroundColor: COLORS.pressed },

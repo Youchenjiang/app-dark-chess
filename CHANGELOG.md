@@ -28,6 +28,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 - How to play is now a few cards to swipe through, one picture and one short line each, in every
   game and before its first one. Every other rule stands behind 詳細
+- The pictures on those cards move: a piece goes where it can go, takes what it can take, and
+  starts again. Phones that ask for less motion show a still picture
 - Classic games end in a draw after 60 actions in a row without a capture, with a warning at 10.
   The computers close in, flip and take more care the longer nobody captures. Phones that play
   together must both have this version
@@ -72,6 +74,7 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed
+
 - Three Kingdoms at level hard is much stronger: it sees what the third side can capture, counts
   captures, and flips only when it pays; hints use the same play
 

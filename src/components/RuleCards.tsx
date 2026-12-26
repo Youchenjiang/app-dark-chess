@@ -1,5 +1,5 @@
 /**
- * RuleCards - How to play, on a few cards to swipe through: one picture and one line each.
+ * RuleCards - How to play, on a few cards to swipe through: one short scene and one line each.
  * Whatever is on none of them stands behind 詳細.
  */
 
@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type { GameRules } from '../games/types';
+import { useCalmScreen } from '../ui/useCalmScreen';
 import { COLORS, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -52,6 +53,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   const [page, setPage] = useState(0);
   const [showsDetails, setShowsDetails] = useState(false);
   const pages = useRef<ScrollView>(null);
+  const isCalm = useCalmScreen();
   const screen = useWindowDimensions();
   const width = Math.min(screen.width - EDGES, MAX_WIDTH);
   const larger = Math.min(screen.fontScale, MAX_READING_SCALE) - 1;
@@ -135,14 +137,14 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
             onScroll={followSwipe}
             style={[styles.pages, { width }]}
           >
-            {cards.map(({ line, spoken, Picture }) => (
+            {cards.map(({ line, spoken, Picture }, i) => (
               <View key={line} style={{ width }}>
                 <View
                   accessible={!!spoken}
                   accessibilityLabel={spoken}
                   style={[styles.picture, { height }]}
                 >
-                  <Picture width={width} height={height} />
+                  <Picture width={width} height={height} isPlaying={i === page && !isCalm} />
                 </View>
                 <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.line}>
                   {line}

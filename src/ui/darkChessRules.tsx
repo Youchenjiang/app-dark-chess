@@ -3,11 +3,11 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/IconButton';
-import { Move, MoveDiagram } from '../components/MoveDiagram';
+import { Dot, GridStage, Move, MoveScene, Prey } from '../components/MoveScene';
 import { SampleDisc } from '../components/PieceDisc';
 import { ReachPicture } from '../components/ReachPicture';
+import { Actor, Spot, Stage } from '../components/Stage';
 import { WinnerPicture } from '../components/WinnerPicture';
 import type { FactionColor } from '../core/types';
 import type { GameRules, RuleCard } from '../games/types';
@@ -77,58 +77,76 @@ const THREE_KINGDOMS_MOVES: Move[] = [
   { name: '兵卒', glyph: '兵', color: 'green', moves: STEP, spoken: '前後左右走一步' },
 ];
 
-/** Between the two pictures, the word in the middle included */
-const TURN_GAPS = 60;
+/** A strip of the board, three places high */
+const stripCell = (width: number, height: number) =>
+  Math.floor(Math.min(width / 5, height / 3, 64));
 
-/** A piece being turned over, or one that takes a step */
+/** A piece is turned over, then one takes a step */
 const turn = (color: FactionColor): RuleCard => ({
   line: '翻一顆，或走一顆',
   spoken: '輪到你時，翻開一顆蓋著的棋，或走一顆自己的棋',
-  Picture: ({ width, height }) => {
-    const size = Math.floor(Math.min(height / 3.4, width / 4.5));
-    const cell = Math.floor(Math.min(height / 6.5, (width - size - TURN_GAPS) / 5));
+  Picture: ({ width, height, isPlaying }) => {
+    const cell = stripCell(width, height);
+    const size = cell * 0.96;
+    const steps: Spot[] = [
+      [3, 0],
+      [3, 2],
+      [4, 1],
+      [2, 1],
+    ];
     return (
-      <View style={styles.row}>
-        <View style={styles.column}>
+      <GridStage {...{ cell, isPlaying }} columns={5} rows={3} moments={4} still={2}>
+        <Actor at={[1, 1]} size={size} turnsAway={1}>
           <SampleDisc type="King" color="black" size={size} />
-          <Icon name="down" size={24} color={COLORS.textMuted} />
+        </Actor>
+        <Actor at={[1, 1]} size={size} turnsUp={1}>
           <SampleDisc type="King" color="red" glyph="俥" size={size} />
-        </View>
-        <Text allowFontScaling={false} style={styles.or}>
-          或
-        </Text>
-        <MoveDiagram
-          hidesName
-          cell={cell}
-          move={{ name: '', glyph: '兵', color, moves: STEP, spoken: '' }}
-        />
-      </View>
+        </Actor>
+        {steps.map(at => (
+          <Dot key={at.join()} at={at} cell={cell} comes={2} />
+        ))}
+        <Actor
+          at={[
+            [3, 1],
+            [3, 1],
+            [3, 1],
+            [3, 0],
+          ]}
+          size={size}
+        >
+          <SampleDisc type="Pawn" color={color} glyph="兵" size={size} />
+        </Actor>
+      </GridStage>
     );
   },
 });
 
 const takes: RuleCard = {
   line: '走得到就能吃，不分大小',
-  spoken: '兵可以吃旁邊的俥；蓋著的棋不能吃',
-  Picture: ({ height }) => (
-    <MoveDiagram
-      hidesName
-      cell={Math.floor(height / 5.2)}
-      move={{
-        name: '',
-        glyph: '兵',
-        color: 'green',
-        moves: [
-          [2, 3],
-          [1, 2],
-        ],
-        screen: [3, 2],
-        target: [2, 1],
-        taken: { glyph: '俥', color: 'red' },
-        spoken: '',
-      }}
-    />
-  ),
+  spoken: '兵先吃掉旁邊的俥，再吃掉旁邊的馬；蓋著的棋不能吃',
+  Picture: ({ width, height, isPlaying }) => {
+    const cell = stripCell(width, height);
+    const size = cell * 0.96;
+    return (
+      <GridStage {...{ cell, isPlaying }} columns={5} rows={3} moments={3} still={0}>
+        <Actor at={[1, 0]} size={size}>
+          <SampleDisc type="King" color="black" size={size} />
+        </Actor>
+        <Prey at={[2, 1]} goes={1} cell={cell} glyph="俥" color="red" />
+        <Prey at={[3, 1]} goes={2} cell={cell} glyph="馬" color="black" />
+        <Actor
+          at={[
+            [1, 1],
+            [2, 1],
+            [3, 1],
+          ]}
+          size={size}
+        >
+          <SampleDisc type="Pawn" color="green" glyph="兵" size={size} />
+        </Actor>
+      </GridStage>
+    );
+  },
 };
 
 interface Disc {
@@ -142,49 +160,87 @@ const drawDisc = (disc: Disc) => {
 const wins = (line: string, winner: Disc, others: Disc[]): RuleCard => ({
   line,
   spoken: line,
-  Picture: ({ height }) => (
-    <WinnerPicture height={height} winner={drawDisc(winner)} others={others.map(drawDisc)} />
+  Picture: size => (
+    <WinnerPicture {...size} winner={drawDisc(winner)} others={others.map(drawDisc)} />
   ),
 });
 
 /** Classic pieces from strongest to weakest, on two rows */
-const RANKS = [
-  ['帥', '仕', '相', '俥'],
-  ['傌', '炮', '兵'],
-];
-const Ranks: RuleCard['Picture'] = ({ width }) => {
-  const size = Math.floor((width - 66) / 4);
+const RANKS = ['帥', '仕', '相', '俥', '傌', '炮', '兵'];
+const FIRST_ROW = 4;
+const Ranks: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
+  const step = width / FIRST_ROW;
+  const size = Math.floor(step - 18);
+  const spotOf = (i: number): Spot => [
+    i < FIRST_ROW ? (i + 0.5) * step : (i - FIRST_ROW + 1) * step,
+    height * (i < FIRST_ROW ? 0.28 : 0.72),
+  ];
   return (
-    <View style={styles.ranks}>
-      {RANKS.map((row, i) => (
-        <View key={i} style={styles.tight}>
-          {row.map((glyph, j) => (
-            <React.Fragment key={glyph}>
-              {i + j > 0 && <Icon name="next" size={16} color={COLORS.textMuted} />}
-              <SampleDisc type="King" color="red" glyph={glyph} size={size} />
-            </React.Fragment>
-          ))}
-        </View>
+    <Stage {...{ width, height, isPlaying }} moments={RANKS.length} rest={60} still={0}>
+      {RANKS.slice(1).map((glyph, i) => {
+        const [x, y] = spotOf(i + 1);
+        return (
+          <Actor key={glyph} at={[x - step / 2, y]} size={16}>
+            <Icon name="next" size={16} color={COLORS.textMuted} />
+          </Actor>
+        );
+      })}
+      {RANKS.map((glyph, i) => (
+        <Actor key={glyph} at={spotOf(i)} size={size} grows={[i]}>
+          <SampleDisc type="King" color="red" glyph={glyph} size={size} />
+        </Actor>
       ))}
-    </View>
+    </Stage>
   );
 };
 
-const PawnAndKing: RuleCard['Picture'] = ({ height }) => {
-  const size = Math.floor(height / 2.6);
+/** One goes and takes the other; the other way round it comes back */
+const PawnAndKing: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
+  const size = Math.floor(height * 0.36);
+  const [left, right] = [width / 2 - size * 1.25, width / 2 + size * 1.25];
+  const [top, bottom] = [height * 0.25, height * 0.75];
   return (
-    <View style={styles.row}>
-      <SampleDisc type="Pawn" color="red" glyph="兵" size={size} />
-      <Icon name="next" size={32} color={COLORS.capture} />
-      <SampleDisc type="King" color="black" glyph="將" size={size} />
-    </View>
+    <Stage {...{ width, height, isPlaying }} moments={4} still={0}>
+      <Actor at={[width / 2, top]} size={30} goes={1}>
+        <Icon name="next" size={30} color={COLORS.textMuted} />
+      </Actor>
+      <Actor at={[right, top]} size={size} goes={1}>
+        <SampleDisc type="King" color="black" glyph="將" size={size} />
+      </Actor>
+      <Actor
+        at={[
+          [left, top],
+          [right, top],
+        ]}
+        size={size}
+      >
+        <SampleDisc type="Pawn" color="red" glyph="兵" size={size} />
+      </Actor>
+      <Actor at={[right, bottom]} size={size}>
+        <SampleDisc type="Pawn" color="black" glyph="卒" size={size} />
+      </Actor>
+      <Actor
+        at={[
+          [left, bottom],
+          [left, bottom],
+          [width / 2 - size * 0.2, bottom],
+          [left, bottom],
+        ]}
+        size={size}
+      >
+        <SampleDisc type="King" color="red" glyph="帥" size={size} />
+      </Actor>
+      <Actor at={[width / 2 + size * 0.55, bottom]} size={34}>
+        <Icon name="close" size={34} color={COLORS.capture} />
+      </Actor>
+    </Stage>
   );
 };
 
-const Cannon: RuleCard['Picture'] = ({ height }) => (
-  <MoveDiagram
-    hidesName
-    cell={Math.floor(height / 5.2)}
+const Cannon: RuleCard['Picture'] = ({ height, isPlaying }) => (
+  <MoveScene
+    cell={Math.floor(height / 5)}
+    isPlaying={isPlaying}
     move={{
       name: '',
       glyph: '炮',
@@ -245,11 +301,3 @@ export const DARK_CHESS_RULES: Record<string, GameRules> = {
     ],
   },
 };
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  column: { alignItems: 'center', gap: 8 },
-  or: { fontSize: 20, color: COLORS.textMuted },
-  ranks: { gap: 14 },
-  tight: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
-});

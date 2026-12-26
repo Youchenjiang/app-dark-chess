@@ -96,11 +96,21 @@ export interface PlayerCard {
   text: string;
 }
 
+export interface PictureProps {
+  width: number;
+  height: number;
+  /** False on cards out of view and where people want less motion: then one still moment */
+  isPlaying: boolean;
+}
+
 export interface RuleCard {
   /** The one line under the picture, at most 11 characters */
   line: string;
-  /** Stays inside this space. It may hold something to press, but nothing that scrolls. */
-  Picture: React.FC<{ width: number; height: number }>;
+  /**
+   * Shows the rule happening, with `Stage` and `Actor`. Stays inside this space. It may hold
+   * something to press, but nothing that scrolls.
+   */
+  Picture: React.FC<PictureProps>;
   /** Read out in place of the picture. Left out when what is in it speaks for itself. */
   spoken?: string;
 }
