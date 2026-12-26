@@ -39,6 +39,8 @@ export interface OpenGame<S = any, A = any> {
   describeEvent(before: S, after: S, player: number, action: A): Seen;
   /** An action that is legal without being listed, such as a setup of one's own */
   readAnswer?(answer: Partial<OpenMove>): A | null;
+  /** Every capture that anybody could make if it were their turn, in games of capturing */
+  threats?(view: S): { from: number; to: number }[];
   /** The board in letters */
   draw(view: S, player: number): string;
   /** The rules in words, one line each */

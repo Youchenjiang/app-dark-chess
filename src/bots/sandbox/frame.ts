@@ -60,8 +60,8 @@ function start(request: SeriesRequest): void {
         running.delete(referee.worker);
         return;
       }
-      // A new worker each game: nothing is left over from the one before
-      program = startWorker(text);
+      // A new worker each game: nothing is left over from the one before. Habits need none.
+      program = startWorker(request.character ? '' : text);
       running.add(program.worker);
       program.worker.onerror = event => {
         event.preventDefault();

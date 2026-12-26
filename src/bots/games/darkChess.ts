@@ -5,7 +5,7 @@
 
 import { createInitialMatch } from '../../core/BoardGenerator';
 import { chooseComputerAction } from '../../core/ComputerPlayer';
-import { executeAction, getLegalMoves } from '../../core/GameEngine';
+import { executeAction, getLegalMoves, getPieceReach } from '../../core/GameEngine';
 import { GAME_MODES } from '../../core/GameModes';
 import { getPieceGlyph } from '../../core/glyphs';
 import type { Action, EndReason, GameMode, Match, Piece } from '../../core/types';
@@ -206,6 +206,13 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
         text: `${event.text}，是${write(after, piece)}`,
         shown: show(after, piece),
       };
+    },
+
+    threats(view) {
+      const match = toMatch(view);
+      return view.board.flatMap((_, from) =>
+        getPieceReach(match, from).captures.map(to => ({ from, to }))
+      );
     },
 
     draw: view =>

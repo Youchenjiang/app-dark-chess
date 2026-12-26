@@ -4,6 +4,7 @@
  */
 
 import type { Level } from '../games/types';
+import { Character, chooseByCharacter } from './character';
 import type { OpenTurn } from './format';
 import type { OpenGame } from './openGame';
 import { Foul, Referee } from './referee';
@@ -16,6 +17,20 @@ export interface Challenger {
   begin?(game: OpenGame, players: number, you: number): void | Promise<void>;
   /** The answer to a turn; `view` is only for looking ahead and shows nothing more */
   answer(turn: OpenTurn, view: unknown): unknown;
+}
+
+/** Somebody's own computer, made of habits instead of a program */
+export function createCharacterPlayer(character: Character, random: () => number): Challenger {
+  const table: { game?: OpenGame; players?: number } = {};
+  return {
+    begin(game, players) {
+      Object.assign(table, { game, players });
+    },
+    answer(turn, view) {
+      const { game, players } = table as { game: OpenGame; players: number };
+      return chooseByCharacter(game, players, view, turn, character, random);
+    },
+  };
 }
 
 export interface GameReport {

@@ -8,11 +8,14 @@
  */
 
 import type { Level } from '../../games/types';
+import type { Character } from '../character';
 import type { OpenMap, OpenTurn } from '../format';
 import type { GameReport } from '../series';
 
 export interface SeriesRequest {
   code: string;
+  /** Habits to play by instead of the program */
+  character?: Character;
   gameId: string;
   players: number;
   level: Level;

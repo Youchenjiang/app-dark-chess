@@ -6,7 +6,7 @@ import { ANSWER_LIMIT_MS } from '../guide';
 import { findOpenGame } from '../games';
 import type { OpenTurn } from '../format';
 import { Foul, Referee } from '../referee';
-import { Challenger, playGame, seatOf } from '../series';
+import { Challenger, createCharacterPlayer, playGame, seatOf } from '../series';
 import type { FromProgram, FromReferee, Mistake, ToProgram, ToReferee } from './messages';
 
 const scope = globalThis as unknown as {
@@ -97,7 +97,9 @@ scope.onmessage = async ({ data }) => {
   };
 
   const random = Math.random;
-  const report = await playGame(challenger, { game, players, level, seat, random, onStep });
+  const { character } = request;
+  const player = character ? createCharacterPlayer(character, random) : challenger;
+  const report = await playGame(player, { game, players, level, seat, random, onStep });
   // An answer that is against the rules turns up only after it has been taken in
   const mistake = report.outcome === 'foul' ? { ...latest.mistake, message: report.reason } : null;
   scope.postMessage({ type: 'game', report, mistake });
