@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { EMBLEM_INSIDE, EmblemBoard } from '../../components/EmblemBoard';
 import { COLORS } from '../../ui/theme';
 import { Marble } from './Marble';
 
@@ -23,7 +24,8 @@ const MARBLES = [
   { spot: SPOTS[11], color: 'green' },
 ] as const;
 
-export const Emblem: React.FC<{ size: number }> = ({ size }) => {
+export const Emblem: React.FC<{ size: number }> = ({ size: outside }) => {
+  const size = outside * EMBLEM_INSIDE * 0.92;
   const unit = size / (4 * ROW + MARBLE);
   const at = ({ x, y }: { x: number; y: number }, width: number) => ({
     position: 'absolute' as const,
@@ -32,19 +34,21 @@ export const Emblem: React.FC<{ size: number }> = ({ size }) => {
   });
   const hole = unit * 0.5;
   return (
-    <View style={{ width: size, height: size }}>
-      {SPOTS.map((spot, i) => (
-        <View
-          key={i}
-          style={[styles.hole, { width: hole, height: hole, borderRadius: hole }, at(spot, hole)]}
-        />
-      ))}
-      {MARBLES.map(({ spot, color }) => (
-        <View key={color} style={at(spot, unit * MARBLE)}>
-          <Marble color={color} size={unit * MARBLE} />
-        </View>
-      ))}
-    </View>
+    <EmblemBoard size={outside}>
+      <View style={{ width: size, height: size }}>
+        {SPOTS.map((spot, i) => (
+          <View
+            key={i}
+            style={[styles.hole, { width: hole, height: hole, borderRadius: hole }, at(spot, hole)]}
+          />
+        ))}
+        {MARBLES.map(({ spot, color }) => (
+          <View key={color} style={at(spot, unit * MARBLE)}>
+            <Marble color={color} size={unit * MARBLE} />
+          </View>
+        ))}
+      </View>
+    </EmblemBoard>
   );
 };
 

@@ -166,7 +166,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
 
   // Everything lies open once it is over
   const view = isEnded ? state : engine.viewFor(state, viewer);
-  const acting = engine.playersToAct(state);
+  const toAct = engine.playersToAct(state);
+  // While everybody prepares, only the person who looks at the phone stands out
+  const acting = toAct.length > 1 && person !== null ? [person] : toAct;
   const canAct = person !== null && person === viewer && !isWaitingForPerson;
   const canUndo = findUndoStep(game, play) >= 0;
   const hasPlayed = steps.some(({ player }) => people.includes(player));
