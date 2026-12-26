@@ -24,6 +24,11 @@ interface LevelSettings {
   captureDepth: number;
   /** Random score added to each action, in units of piece value */
   noise: number;
+  /**
+   * Hard against two rivals: sees what the third side can take when the next one declines,
+   * counts captures and room to move, and flips only where that is worth it
+   */
+  isSharp?: boolean;
 }
 
 const LEVELS: Record<ComputerLevel, LevelSettings> = {
@@ -31,6 +36,19 @@ const LEVELS: Record<ComputerLevel, LevelSettings> = {
   normal: { maxDepth: 1, nodeBudget: 2000, captureDepth: 3, noise: 0.8 },
   hard: { maxDepth: 6, nodeBudget: 8000, captureDepth: 4, noise: 0.05 },
 };
+
+/** Hard, once there are two rivals */
+const SHARP_LEVEL: LevelSettings = {
+  maxDepth: 2,
+  nodeBudget: 8000,
+  captureDepth: 3,
+  noise: 0.05,
+  isSharp: true,
+};
+/** Worth of being one capture ahead of the best rival; most captures can win the match */
+const CAPTURE_LEAD_WEIGHT = 2;
+/** Worth of each move a side has; captures count double */
+const MOBILITY_WEIGHT = 0.03;
 
 const TYPES: PieceType[] = ['King', 'Guard', 'Minister', 'Rook', 'Horse', 'Cannon', 'Pawn'];
 
@@ -143,6 +161,8 @@ class Position {
   private readonly worth: number[];
   private readonly pieceCount: number[];
   private readonly hiddenCount: number;
+  /** Pieces each faction has captured, in the match and in the line being looked at */
+  private readonly captured: number[];
   /** The faction the search plays for */
   private readonly self: number;
   /** Positions looked at so far, and where to give up on the current depth */
@@ -150,7 +170,12 @@ class Position {
   nodeLimit = Infinity;
   isPastDeadline?: () => boolean;
 
-  constructor(match: Match, factionId: string, targetFactionId: string | null = null) {
+  constructor(
+    match: Match,
+    factionId: string,
+    targetFactionId: string | null,
+    private readonly isSharp: boolean
+  ) {
     const { rows, cols } = match.mode.gridDimensions;
     const factionIds = match.factions.map(f => f.id);
     this.cols = cols;
@@ -171,6 +196,7 @@ class Position {
       .map(id => factionIds.indexOf(id));
     this.worth = factionIds.map(() => 0);
     this.pieceCount = factionIds.map(() => 0);
+    this.captured = factionIds.map(id => match.capturedByFaction[id].length);
 
     let hidden = 0;
     this.cells = match.board.map(piece => {
@@ -196,7 +222,25 @@ class Position {
   score(): number {
     let score = 0;
     for (let f = 0; f < this.worth.length; f++) score += this.worth[f] * this.weights[f];
-    return score;
+    if (!this.isSharp) return score;
+
+    let bestRival = 0;
+    for (const f of this.order) {
+      if (this.isOnOurSide(f) || this.pieceCount[f] === 0) continue;
+      bestRival = Math.max(bestRival, this.captured[f]);
+    }
+    return score + (this.captured[this.self] - bestRival) * CAPTURE_LEAD_WEIGHT;
+  }
+
+  /** Small extra for having more places to go than the others */
+  private mobility(): number {
+    let total = 0;
+    for (const f of this.order) {
+      for (const move of this.moves(f, true)) {
+        total += this.weights[f] * (this.cells[move % 64] === EMPTY ? 1 : 2);
+      }
+    }
+    return total * MOBILITY_WEIGHT;
   }
 
   /** Does this faction play for the same goal as the side the search plays for? */
@@ -219,7 +263,10 @@ class Position {
     const target = this.cells[to];
     this.cells[to] = this.cells[from];
     this.cells[from] = EMPTY;
-    if (target !== EMPTY) this.addPiece(target, -1);
+    if (target !== EMPTY) {
+      this.addPiece(target, -1);
+      this.captured[factionOf(this.cells[to])] += 1;
+    }
     return target;
   }
 
@@ -228,7 +275,10 @@ class Position {
     const to = move % 64;
     this.cells[from] = this.cells[to];
     this.cells[to] = target;
-    if (target !== EMPTY) this.addPiece(target, 1);
+    if (target !== EMPTY) {
+      this.addPiece(target, 1);
+      this.captured[factionOf(this.cells[from])] -= 1;
+    }
   }
 
   private addPiece(cell: number, sign: number): void {
@@ -355,7 +405,14 @@ class Position {
   }
 
   /** Follow captures only; anyone may also decline */
-  captureSearch(faction: number, depth: number, alpha: number, beta: number, ply: number): number {
+  captureSearch(
+    faction: number,
+    depth: number,
+    alpha: number,
+    beta: number,
+    ply: number,
+    isAfterDecline = false
+  ): number {
     this.nodes += 1;
     const decided = this.decided();
     if (decided !== 0) return decided - Math.sign(decided) * ply;
@@ -382,6 +439,12 @@ class Position {
       if (isSelf) alpha = Math.max(alpha, best);
       else beta = Math.min(beta, best);
     }
+
+    // One rival declining does not stop the other one
+    const isOtherRivalNext = this.isSharp && !isSelf && !this.isOnOurSide(next);
+    if (isOtherRivalNext && !isAfterDecline && alpha < beta) {
+      best = Math.min(best, this.captureSearch(next, depth - 1, alpha, beta, ply, true));
+    }
     return best;
   }
 
@@ -400,7 +463,8 @@ class Position {
   ): number {
     if (depth === 0) {
       const score = this.captureSearch(faction, captureDepth, alpha, beta, ply);
-      return Math.abs(score) > WIN_SCORE / 2 ? score : score + this.pressure();
+      if (Math.abs(score) > WIN_SCORE / 2) return score;
+      return score + this.pressure() + (this.isSharp ? this.mobility() : 0);
     }
     this.nodes += 1;
     if (this.isOutOfBudget()) return 0; // The caller throws this depth away
@@ -483,11 +547,12 @@ export function chooseComputerAction(
     return { type: 'flip', pieceIndex: legal.flips[Math.floor(random() * legal.flips.length)] };
   }
 
-  const settings = LEVELS[level];
+  const isSharp = level === 'hard' && match.mode.playerCount > 2;
+  const settings = isSharp ? SHARP_LEVEL : LEVELS[level];
   // Teaming up only makes sense while the target and a partner are both still playing
   const canTeamUp = targetFactionId !== null && match.activeFactions.length > 2;
   const target = canTeamUp && random() < TEAM_CHANCE ? targetFactionId : null;
-  const position = new Position(match, factionId, target);
+  const position = new Position(match, factionId, target, isSharp);
   const self = match.factions.findIndex(f => f.id === factionId);
   const seenBoards = new Set(recentBoards.map(boardKey));
 
@@ -500,8 +565,51 @@ export function chooseComputerAction(
     isRepeat: seenBoards.has(boardKeyAfter(match.board, fromIndex, toIndex)),
   }));
 
+  /** What flips are worth. Always worked out in full; there are few enough of them. */
+  const judgeFlips = (): { pieceIndex: number; score: number }[] => {
+    position.nodeLimit = Infinity;
+    position.isPastDeadline = undefined;
+    const scoreAs = (pieceIndex: number, cell: number, judge: (next: number) => number) => {
+      position.cells[pieceIndex] = cell;
+      const score = judge(position.next(self));
+      position.cells[pieceIndex] = HIDDEN;
+      return score;
+    };
+
+    if (peeks) {
+      // Knowing the piece, look further: what the others do with it, and what follows
+      return legal.flips.map(pieceIndex => {
+        const { cell } = hiddenPool(match, [match.board[pieceIndex]])[0];
+        const score = scoreAs(pieceIndex, cell, next =>
+          position.search(next, 2, 2, -Infinity, Infinity, 1)
+        );
+        return { pieceIndex, score: score + PEEKED_FLIP_BONUS };
+      });
+    }
+
+    const pool = hiddenPool(match, match.board);
+    const captureDepth = Math.min(2, settings.captureDepth);
+    const judge = (next: number) =>
+      isSharp
+        ? position.search(next, 1, settings.captureDepth, -Infinity, Infinity, 1)
+        : position.captureSearch(next, captureDepth, -Infinity, Infinity, 1);
+    return shuffle(legal.flips, random)
+      .slice(0, MAX_FLIPS)
+      .map(pieceIndex => {
+        const total = pool.reduce(
+          (sum, { cell, count }) => sum + scoreAs(pieceIndex, cell, judge) * count,
+          0
+        );
+        const bonus = isSharp ? SHARP_FLIP_BONUS : FLIP_BONUS;
+        return { pieceIndex, score: total / legal.flips.length + bonus };
+      });
+  };
+  // Hard spends more on flips, so it does them first and searches moves in the time left
+  const flips = isSharp ? judgeFlips() : null;
+
   // Look one turn deeper at a time, best move first, until the budget is used.
   // Depth 0 only follows captures, which never checks the budget, so it always finishes.
+  position.nodes = 0;
   position.nodeLimit = settings.nodeBudget;
   position.isPastDeadline = isPastDeadline;
   for (let depth = 0; depth <= settings.maxDepth; depth++) {
@@ -550,35 +658,9 @@ export function chooseComputerAction(
     )
   );
 
-  const pool = hiddenPool(match, match.board);
-  if (peeks) {
-    // Knowing the piece, look further: what the others do with it, and what follows
-    position.nodeLimit = Infinity;
-    position.isPastDeadline = undefined;
-    for (const pieceIndex of legal.flips) {
-      position.cells[pieceIndex] = hiddenPool(match, [match.board[pieceIndex]])[0].cell;
-      const next = position.next(self);
-      const score = position.search(next, 2, 2, -Infinity, Infinity, 1);
-      position.cells[pieceIndex] = HIDDEN;
-      consider({ type: 'flip', pieceIndex }, score + PEEKED_FLIP_BONUS);
-    }
-    return best!;
-  }
-
-  shuffle(legal.flips, random)
-    .slice(0, MAX_FLIPS)
-    .forEach(pieceIndex => {
-      let total = 0;
-      for (const { cell, count } of pool) {
-        position.cells[pieceIndex] = cell;
-        const next = position.next(self);
-        const depth = Math.min(2, settings.captureDepth);
-        total += position.captureSearch(next, depth, -Infinity, Infinity, 1) * count;
-      }
-      position.cells[pieceIndex] = HIDDEN;
-      consider({ type: 'flip', pieceIndex }, total / legal.flips.length + FLIP_BONUS);
-    });
-
+  (flips ?? judgeFlips()).forEach(({ pieceIndex, score }) =>
+    consider({ type: 'flip', pieceIndex }, score)
+  );
   return best!;
 }
 
@@ -601,6 +683,8 @@ const REPEAT_PENALTY = 1.5;
 const MAX_CAPTURE_URGE = 6;
 /** New pieces open the game up */
 const FLIP_BONUS = 0.3;
+/** Turning a piece over helps two rivals and only one self */
+const SHARP_FLIP_BONUS = -1.5;
 /** Whoever peeks can wait for a flip that is worth it */
 const PEEKED_FLIP_BONUS = -1;
 
@@ -618,7 +702,7 @@ function boardKeyAfter(board: Board, fromIndex: number, toIndex: number): string
 export function listSearchMoves(match: Match): { fromIndex: number; toIndex: number }[] {
   const factionId = match.activeFactions[match.currentFactionIndex];
   const self = match.factions.findIndex(f => f.id === factionId);
-  return new Position(match, factionId)
+  return new Position(match, factionId, null, false)
     .moves(self, true)
     .map(move => ({ fromIndex: Math.floor(move / 64), toIndex: move % 64 }));
 }

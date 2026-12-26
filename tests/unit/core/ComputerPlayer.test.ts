@@ -247,3 +247,25 @@ it('should beat the easy level with the normal level', () => {
   }
   expect(wins).toBeGreaterThanOrEqual(5);
 }, 20000);
+
+it('should win most Three Kingdoms games at level hard against two at normal, even on a slow phone', () => {
+  let wins = 0;
+  const games = 9;
+  for (let seed = 1; seed <= games; seed++) {
+    const random = (Math.random = createRandom(seed * 101));
+    const isPastDeadline = () => true; // No time to look deeper than the captures
+    const boards: Board[] = [];
+    let match = createInitialMatch(GAME_MODES.threeKingdoms);
+    while (match.status !== 'ended') {
+      const level = match.currentPlayerIndex === seed % 3 ? 'hard' : 'normal';
+      const recentBoards = boards.slice(-12);
+      boards.push(match.board);
+      match = executeAction(
+        match,
+        chooseComputerAction(match, level, { random, recentBoards, isPastDeadline })
+      );
+    }
+    if (match.winner === match.playerFactionMap[seed % 3]) wins++;
+  }
+  expect(wins).toBeGreaterThan(games / 2);
+}, 40000);

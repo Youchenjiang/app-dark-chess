@@ -38,6 +38,8 @@ Not yet run on a physical phone.
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed
+- Three Kingdoms at level hard is much stronger: it sees what the third side can capture, counts
+  captures, and flips only when it pays; hints use the same play
 
 - Three Kingdoms: after 60 actions without a capture, the side still playing that captured the
   most wins; only a tie is a draw
