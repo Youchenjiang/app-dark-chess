@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.board,
   },
   hole: { backgroundColor: COLORS.boardLine, opacity: 0.5 },
-  move: { backgroundColor: COLORS.move },
+  move: { backgroundColor: COLORS.select },
   picked: { backgroundColor: COLORS.select },
   name: { fontSize: 14, textAlign: 'center', color: COLORS.text },
   short: { fontSize: 17, fontWeight: 'bold', textAlign: 'center', color: COLORS.text },
