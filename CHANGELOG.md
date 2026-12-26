@@ -9,9 +9,9 @@
 - 跳棋有四種棋盤可以選
 - 玩法圖卡會動了，三方棋子形狀一樣
 
-In 彈棋 everybody first puts five pieces in place, each with something it does best. Checkers now
-begin on a smaller board. On small screens the words under the rule pictures are no longer cut.
-Phones with an older version cannot join these rooms.
+In 彈棋 everybody first chooses five pieces out of five kinds, each with something it does best, and
+where they stand. Checkers now begin on a smaller board. On small screens the words under the rule
+pictures are no longer cut. Phones with an older version cannot join these rooms.
 
 ## 1.2.0 - 2026-12-26
 

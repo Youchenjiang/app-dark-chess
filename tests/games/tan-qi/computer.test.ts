@@ -12,8 +12,9 @@ const options = (seed: number, isPastDeadline = () => false) => ({
 
 function position(places: Record<number, Spot>): State {
   const spots = Array.from({ length: 15 }, (_, piece) => places[piece] ?? null);
+  const kinds = spots.map((_, piece) => piece % 5);
   const start = engine.start(3, () => 0);
-  return { ...start, ready: [true, true, true], spots, round: 2, count: 3 };
+  return { ...start, ready: [true, true, true], spots, kinds, round: 2, count: 3 };
 }
 
 const winnerOf = (levels: Level[], seed: number) => {

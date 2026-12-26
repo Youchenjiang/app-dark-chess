@@ -5,7 +5,7 @@
  * exact to the last digit everywhere (Math.sin and its like are not), and fixed steps of time.
  */
 
-import { CATAPULT, kindOf, unitOf } from './units';
+import { CATAPULT, UNITS } from './units';
 
 /** Across and down from the middle of the arena */
 export type Spot = [x: number, y: number];
@@ -26,20 +26,21 @@ export interface Ground {
 /** Longest pull, as the length of a shot */
 export const FULL_PULL = 200;
 
-export const STEPS_A_SECOND = 120;
+export const STEPS_A_SECOND = 60;
 const STEP = 1 / STEPS_A_SECOND;
 const MOST_STEPS = STEPS_A_SECOND * 8;
-/** Speed lost on sand, units a second every second */
-const FRICTION = 1900;
+/** Speed lost on sand, units a second every second: they are heavy, and slide for a while */
+export const FRICTION = 620;
 /** Speed kept in a knock, and against the fence */
 const BOUNCE = 0.86;
 const FENCE_BOUNCE = 0.35;
 /** A stone thrown through the air is this long on its way, however far that is */
-export const FLIGHT_STEPS = 66;
-const FLIGHT_LENGTH = 1500;
+export const FLIGHT_STEPS = 48;
+/** How far it flies at a full pull */
+export const FLIGHT_LENGTH = 1500;
 /** Where it lands, everybody this near is pushed away */
-export const BLAST_RADIUS = 330;
-const BLAST_SPEED = 1750;
+export const BLAST_RADIUS = 290;
+const BLAST_SPEED = 1010;
 
 /** Something to see and to hear: a knock, a landing, or a fall */
 export interface Event {
@@ -63,6 +64,7 @@ export type Watcher = (step: number, x: number[], y: number[], isOn: boolean[]) 
 
 export function simulate(
   spots: (Spot | null)[],
+  kinds: readonly number[],
   { piece, dx, dy }: Shot,
   { radius, isFenced }: Ground,
   watch?: Watcher
@@ -73,16 +75,16 @@ export function simulate(
   const vx = spots.map(() => 0);
   const vy = spots.map(() => 0);
   const isOn = spots.map(spot => spot !== null);
-  const size = spots.map((_, i) => unitOf(i).radius);
-  const mass = spots.map((_, i) => unitOf(i).mass);
+  const size = kinds.map(kind => UNITS[kind].radius);
+  const mass = kinds.map(kind => UNITS[kind].mass);
   const events: Event[] = [];
 
   let flight = 0;
   const [startX, startY] = [x[piece], y[piece]];
-  if (kindOf(piece) === CATAPULT) {
+  if (kinds[piece] === CATAPULT) {
     flight = FLIGHT_STEPS;
   } else {
-    const { speed } = unitOf(piece);
+    const { speed } = UNITS[kinds[piece]];
     vx[piece] = (dx / FULL_PULL) * speed;
     vy[piece] = (dy / FULL_PULL) * speed;
   }
@@ -106,7 +108,7 @@ export function simulate(
     if (out <= 0) return;
     vx[i] -= (1 + FENCE_BOUNCE) * out * nx;
     vy[i] -= (1 + FENCE_BOUNCE) * out * ny;
-    if (out > 250) events.push({ step, kind: 'knock', x: x[i], y: y[i], force: out * 0.6 });
+    if (out > 140) events.push({ step, kind: 'knock', x: x[i], y: y[i], force: out * 0.6 });
   };
 
   const land = (step: number) => {
@@ -153,7 +155,7 @@ export function simulate(
     vy[i] -= push * share * ny;
     vx[j] += push * (1 - share) * nx;
     vy[j] += push * (1 - share) * ny;
-    if (speed > 60) {
+    if (speed > 35) {
       const part = size[i] / reach;
       events.push({ step, kind: 'knock', x: x[i] + ax * part, y: y[i] + ay * part, force: speed });
     }
