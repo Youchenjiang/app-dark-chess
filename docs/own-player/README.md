@@ -64,6 +64,8 @@ AI 每次最多等你 40 秒，之後它會再看一次。它停下來時，跟�
 node tricrown.mjs match --game three-reversi --games 30 -- python3 greedy.py
 ```
 
+跳棋有四種棋盤，不選就是小的 10 顆，想換就加 `--board six`、`standard` 或 `large`。棋盤的格子都在 `map` 裡，程式照 `map` 算就每種都能下。
+
 | 收到的 `type` | 意思                     | 要回答嗎           |
 | ------------- | ------------------------ | ------------------ |
 | `begin`       | 新的一局，附上棋盤 `map` | 不用               |
