@@ -50,7 +50,7 @@ export function tellTurn(game: OpenGame, turn: OpenTurn, board: string): string 
         const name = `${player} 號${side ? COLOR_NAMES[side] : ''}`;
         return isOut ? `${name} 出局` : `${name} 棋 ${pieces}、分數 ${score}`;
       })
-      .join('；') + (isCounting ? `。再 ${turn.countdown} 步就結算` : '')
+      .join('；') + (isCounting ? `。倒數 ${turn.countdown}，到 0 就結算` : '')
   );
   if (turn.result) parts.push(tellEnd(turn));
   else if (turn.moves.length > 0) {

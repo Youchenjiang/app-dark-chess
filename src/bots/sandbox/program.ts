@@ -72,6 +72,6 @@ scope.__seat = play => {
 function simplify(answer: unknown): unknown {
   if (typeof answer === 'number') return answer;
   if (typeof answer !== 'object' || answer === null) return null;
-  const { id, from, to, flip, place, layout } = answer as Record<string, unknown>;
-  return { id, from, to, flip, place, layout };
+  const { id, from, to, die, flip, place, layout } = answer as Record<string, unknown>;
+  return { id, from, to, die, flip, place, layout };
 }

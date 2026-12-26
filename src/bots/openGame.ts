@@ -30,8 +30,14 @@ export interface OpenGame<S = any, A = any> {
   viewFor(state: S, player: number): S;
   chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
 
+  /** What happens by itself, without asking the player whose turn it is */
+  automatic?(state: S): A | null;
+
   map(players: number): OpenMap;
-  read(view: S): Pick<OpenTurn, 'cells' | 'countdown' | 'unseen' | 'attacks'> & {
+  read(view: S): Pick<
+    OpenTurn,
+    'cells' | 'countdown' | 'unseen' | 'counts' | 'dice' | 'attacks'
+  > & {
     sides: OpenSide[];
   };
   describeMove(view: S, player: number, action: A): Described;

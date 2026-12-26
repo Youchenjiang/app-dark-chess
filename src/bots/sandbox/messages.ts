@@ -39,6 +39,7 @@ export interface Snapshot {
   players: number;
   seat: number;
   cells: OpenTurn['cells'];
+  counts?: OpenTurn['counts'];
   sides: OpenTurn['sides'];
   /** Cells the latest move touched */
   marks: number[];

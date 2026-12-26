@@ -89,10 +89,10 @@ scope.onmessage = async ({ data }) => {
     const isOver = referee.result !== null;
     if (!shows || (!isOver && Date.now() - shownAt < SNAPSHOT_MS)) return;
     shownAt = Date.now();
-    const { cells, sides } = referee.turnFor(seat);
+    const { cells, counts, sides } = referee.turnFor(seat);
     scope.postMessage({
       type: 'snapshot',
-      snapshot: { gameId: game.id, players, seat, cells, sides, marks: referee.marks },
+      snapshot: { gameId: game.id, players, seat, cells, counts, sides, marks: referee.marks },
     });
   };
 

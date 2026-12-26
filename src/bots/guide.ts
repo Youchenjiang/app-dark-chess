@@ -38,7 +38,7 @@ function drawExample(game: OpenGame, players: number): string {
     if (list.length > shown) lines.push(`    …共 ${list.length} 個`);
     return [`  "${name}": [\n${lines.join(',\n')}\n  ]`];
   };
-  const { cells, moves, last, sides, unseen, attacks, ...rest } = turn;
+  const { cells, moves, last, sides, unseen, counts, attacks, ...rest } = turn;
   const plain = Object.entries(rest).map(([key, value]) => `  "${key}": ${JSON.stringify(value)}`);
   // Different kinds of moves say more than the first few
   const isNew = (move: (typeof moves)[number], i: number) =>
@@ -51,6 +51,7 @@ function drawExample(game: OpenGame, players: number): string {
     ...cut(kinds, 4, 'moves'),
     ...cut(last, 3, 'last'),
     ...cut(unseen, 2, 'unseen'),
+    ...cut(counts, 3, 'counts'),
     ...cut(attacks, 2, 'attacks'),
   ].join(',\n')}\n}`;
 }
@@ -80,7 +81,7 @@ ${bullets([
   'moves：這一步所有能走的走法，每個都有 id 和 text（文字說明）。',
   'last：從我上一步之後，別人做了什麼。',
   'sides：每個玩家的 color、isOut（出局了沒）、score、pieces。',
-  'countdown：再幾步就要結算（比分數或和棋，看規則），null 表示沒有這條規則。',
+  'countdown：倒數到 0 就結算（比分數或和棋，看規則），null 表示沒有這條規則。',
   'map：棋盤的樣子，map.cells[i] 說明第 i 格，整局不變。',
   ...game.fields,
 ])}

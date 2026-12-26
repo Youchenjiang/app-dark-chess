@@ -14,6 +14,14 @@ export const MOST = 10;
 /** Where every slider begins */
 export const USUAL = 5;
 
+/** Where a habit goes by another name */
+const OTHER_NAMES: Record<string, Partial<Record<Trait, string>>> = {
+  'da-ma': { greed: '愛撞人' },
+  'three-reversi': { greed: '愛翻多' },
+};
+export const nameTrait = (gameId: string, trait: Trait): string =>
+  OTHER_NAMES[gameId]?.[trait] ?? TRAIT_NAMES[trait];
+
 export const TRAIT_NAMES: Record<Trait, string> = {
   greed: '愛吃子',
   care: '愛防守',
@@ -30,6 +38,7 @@ const TRAITS: Record<string, Trait[]> = {
   'three-checkers': ['rush', 'together'],
   'three-reversi': ['greed', 'care'],
   'three-luzhanqi': ['greed', 'chase'],
+  'da-ma': ['greed', 'care', 'rush'],
   'three-xiangqi': ['greed', 'care', 'chase'],
 };
 export const traitsOf = (gameId: string): Trait[] => TRAITS[gameId] ?? ['greed', 'care'];

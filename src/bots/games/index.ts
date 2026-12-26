@@ -1,6 +1,7 @@
 import type { OpenGame } from '../openGame';
 import { armyChess } from './armyChess';
 import { checkers } from './checkers';
+import { daMa } from './daMa';
 import { classic, threeKingdoms } from './darkChess';
 import { reversi } from './reversi';
 import { xiangqi } from './xiangqi';
@@ -13,6 +14,7 @@ export const OPEN_GAMES: OpenGame[] = [
   reversi,
   armyChess,
   xiangqi,
+  daMa,
 ];
 
 export const findOpenGame = (id: string): OpenGame | undefined =>

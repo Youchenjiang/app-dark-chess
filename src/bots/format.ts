@@ -19,9 +19,11 @@ export interface OpenPiece {
   kind: string;
   /** Only where it helps to follow a hidden piece: the cell it was set up on */
   home?: number;
+  /** How many stand there, in games where a cell can hold several */
+  count?: number;
 }
 
-/** What may be done. Exactly one of flip, place, layout, or from with to, says what it is. */
+/** What may be done. Exactly one of flip, place, layout, throw, or from with to, says what it is. */
 export interface OpenMove {
   /** Its place in `moves`, which will do as an answer */
   id: number;
@@ -32,6 +34,10 @@ export interface OpenMove {
   flip?: number;
   place?: number;
   layout?: string;
+  /** Dice have to be thrown. Only seen when looking ahead; in a game that happens by itself. */
+  throw?: true;
+  /** The die that is used */
+  die?: number;
   /** The piece that is attacked */
   takes?: OpenPiece;
   /** Pieces of others that turn into one's own */
@@ -49,6 +55,8 @@ export interface OpenEvent extends Omit<OpenMove, 'id' | 'layout'> {
   left?: 'attacker' | 'defender' | 'none';
   /** Players this knocked out */
   out?: number[];
+  /** What was thrown */
+  dice?: number[];
 }
 
 export interface OpenSide {
@@ -80,6 +88,10 @@ export interface OpenTurn {
   countdown: number | null;
   /** Pieces nobody has seen yet, in games where pieces lie face down */
   unseen?: (OpenPiece & { count: number })[];
+  /** Pieces by player and cell, in games where a cell can hold several */
+  counts?: number[][];
+  /** Dice still to be used */
+  dice?: number[];
   /** Every attack so far, in games with hidden armies */
   attacks?: { attacker: number; defender: number; left: 'attacker' | 'defender' | 'none' }[];
   result: { winner: number | null; reason: string } | null;
