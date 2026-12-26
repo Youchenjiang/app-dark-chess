@@ -55,7 +55,11 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
   onHint,
 }) => {
   const { sides, board } = state;
-  const [touched, setTouched] = useState<number | null>(null);
+  // What was touched counts only for the position and the player it was touched by
+  const [touch, setTouch] = useState<{ index: number; board: number[]; player: number } | null>(
+    null
+  );
+  const touched = touch && touch.board === board && touch.player === player ? touch.index : null;
   const bottom = viewer ?? 0;
   const { layout, spacing, spots, ...drawn } = useMemo(
     () => placePoints(sides, bottom, width - FRAME * 2, height - FRAME * 2),
@@ -63,9 +67,6 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
   );
   const size = Math.floor(spacing * PIECE_SHARE);
   const pieces = usePieceKeys(board);
-
-  // What was touched never outlives the turn it was touched in
-  useEffect(() => setTouched(null), [state, player]);
 
   const isOwn = touched !== null && board[touched] !== EMPTY && ownerOf(board[touched]) === player;
   const reach = useMemo(() => {
@@ -91,9 +92,9 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
   const press = (index: number) => {
     if (player === null) return;
     const cell = board[index];
-    if (index === touched) setTouched(null);
+    if (index === touched) setTouch(null);
     else if (isOwn && reach.includes(index)) onAction({ from: touched!, to: index });
-    else setTouched(cell === EMPTY ? null : index);
+    else setTouch(cell === EMPTY ? null : { index, board, player });
   };
   /** A finger that lands between points means the nearest one */
   const pressNear = (event: PressEvent | undefined, corner: Spot): boolean => {

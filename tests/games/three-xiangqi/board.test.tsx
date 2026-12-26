@@ -115,6 +115,26 @@ describe('playing on the board', () => {
     expect(onHint).toHaveBeenLastCalledWith(null);
   });
 
+  it('should let friends play turn after turn on one phone', () => {
+    let state = start;
+    const view = show(state, { viewer: null });
+    [
+      [at(0, 0, 1), at(0, 2, 2)],
+      [at(1, 3, 0), at(1, 4, 0)],
+      [at(2, 2, 1), at(2, 2, 4)],
+      [at(0, 3, 0), at(0, 4, 0)],
+    ].forEach(([from, to]) => {
+      press(from);
+      press(to);
+      const [action] = onAction.mock.lastCall;
+      expect(action).toEqual({ from, to });
+      state = engine.apply(state, state.turn, action);
+      view.rerender(<Board {...props} viewer={null} state={state} player={state.turn} />);
+      expect(targets()).toEqual([]);
+      expect(screen.queryByTestId('picked-up')).toBeNull();
+    });
+  });
+
   it('should follow whole games without losing a piece', () => {
     const view = show(start);
     let state = start;
