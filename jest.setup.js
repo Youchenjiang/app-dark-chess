@@ -29,3 +29,10 @@ jest.mock('expo-av', () => ({
   InterruptionModeAndroid: { DuckOthers: 2 },
   InterruptionModeIOS: { MixWithOthers: 0 },
 }));
+
+// Node has the same socket functions as the phone; every phone in a test is at this address
+jest.mock('react-native-tcp-socket', () => require('net'));
+jest.mock('expo-network', () => ({
+  getIpAddressAsync: jest.fn(() => Promise.resolve('127.0.0.1')),
+}));
+jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));

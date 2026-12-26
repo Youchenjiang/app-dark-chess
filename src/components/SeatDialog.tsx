@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { canPlayOnline } from '../store/onlineStore';
 import { LEVELS, Seat } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
@@ -19,6 +20,7 @@ interface SeatDialogProps {
 
 export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoose, onClose }) => {
   const choices: Seat[] = [...LEVELS, 'friend'];
+  if (canPlayOnline) choices.push('guest');
   if (canBeEmpty) choices.push('empty');
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>

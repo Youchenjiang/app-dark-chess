@@ -19,9 +19,11 @@ const PLACES = ['左邊：', '右邊：'];
 interface TableScreenProps {
   onHome: () => void;
   onPlay: () => void;
+  /** Wait for somebody on another phone first */
+  onWait: () => void;
 }
 
-export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay }) => {
+export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait }) => {
   const { others, setOther, teamsUp, cheats, match, newMatch } = useGameStore();
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   /** Seat being changed */
@@ -79,7 +81,14 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay }) => {
         <Button
           kind="primary"
           label="開始"
-          onPress={isUnfinished({ match }) ? () => setAskRestart(true) : start}
+          onPress={
+            // A game with another phone leaves the unfinished one alone
+            others.includes('guest')
+              ? onWait
+              : isUnfinished({ match })
+                ? () => setAskRestart(true)
+                : start
+          }
           style={styles.start}
         />
       </ScrollView>
