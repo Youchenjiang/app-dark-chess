@@ -108,11 +108,12 @@ describe('Opening a room', () => {
     fireEvent.press(screen.getByText('暗棋'));
     fireEvent.press(screen.getByLabelText('左邊：電腦簡單'));
     fireEvent.press(screen.getByLabelText('別支手機'));
-    expect(game().others).toEqual(['guest', 'empty']);
-    // Two phones only for now: choosing somebody else sends the guest away
-    fireEvent.press(screen.getByLabelText('右邊：空位'));
-    fireEvent.press(screen.getByLabelText('朋友'));
-    expect(game().others).toEqual(['empty', 'friend']);
+    expect(game().others).toEqual(['guest', 'hard']);
+    // Anybody can sit beside them, on this phone or on a third one
+    fireEvent.press(screen.getByLabelText('右邊：電腦困難'));
+    fireEvent.press(screen.getAllByLabelText('別支手機')[0]);
+    expect(game().others).toEqual(['guest', 'guest']);
+    expect(screen.queryByText('更多')).toBeNull();
   });
 
   it('should show its number, and close it again', async () => {

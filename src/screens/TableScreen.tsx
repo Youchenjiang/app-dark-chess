@@ -8,7 +8,7 @@ import { MoreDialog } from '../components/MoreDialog';
 import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { hasNewChoices, isUnfinished, useGameStore } from '../store/gameStore';
-import { canTeamUp, isComputer } from '../store/seats';
+import { canTeamUp, isComputer, needsRoom } from '../store/seats';
 
 interface TableScreenProps {
   onHome: () => void;
@@ -30,11 +30,10 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
         title="暗棋"
         others={others}
         canBeEmpty
-        canBeApart
         onChange={setOther}
         onHome={onHome}
         corner={
-          others.some(isComputer)
+          others.some(isComputer) && !needsRoom(others)
             ? {
                 text: extras.join('・') || '更多',
                 spoken: ['更多', ...extras].join('，'),
@@ -43,7 +42,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
             : undefined
         }
       >
-        {others.includes('guest') ? (
+        {needsRoom(others) ? (
           // A game with another phone leaves the unfinished one alone
           <Button kind="primary" label="開始" onPress={onWait} />
         ) : (

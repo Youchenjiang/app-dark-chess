@@ -11,7 +11,7 @@ import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { NO_RECORD, isPlayUnfinished, playRecordKey, useBoardGames } from '../store/boardGames';
 import { seatsAtTable } from '../store/play';
-import { isSolo, playersAt } from '../store/seats';
+import { isSolo, needsRoom, playersAt } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
@@ -19,9 +19,16 @@ interface PlayTableScreenProps {
   game: AnyGame;
   onHome: () => void;
   onPlay: () => void;
+  /** Wait for people on other phones first */
+  onWait: () => void;
 }
 
-export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, onPlay }) => {
+export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
+  game,
+  onHome,
+  onPlay,
+  onWait,
+}) => {
   const { others: allOthers, setOther, plays, records, start } = useBoardGames();
   const [showRecord, setShowRecord] = useState(false);
   const others = seatsAtTable(game, allOthers[game.id]);
@@ -41,15 +48,20 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, 
             : undefined
         }
       >
-        <StartButtons
-          isUnfinished={isPlayUnfinished(plays[game.id])}
-          isChanged={plays[game.id]?.seats.join() !== playersAt(others).join()}
-          onStart={() => {
-            start(game.id);
-            onPlay();
-          }}
-          onContinue={onPlay}
-        />
+        {needsRoom(others) ? (
+          // A game with other phones leaves the unfinished one alone
+          <Button kind="primary" label="開始" onPress={onWait} />
+        ) : (
+          <StartButtons
+            isUnfinished={isPlayUnfinished(plays[game.id])}
+            isChanged={plays[game.id]?.seats.join() !== playersAt(others).join()}
+            onStart={() => {
+              start(game.id);
+              onPlay();
+            }}
+            onContinue={onPlay}
+          />
+        )}
       </SeatsLayout>
       {showRecord && (
         <Dialog

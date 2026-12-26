@@ -59,7 +59,8 @@ interface OnlineState {
   /** This phone asked for another game and waits for the others */
   wantsAgain: boolean;
 
-  open: (mode: GameMode) => Promise<void>;
+  gameId: string | null;
+  open: (gameId: string, players: Player[]) => Promise<void>;
   /** Take part in a room, given its number or its whole address */
   join: (typed: string) => Promise<void>;
   /** Another game in the same room, once everybody wants it */
@@ -71,6 +72,7 @@ interface OnlineState {
 
 type Situation = Omit<OnlineState, 'open' | 'join' | 'again' | 'letComputerPlay' | 'leave'>;
 const LOBBY: Situation = {
+  gameId: null,
   stage: 'lobby',
   isHost: false,
   address: null,
@@ -107,8 +109,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
   return {
     ...LOBBY,
 
-    open: async mode => {
-      const now = goTo({ stage: 'opening', isHost: true });
+    open: async (gameId, players) => {
+      const mode = players.length === 2 ? GAME_MODES.classic : GAME_MODES.threeKingdoms;
+      const now = goTo({ stage: 'opening', isHost: true, gameId });
       const address = (await phoneNetwork?.ownAddress()) ?? null;
       if (now !== visit) return;
       if (!phoneNetwork || !address) {
@@ -252,7 +255,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           isNew,
           askHost,
         });
-        set(isNew ? { stage: 'playing', wantsAgain: false } : { stage: 'playing' });
+        set({
+          gameId: 'dark-chess',
+          ...(isNew ? { stage: 'playing', wantsAgain: false } : { stage: 'playing' }),
+        });
       };
 
       room = joinRoom({
