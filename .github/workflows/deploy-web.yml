@@ -1,0 +1,59 @@
+# Puts the web version on GitHub Pages, the way app-wildwatch does: whatever is merged into main
+# is what people play. https://youchenjiang.github.io/app-dark-chess/
+#
+# Needs Settings > Pages > Source: GitHub Actions, switched on once by the owner.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, build and deploy to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install the packages in package-lock.json
+        run: npm ci --ignore-scripts
+
+      # A broken game never replaces the one people are playing
+      - name: Check types and run the tests
+        run: npx tsc --noEmit && npm test -- --testTimeout=60000
+
+      - name: Build the site
+        run: npm run build:web
+        env:
+          # The site is a folder named after the repository
+          WEB_BASE_URL: /${{ github.event.repository.name }}
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -41,6 +41,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 ### Added
 
+- A web version, put on GitHub Pages by every merge into main. The browser's back button goes back a
+  screen, arrow keys walk over the board, and sounds start with the first press
 - Past games: the latest 20 decided games, played back from the menu. They are stored position by
   position, so a later rule change cannot alter how an old game ended
 - Computer opponents for both modes, at three levels

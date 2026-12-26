@@ -2,6 +2,8 @@
 
 給三個人玩的棋。目前有三國暗棋，也能玩兩個人的經典暗棋。使用 React Native 與 Expo 開發。
 
+**[打開就能玩](https://youchenjiang.github.io/app-dark-chess/)**，手機、平板和電腦都可以，不用安裝。
+
 ## 功能特色
 
 - 🏰 **三國暗棋**：三方對戰、9x5 交叉點棋盤、棋子不分大小
@@ -143,6 +145,17 @@ npm run lint
 # 自動修復
 npm run lint:fix
 ```
+
+### 網頁版
+```bash
+npm run build:web   # 產生 dist/
+```
+
+合併到 `main` 後，`.github/workflows/deploy-web.yml` 會先跑測試，再更新 GitHub Pages 上的網頁版。第一次要先在 Settings > Pages 把 Source 改成 GitHub Actions。
+
+- 跟手機版共用同一份程式，只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`
+- 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方
+- 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框
 
 ## Clean Architecture 原則
 

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The page may only load from its own site, and can send nothing anywhere else -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>%WEB_TITLE%</title>
+    <meta
+      name="description"
+      content="給三個人玩的棋。打開就能玩，可以跟電腦玩，也可以跟朋友輪流下。"
+    />
+    <meta name="theme-color" content="#F3E7D3" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:title" content="三人成棋" />
+    <meta property="og:description" content="給三個人玩的棋，打開就能玩" />
+    <meta property="og:url" content="https://youchenjiang.github.io/app-dark-chess/" />
+    <meta property="og:image" content="https://youchenjiang.github.io/app-dark-chess/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #f3e7d3;
+        /* Pulling down must not reload the page in the middle of a game */
+        overscroll-behavior: none;
+        touch-action: manipulation;
+      }
+      body {
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* On a very tall screen the start button would end up far from the seats */
+      @media (min-width: 700px) and (min-height: 1200px) {
+        body {
+          display: flex;
+          align-items: center;
+        }
+        #root {
+          max-height: 1150px;
+        }
+      }
+      /* A long press names a button instead of offering to save its picture */
+      img {
+        pointer-events: none;
+      }
+      [tabindex]:focus-visible,
+      [role]:focus-visible {
+        outline: 3px solid #1f6fb5;
+        outline-offset: 2px;
+      }
+      [data-testid^='cell-']:focus-visible {
+        outline-offset: -3px;
+        border-radius: 50%;
+      }
+      #loading {
+        width: 112px;
+        height: 112px;
+        margin: auto;
+        border-radius: 24px;
+      }
+      /* The board is tall: a phone on its side has no room for it */
+      #turn {
+        display: none;
+      }
+      @media (orientation: landscape) and (max-height: 430px) and (pointer: coarse) {
+        #turn {
+          position: fixed;
+          inset: 0;
+          z-index: 99999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 20px;
+          background: #f3e7d3;
+          color: #3b2a1a;
+          font:
+            bold 22px system-ui,
+            sans-serif;
+        }
+        #turn::before {
+          content: '';
+          width: 44px;
+          height: 78px;
+          border: 5px solid #8a4b1f;
+          border-radius: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>要開啟 JavaScript 才能玩</noscript>
+    <!-- The game takes the place of the picture -->
+    <div id="root"><img id="loading" src="icon-192.png" alt="三人成棋" /></div>
+    <div id="turn">把手機轉直</div>
+  </body>
+</html>
