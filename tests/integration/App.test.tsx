@@ -503,7 +503,7 @@ describe('Ending', () => {
     tap(1);
     waitForResult();
     expect(screen.getByText('玩家一贏了！')).toBeTruthy();
-    expect(screen.getByText('吃光了對手的棋子，共 11 步')).toBeTruthy();
+    expect(screen.getByText('吃光了對手的棋子\n共 11 步')).toBeTruthy();
 
     fireEvent.press(screen.getByText('再來一局'));
     expect(useGameStore.getState().match?.status).toBe('waiting-first-flip');
@@ -613,5 +613,33 @@ describe('Ending', () => {
     tap(1);
     waitForResult();
     expect(screen.getByText('這局和棋')).toBeTruthy();
+  });
+
+  it('should warn before captures are counted, then name whoever has the most', async () => {
+    const taken = piece('Pawn', 'team-a');
+    await openGame(
+      midGame(
+        GAME_MODES.threeKingdoms,
+        { 0: piece('King', 'team-a'), 40: piece('Rook', 'team-b'), 44: piece('Rook', 'team-c') },
+        {
+          movesWithoutCapture: 11,
+          capturedByFaction: { 'team-a': [], 'team-b': [taken], 'team-c': [] },
+        }
+      )
+    );
+    tap(0);
+    tap(1);
+    expect(screen.getByText('再 10 步沒人吃子就結算，目前玩家二吃最多')).toBeTruthy();
+
+    act(() =>
+      useGameStore.setState({
+        match: { ...useGameStore.getState().match!, movesWithoutCapture: 1 },
+      })
+    );
+    tap(40);
+    tap(35);
+    waitForResult();
+    expect(screen.getByText('玩家二贏了！')).toBeTruthy();
+    expect(screen.getByText('滿 60 步沒人吃子，吃最多的贏\n共 12 步')).toBeTruthy();
   });
 });

@@ -142,6 +142,43 @@ describe('Three Kingdoms turn flow', () => {
     expect(match).toMatchObject({ status: 'ended', winner: null, endReason: 'draw' });
   });
 
+  it('should give the win to whoever captured the most when the count runs out', () => {
+    const captured = (count: number) => Array.from({ length: count }, () => piece('Pawn', 'x'));
+    const run = (
+      a: number,
+      b: number,
+      c: number,
+      activeFactions = ['team-a', 'team-b', 'team-c']
+    ) =>
+      executeMove(
+        threeKingdoms(
+          {
+            0: piece('King', 'team-a'),
+            30: piece('Horse', 'team-b'),
+            44: piece('Rook', 'team-c'),
+          },
+          {
+            movesWithoutCapture: 1,
+            activeFactions,
+            capturedByFaction: {
+              'team-a': captured(a),
+              'team-b': captured(b),
+              'team-c': captured(c),
+            },
+          }
+        ),
+        0,
+        1
+      );
+    expect(run(2, 5, 3)).toMatchObject({
+      status: 'ended',
+      winner: 'team-b',
+      endReason: 'most-captures',
+    });
+    expect(run(2, 5, 5)).toMatchObject({ winner: null, endReason: 'draw' });
+    expect(run(2, 5, 1, ['team-a', 'team-c'])).toMatchObject({ winner: 'team-a' }); // B is out
+  });
+
   // Red's diagonals all land on red pieces, so red has nothing to play
   const stuckRed = () => ({
     0: piece('Guard', 'team-b'),

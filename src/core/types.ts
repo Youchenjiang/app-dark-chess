@@ -65,13 +65,13 @@ export interface Match {
   winner: string | null; // Winning faction ID
   board: Board;
   capturedByFaction: Record<string, Piece[]>; // Captured pieces per faction
-  movesWithoutCapture: number | null; // Draw counter (null for Classic, 60 for Three Kingdoms)
+  movesWithoutCapture: number | null; // Actions left before captures are counted (null for Classic)
   endReason?: EndReason | null; // Why the match ended (null while playing)
   lastAction?: LastAction | null; // Most recent action, for board highlights
   turnCount?: number; // Number of actions played so far
 }
 
-export type EndReason = 'capture-all' | 'elimination' | 'stalemate' | 'draw';
+export type EndReason = 'capture-all' | 'elimination' | 'stalemate' | 'most-captures' | 'draw';
 
 export interface LastAction {
   type: ActionType;

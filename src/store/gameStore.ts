@@ -153,7 +153,7 @@ export const useGameStore = create<GameState>((set, get) => {
 
   /**
    * Count a game against the computer once it is decided for the person, who always sits
-   * first: when they are knocked out, or when they win or draw
+   * first: when they are knocked out, or when the game ends with them still in it
    */
   const recordResult = () => {
     const { match, seats, matchLevel, records } = get();
@@ -169,7 +169,8 @@ export const useGameStore = create<GameState>((set, get) => {
     const record = { ...(records[key] ?? NO_GAMES) };
     if (isOutNow) record.losses += 1;
     else if (match.winner === null) record.draws += 1;
-    else record.wins += 1;
+    else if (match.winner === ownFactionId) record.wins += 1;
+    else record.losses += 1; // Still playing, but another side captured more
     set({ records: { ...records, [key]: record } });
     remember(RECORDS_KEY, JSON.stringify(get().records));
   };

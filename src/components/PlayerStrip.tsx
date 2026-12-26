@@ -1,5 +1,5 @@
 /**
- * PlayerStrip - One card per player: side, pieces left, and whose turn it is
+ * PlayerStrip - One card per player: side, pieces captured and left, and whose turn it is
  */
 
 import React from 'react';
@@ -34,17 +34,24 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames }) 
           ]}
         >
           <View style={[styles.turnBar, isTurn && { backgroundColor: ink }]} />
-          <Text
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            numberOfLines={1}
-            style={[styles.side, { color: ink }]}
-          >
-            {faction ? factionName(faction.color) : '未定'}
-          </Text>
+          <View style={styles.who}>
+            <Text
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              numberOfLines={1}
+              style={[styles.side, { color: ink }]}
+            >
+              {faction ? factionName(faction.color) : '未定'}
+            </Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.name}>
+              {name}
+            </Text>
+          </View>
           <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.detail}>
             {!faction
-              ? name
-              : `${name}・${isOut ? '出局' : `剩 ${countPieces(match, faction.id)}`}`}
+              ? '還沒翻到'
+              : `吃 ${match.capturedByFaction[faction.id].length}・${
+                  isOut ? '出局' : `剩 ${countPieces(match, faction.id)}`
+                }`}
           </Text>
         </View>
       );
@@ -67,5 +74,7 @@ const styles = StyleSheet.create({
   out: { opacity: 0.45 },
   turnBar: { height: 5, alignSelf: 'stretch', marginBottom: 3 },
   side: { fontSize: 18, fontWeight: 'bold' },
+  who: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  name: { flexShrink: 1, fontSize: 13, color: COLORS.text },
   detail: { fontSize: 13, color: COLORS.text },
 });

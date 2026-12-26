@@ -13,7 +13,7 @@ import {
   EndReason,
 } from './types';
 
-/** Moves without a capture before a Three Kingdoms match is drawn */
+/** Actions in a row without a capture before a Three Kingdoms match goes to most captures */
 export const DRAW_COUNTER_START = 60;
 
 /**
@@ -93,6 +93,17 @@ function nextPlayerIndex(match: Match, playerIndex: number): number {
   return next;
 }
 
+/**
+ * The faction still playing that has captured the most, or null when several share first
+ * place. Factions that are out cannot win, however much they captured.
+ */
+export function getCaptureLeader(match: Match): string | null {
+  const counts = match.activeFactions.map(id => match.capturedByFaction[id].length);
+  const most = Math.max(...counts);
+  const leaders = match.activeFactions.filter((_, i) => counts[i] === most);
+  return leaders.length === 1 ? leaders[0] : null;
+}
+
 function hasAnyAction(match: Match): boolean {
   const legal = getLegalMoves(match);
   return legal.flips.length + legal.moves.length + legal.captures.length > 0;
@@ -120,11 +131,14 @@ function finishAction(match: Match, action: LastAction): Match {
     return endMatch(next, next.activeFactions[0], reason);
   }
 
+  if (next.mode.ruleSet.checkDrawCondition(next)) {
+    const leader = getCaptureLeader(next);
+    return endMatch(next, leader, leader ? 'most-captures' : 'draw');
+  }
+
   const result = checkWinCondition(next, { skipStalemate: true });
   if (result.hasEnded) {
-    return result.winner
-      ? endMatch(next, result.winner, result.reason!)
-      : endMatch(next, null, 'draw');
+    return endMatch(next, result.winner!, result.reason!);
   }
 
   next = setTurn(next, nextPlayerIndex(next, action.playerIndex));
@@ -298,17 +312,13 @@ export function executeAction(match: Match, action: Action): Match {
 }
 
 /**
- * Check win condition (delegate to RuleSet)
+ * Check win condition (delegate to RuleSet).
+ * The count of actions without a capture is settled where turns are finished.
  */
 export function checkWinCondition(
   match: Match,
   options: { skipStalemate?: boolean } = {}
 ): WinResult {
-  // Check draw condition first (Three Kingdoms only)
-  if (match.mode.ruleSet.checkDrawCondition(match)) {
-    return { hasEnded: true, winner: undefined, reason: 'stalemate' };
-  }
-
   const result = match.mode.ruleSet.checkWinCondition(match);
   if (options.skipStalemate && result.reason === 'stalemate') {
     return { hasEnded: false };

@@ -498,7 +498,7 @@ export function chooseComputerAction(
     candidates.sort((a, b) => b.score - a.score);
   }
 
-  // With a draw coming closer, a risky exchange beats another quiet turn
+  // With captures about to be counted, a risky exchange beats another quiet turn
   const drawIn = match.movesWithoutCapture;
   const captureUrge = drawIn === null ? 0 : MAX_CAPTURE_URGE * (1 - drawIn / DRAW_COUNTER_START);
 
@@ -546,9 +546,9 @@ function shuffle<T>(list: T[], random: () => number): T[] {
   return copy;
 }
 
-/** Repeating a position only brings a draw closer */
+/** Repeating a position only runs the count down */
 const REPEAT_PENALTY = 1.5;
-/** Extra worth of a capture just before the match would be drawn */
+/** Extra worth of a capture just before captures are counted */
 const MAX_CAPTURE_URGE = 6;
 /** New pieces open the game up */
 const FLIP_BONUS = 0.3;

@@ -64,7 +64,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         ))}
       </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {`${END_REASONS[match.endReason ?? 'draw']}，共 ${match.turnCount ?? 0} 步`}
+        {`${END_REASONS[match.endReason ?? 'draw']}\n共 ${match.turnCount ?? 0} 步`}
       </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>
@@ -78,7 +78,11 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
             {nameOf(faction.id)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.stat}>
-            {`吃 ${match.capturedByFaction[faction.id].length}・剩 ${countPieces(match, faction.id)}`}
+            {`吃 ${match.capturedByFaction[faction.id].length}・${
+              match.activeFactions.includes(faction.id)
+                ? `剩 ${countPieces(match, faction.id)}`
+                : '出局'
+            }`}
           </Text>
         </View>
       ))}

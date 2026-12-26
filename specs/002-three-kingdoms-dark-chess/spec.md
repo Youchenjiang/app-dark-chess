@@ -18,7 +18,7 @@
 - **"Army Chess" (軍棋) style movement**: Ministers, Horses move along grid lines **without blocking** (no 馬腳/象眼 checks)
 - No rank hierarchy (any piece captures any piece)
 - Modified movement rules (Generals move infinite like Rooks, Ministers/Horses jump freely)
-- **Draw rule**: 60 consecutive moves without capture results in a draw
+- **Draw rule**: After 60 consecutive moves without capture, the active faction with the most captures wins (a tie is a draw)
 
 **Market Positioning**: This is our **unique selling proposition** - no other mobile Dark Chess app offers 3-player variants with "Four Corners" Army Chess mechanics.
 
@@ -67,7 +67,7 @@ As a player, I want to **play Three Kingdoms Dark Chess with 2 other players loc
 4. **Given** Player 1's General is adjacent to Player 2's Soldier along a grid line, **When** Player 1 captures with the General, **Then** the capture succeeds (no rank hierarchy), Player 2's Soldier is eliminated, and the draw counter **resets to 60**
 5. **Given** Player 3 flips a GREEN General (Team 1 - Generals' Army), **When** the piece is revealed, **Then** Player 3 is **assigned to Green faction** (all 3 factions now assigned)
 6. **Given** Player 2 (Black faction) has been eliminated, **When** Player 1 finishes their turn, **Then** the turn passes directly to Player 3 (Player 2 is **removed from turn rotation**)
-7. **Given** 59 consecutive non-capture moves have occurred, **When** Player 1 makes a non-capture move, **Then** the draw counter reaches 0 and the game **ends immediately in a draw**
+7. **Given** 59 consecutive non-capture moves have occurred, **When** Player 1 makes a non-capture move, **Then** the draw counter reaches 0 and the game **ends immediately**: the active faction with the most captures wins (a tie is a draw)
 8. **Given** all Black and Green pieces are eliminated, **When** only Red faction has pieces remaining, **Then** Player 1 (Red) wins the game
 
 ---
@@ -85,7 +85,7 @@ As a new player, I want to **access a rules guide for Three Kingdoms** mode so t
 1. **Given** I am on the mode selection screen, **When** I tap "Three Kingdoms Rules", **Then** I see a screen explaining team distribution (12+10+10 pieces) and board topology (45 intersections)
 2. **Given** the rules screen, **When** I scroll through movement rules, **Then** I see that Generals move infinitely (like Rooks) and Ministers jump freely (no blocking)
 3. **Given** the rules screen, **When** I read capture rules, **Then** I see "No rank hierarchy - any piece captures any piece (except same team)"
-4. **Given** the rules screen, **When** I read win conditions, **Then** I see "Draw occurs after 60 consecutive moves without capture"
+4. **Given** the rules screen, **When** I read win conditions, **Then** I see that after 60 consecutive moves without capture the active faction with the most captures wins (a tie is a draw)
 
 ---
 
@@ -144,7 +144,7 @@ As a player, I want to **distinguish between the 3 teams visually** (Team 1: Gen
 - **FR-014**: System MUST initialize a "moves without capture" counter to **60** at game start
 - **FR-015**: System MUST decrement the counter by 1 after each non-capture move (flip or move)
 - **FR-016**: System MUST **reset the counter to 60** immediately when ANY capture occurs
-- **FR-017**: System MUST **end the game as a draw** when the counter reaches 0
+- **FR-017**: System MUST **end the game** when the counter reaches 0; the active faction with the most captures wins (a tie is a draw). Eliminated factions cannot win
 - **FR-018**: UI MUST display the current counter value prominently (e.g., "Moves Until Draw: 45")
 
 **Piece Movement (Army Chess / 軍棋 Style - No Blocking)**:
@@ -166,7 +166,7 @@ As a player, I want to **distinguish between the 3 teams visually** (Team 1: Gen
 **Win Conditions**:
 - **FR-031**: System MUST detect elimination victory: when a player's faction is the ONLY faction with pieces remaining
 - **FR-032**: System MUST end the game when 2 factions are eliminated, declaring the remaining faction's player the winner
-- **FR-033**: System MUST detect draw condition: when 60 consecutive moves pass without any capture
+- **FR-033**: System MUST detect when 60 consecutive moves pass without any capture, and decide the game by captures (FR-017)
 - **FR-034**: System MUST support stalemate detection: if a player has no legal moves, they are eliminated (removed from turn rotation)
 
 **UI/UX (Portrait Mode)**:
@@ -291,10 +291,10 @@ As a player, I want to **distinguish between the 3 teams visually** (Team 1: Gen
 **Draw Counter**:
 - When does counter decrement? → After each non-capture move (flip without capture, move without capture)
 - When does counter reset? → **Immediately to 60** when ANY capture occurs
-- What if counter reaches 0? → Game **ends immediately in a draw**
+- What if counter reaches 0? → Game **ends immediately**; the active faction with the most captures wins (a tie is a draw)
 - Does flipping a piece count as a move? → YES, decrements counter if no subsequent capture on that turn
 - What if 60th move is a capture? → Counter resets to 60, game continues
-- What if draw occurs with all 3 teams active? → Draw declared, no winner
+- What if several active teams share the most captures? → Draw declared, no winner
 
 **Piece Distribution (Four Corners)**:
 - How are pieces shuffled? → All 32 pieces are shuffled, then distributed into 4 corner blocks (8 pieces per corner)
@@ -319,7 +319,7 @@ As a player, I want to **distinguish between the 3 teams visually** (Team 1: Gen
 **Victory Edge Cases**:
 - What if Team A has 1 piece, Teams B and C have 0? → Team A wins (elimination victory)
 - What if all teams have pieces but one player has no legal moves? → That player is eliminated (stalemate = elimination), removed from turn rotation
-- What if draw counter reaches 0 with all 3 teams active? → Draw (no winner)
+- What if the counter reaches 0 with all 3 teams active? → Most captures wins; a tie is a draw
 - What if last 2 teams are eliminated simultaneously? → Impossible (turns are sequential)
 
 ---
@@ -484,7 +484,7 @@ Classic (8x4 cells):          Three Kingdoms (5×9 intersections, Portrait):
 - If Team A has pieces and Teams B & C are eliminated → Team A wins
 
 **Draw**:
-- **60 consecutive moves without any capture** → Game ends in a draw
+- **60 consecutive moves without any capture** → Game ends; the active faction with the most captures wins (a tie is a draw)
 - Counter resets to 60 immediately when ANY capture occurs
 
 **Stalemate**:

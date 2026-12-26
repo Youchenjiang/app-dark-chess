@@ -31,5 +31,8 @@ Not yet run on a physical phone.
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed
+- Three Kingdoms: after 60 actions without a capture, the side still playing that captured the
+  most wins; only a tie is a draw
+- Player badges show how many pieces each side has captured
 - One board component draws both modes, sized from the space it has
 - The engine alone rotates turns and ends matches; the store only runs actions

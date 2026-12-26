@@ -1,5 +1,5 @@
 /**
- * TurnBanner - Says whose turn it is, what they can do, and how close a draw is
+ * TurnBanner - Says whose turn it is, what they can do, and how long until captures are counted
  */
 
 import React from 'react';
@@ -72,7 +72,7 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             style={[styles.drawLabel, isDrawNear && styles.drawNearText]}
           >
-            沒吃子就和棋
+            沒吃子就結算
           </Text>
         </View>
       )}

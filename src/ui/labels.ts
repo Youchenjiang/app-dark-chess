@@ -2,6 +2,7 @@
  * User-facing wording (Traditional Chinese)
  */
 
+import { getCaptureLeader } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
@@ -85,6 +86,9 @@ export function describeLastAction(match: Match, playerNames: string[]): string 
   return `${playerNames[action.playerIndex]}：${what}`;
 }
 
+/** Actions left when players are told who would win on captures */
+const COUNT_WARNING = 10;
+
 /** Something the last action changed that players could miss, or null */
 export function describeEvent(
   match: Match,
@@ -105,6 +109,12 @@ export function describeEvent(
 
   if (action.type === 'flip' && match.playerFactionMap[action.playerIndex] === null) {
     return `${nameSide(action.piece.factionId)}已經有人了，${names[action.playerIndex]}下一輪再翻一次`;
+  }
+
+  if (match.movesWithoutCapture === COUNT_WARNING) {
+    const leader = getCaptureLeader(match);
+    const standing = leader ? `目前${names[findPlayerByFaction(match, leader)]}吃最多` : '目前平手';
+    return `再 ${COUNT_WARNING} 步沒人吃子就結算，${standing}`;
   }
 
   const newSides = Object.entries(match.playerFactionMap)
@@ -140,7 +150,8 @@ export const END_REASONS: Record<EndReason, string> = {
   'capture-all': '吃光了對手的棋子',
   elimination: '其他兩方都出局了',
   stalemate: '對手沒有棋可以走了',
-  draw: '連續 60 步沒有人吃子',
+  'most-captures': '滿 60 步沒人吃子，吃最多的贏',
+  draw: '滿 60 步沒人吃子，吃得一樣多',
 };
 
 const ERROR_MESSAGES: Record<string, string> = {

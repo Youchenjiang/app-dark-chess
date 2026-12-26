@@ -275,7 +275,7 @@ Represents a complete game session.
    - Trigger: Win condition detected
    - Capture-all: One faction captured all opponent pieces
    - Elimination: Only one faction remains in `activeFactions`
-   - Draw: `movesWithoutCapture` reaches 0 (Three Kingdoms only)
+   - Most captures: `movesWithoutCapture` reaches 0 (Three Kingdoms only); a tie is a draw
    - Stalemate: Current faction has no legal moves
 
 **Examples**:
@@ -540,12 +540,12 @@ Match.capturedByFaction ──> Piece (0-N per faction)
    - match.winner = activeFactions[0]
 ```
 
-#### Draw (Three Kingdoms only)
+#### Most Captures or Draw (Three Kingdoms only)
 ```text
 1. After each non-capture action, check movesWithoutCapture
 2. If movesWithoutCapture === 0:
    - match.status = 'ended'
-   - match.winner = null (draw)
+   - match.winner = active faction with the most captures, or null (draw) on a tie
 ```
 
 #### Stalemate (Classic & Three Kingdoms)

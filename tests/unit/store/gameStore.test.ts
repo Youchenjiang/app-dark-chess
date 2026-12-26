@@ -246,6 +246,22 @@ it('should count losses and draws, but no games between people', () => {
 
   expect(store().records).toEqual({ 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } });
 
+  // Still playing when captures are counted, but another side has more
+  rookTakesLast([...against], 1);
+  const { capturedByFaction, board } = store().match!;
+  useGameStore.setState({
+    match: {
+      ...store().match!,
+      capturedByFaction: { ...capturedByFaction, 'team-b': [board[1]!] },
+    },
+  });
+  store().movePiece(0, 5);
+  expect(store().match?.winner).toBe('team-b');
+  expect(store().records['three-kingdoms:hard']).toEqual({ wins: 0, losses: 2, draws: 1 });
+  useGameStore.setState({
+    records: { 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } },
+  });
+
   // Out earlier: the loss was counted then, so the others' draw adds nothing
   rookTakesLast([...against], 1);
   useGameStore.setState({

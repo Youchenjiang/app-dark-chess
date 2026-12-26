@@ -74,7 +74,7 @@ describe('Full random games', () => {
     }
     // Both kinds of ending must actually show up, or this test proves little
     expect(endings.elimination).toBeGreaterThan(10);
-    expect(endings.draw).toBeGreaterThan(10);
+    expect(endings['most-captures']).toBeGreaterThan(10);
   });
 
   it('should never leave a Classic player without a legal action', () => {
