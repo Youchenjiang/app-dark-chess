@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, Vibration } from 'react-native';
 import { Audio } from 'expo-av';
 import App from '../../App';
@@ -199,7 +199,7 @@ describe('Playing', () => {
     expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家二');
   });
 
-  it('should capture and keep the taken piece in view', async () => {
+  it('should capture, and list the pieces of a side that are gone', async () => {
     await openGame(
       midGame(GAME_MODES.classic, {
         0: piece('Rook', 'red'),
@@ -214,7 +214,12 @@ describe('Playing', () => {
     expect(buzz).toHaveBeenCalledTimes(1);
     buzz.mockRestore();
     expect(useGameStore.getState().match?.capturedByFaction.red).toHaveLength(1);
-    expect(screen.getByLabelText('被吃掉的棋子：紅方 0 顆，黑方 1 顆')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('黑方，玩家二，剩 1 顆'));
+    expect(within(screen.getByTestId('gone')).getByText('卒')).toBeTruthy();
+    expect(within(screen.getByTestId('still-in')).getByText('將')).toBeTruthy();
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByTestId('gone')).toBeNull();
   });
 
   it('should explain an illegal capture in plain words', async () => {
@@ -808,6 +813,7 @@ describe('Ending', () => {
         }
       )
     );
+    expect(screen.getByLabelText('紅方，玩家二，剩 1 顆，領先')).toBeTruthy();
     tap(0);
     tap(1);
     expect(screen.getByText('再 10 步結算，玩家二領先')).toBeTruthy();

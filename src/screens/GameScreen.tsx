@@ -1,5 +1,5 @@
 /**
- * GameScreen - Players, turn, board and captured pieces, sized to fit one phone screen
+ * GameScreen - Players, turn and board, sized to fit one phone screen
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +8,6 @@ import { Pace, findUndoIndex, isPersonOut, useGameStore } from '../store/gameSto
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
-import { CapturedTray } from '../components/CapturedTray';
 import { Countdown } from '../components/Countdown';
 import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import { IntroDialog } from '../components/IntroDialog';
@@ -17,6 +16,7 @@ import { PlayerStrip } from '../components/PlayerStrip';
 import { ResultDialog } from '../components/ResultDialog';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
+import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import {
@@ -31,6 +31,7 @@ import {
   factionName,
   getPlayerFaction,
   getPlayerNames,
+  isCountNear,
 } from '../ui/labels';
 import { playSound } from '../ui/sounds';
 import { MAX_CONTENT_WIDTH } from '../ui/theme';
@@ -46,7 +47,7 @@ const RESULT_DELAY_MS = 1500;
 const PLAYBACK_MS = 800;
 const UNDO_OFF_AFTER_FLIP = '翻棋不能悔棋';
 /** Everything except the board; only used until the real space has been measured */
-const ESTIMATED_CHROME = 200;
+const ESTIMATED_CHROME = 170;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const {
@@ -66,6 +67,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
+  /** Side whose pieces are listed */
+  const [shownSideId, setShownSideId] = useState<string | null>(null);
   const [askRestart, setAskRestart] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -222,7 +225,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onName={setNotice}
         />
         {match.movesWithoutCapture !== null && !isEnded ? (
-          <Countdown left={match.movesWithoutCapture} />
+          <Countdown left={match.movesWithoutCapture} isNear={isCountNear(match)} />
         ) : (
           <View style={styles.spacer} />
         )}
@@ -281,7 +284,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         )}
       </View>
 
-      <PlayerStrip match={shown} playerNames={playerNames} />
+      <PlayerStrip match={shown} playerNames={playerNames} onShow={setShownSideId} />
       {isReviewing ? (
         <StatusLine
           lead={`${reviewStep}／${history.length} 步`}
@@ -314,8 +317,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       </View>
 
-      <CapturedTray match={shown} width={contentWidth} />
-
       {notice && !error && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />
       )}
@@ -347,6 +348,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onCancel={() => setAskRestart(false)}
         />
       )}
+      {shownSideId && (
+        <SidePiecesDialog
+          match={shown}
+          factionId={shownSideId}
+          onClose={() => setShownSideId(null)}
+        />
+      )}
       {showRules && (
         <RulesDialog
           mode={match.mode}
@@ -376,7 +384,8 @@ const styles = StyleSheet.create({
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: SIDE_PADDING,
-    paddingVertical: 4,
+    paddingTop: 4,
+    paddingBottom: 12,
     gap: 5,
   },
   header: { flexDirection: 'row', alignItems: 'center', minHeight: ICON_BUTTON_SIZE },

@@ -36,6 +36,10 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const nameOf = (factionId: string) =>
     playerNames[findPlayerByFaction(match, factionId)] ?? '沒有人';
+  // Captures only decide a game that ran out of them
+  const isCounted = match.endReason === 'most-captures' || match.endReason === 'draw';
+  const statusOf = (factionId: string) =>
+    match.activeFactions.includes(factionId) ? `剩 ${countPieces(match, factionId)}` : '出局';
   const title = match.winner ? `${nameOf(match.winner)}贏了！` : '和棋';
 
   // The winner's last pieces, or for a draw one piece of everyone still playing
@@ -81,11 +85,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
             {nameOf(faction.id)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.stat}>
-            {`吃 ${match.capturedByFaction[faction.id].length}・${
-              match.activeFactions.includes(faction.id)
-                ? `剩 ${countPieces(match, faction.id)}`
-                : '出局'
-            }`}
+            {isCounted ? `吃 ${match.capturedByFaction[faction.id].length}` : statusOf(faction.id)}
           </Text>
         </View>
       ))}

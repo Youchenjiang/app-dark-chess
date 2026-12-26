@@ -83,6 +83,12 @@ export function describeLastAction(match: Match, playerNames: string[]): string 
   return `${playerNames[action.playerIndex]}${what}`;
 }
 
+/** From here on the count stands out, and so does whoever would win on captures */
+const COUNT_NEAR = 15;
+
+export const isCountNear = (match: Match): boolean =>
+  match.movesWithoutCapture !== null && match.movesWithoutCapture <= COUNT_NEAR;
+
 /** Actions left when players are told who would win on captures */
 const COUNT_WARNING = 10;
 
