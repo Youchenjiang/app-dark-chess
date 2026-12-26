@@ -30,6 +30,7 @@ const SWAP_REASONS: Record<string, string> = {
 export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   state,
   player,
+  viewer: ownSide,
   recent,
   suggestion,
   width,
@@ -37,7 +38,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   onAction,
   onHint,
 }) => {
-  const viewer = player ?? 0;
+  const viewer = player ?? ownSide ?? 0;
   const innerWidth = Math.floor(width) - FRAME * 2;
   const innerHeight = Math.floor(height) - FRAME * 2;
   const geometry = useMemo(
@@ -225,7 +226,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
               {((isTarget && !isTaken) || allowed.includes(node)) && (
                 <View
                   testID={`target-${node}`}
-                  style={[styles.dot, dotSize(pieceHeight * spot.scale * 0.42)]}
+                  style={[styles.dot, dotSize(Math.max(13, pieceHeight * spot.scale * 0.42))]}
                 />
               )}
               {isLookedAt && node === selected && <Corners {...ring} />}
@@ -466,7 +467,7 @@ const styles = StyleSheet.create({
   lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.98)' },
   picked: { backgroundColor: COLORS.select, transform: [{ scale: 1.12 }] },
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
-  dot: { backgroundColor: COLORS.move, borderWidth: 2, borderColor: COLORS.pieceFace },
+  dot: { backgroundColor: COLORS.move, borderWidth: 2, borderColor: COLORS.accentText },
   capture: { borderWidth: 3, borderRadius: 7, borderColor: COLORS.capture },
   suggested: {
     position: 'absolute',

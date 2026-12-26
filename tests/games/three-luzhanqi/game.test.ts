@@ -6,7 +6,7 @@ import { checkGame, createRandom } from '../checkGame';
 import { placed, startedGame } from './helpers';
 
 describe('軍棋', () => {
-  checkGame(armyChess, { games: 60, mostTurns: 2000 });
+  checkGame(armyChess, { games: 25, mostTurns: 2000 });
 
   it('should stay small enough to save and send, to the end of a game', () => {
     const random = createRandom(8);

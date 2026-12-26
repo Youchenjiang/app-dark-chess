@@ -163,6 +163,18 @@ describe('Playing on the board', () => {
     for (let node = 30; node < 90; node++) expect(label(node)).toMatch(/的棋|空的/);
   });
 
+  it('should turn towards the player whose phone it is, also while they wait', () => {
+    const top = (node: number) => {
+      const styles = screen.getByTestId(`cell-${node}`).props.style.flat();
+      return styles.find((style: { top?: number }) => style.top !== undefined).top;
+    };
+    show(placed(POSITION), { player: null, viewer: 1 });
+    expect(top(nodeAt(1, 5, 0))).toBeGreaterThan(top(nodeAt(0, 5, 0)));
+    screen.unmount();
+    show(placed(POSITION), { player: null, viewer: null });
+    expect(top(nodeAt(0, 5, 0))).toBeGreaterThan(top(nodeAt(1, 5, 0)));
+  });
+
   it('should ignore presses while somebody else plays', () => {
     const { onHint } = show(placed(POSITION), { player: null });
     onHint.mockClear();
