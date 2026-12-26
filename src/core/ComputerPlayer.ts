@@ -551,19 +551,32 @@ export function chooseComputerAction(
   );
 
   const pool = hiddenPool(match, match.board);
+  if (peeks) {
+    // Knowing the piece, look further: what the others do with it, and what follows
+    position.nodeLimit = Infinity;
+    position.isPastDeadline = undefined;
+    for (const pieceIndex of legal.flips) {
+      position.cells[pieceIndex] = hiddenPool(match, [match.board[pieceIndex]])[0].cell;
+      const next = position.next(self);
+      const score = position.search(next, 2, 2, -Infinity, Infinity, 1);
+      position.cells[pieceIndex] = HIDDEN;
+      consider({ type: 'flip', pieceIndex }, score + PEEKED_FLIP_BONUS);
+    }
+    return best!;
+  }
+
   shuffle(legal.flips, random)
-    .slice(0, peeks ? legal.flips.length : MAX_FLIPS)
+    .slice(0, MAX_FLIPS)
     .forEach(pieceIndex => {
-      const possible = peeks ? hiddenPool(match, [match.board[pieceIndex]]) : pool;
       let total = 0;
-      for (const { cell, count } of possible) {
+      for (const { cell, count } of pool) {
         position.cells[pieceIndex] = cell;
         const next = position.next(self);
         const depth = Math.min(2, settings.captureDepth);
         total += position.captureSearch(next, depth, -Infinity, Infinity, 1) * count;
       }
       position.cells[pieceIndex] = HIDDEN;
-      consider({ type: 'flip', pieceIndex }, total / (peeks ? 1 : legal.flips.length) + FLIP_BONUS);
+      consider({ type: 'flip', pieceIndex }, total / legal.flips.length + FLIP_BONUS);
     });
 
   return best!;
@@ -588,6 +601,8 @@ const REPEAT_PENALTY = 1.5;
 const MAX_CAPTURE_URGE = 6;
 /** New pieces open the game up */
 const FLIP_BONUS = 0.3;
+/** Whoever peeks can wait for a flip that is worth it */
+const PEEKED_FLIP_BONUS = -1;
 
 const boardKey = (board: Board): string =>
   board.map(p => (p === null ? '.' : p.isRevealed ? p.id : '?')).join();
