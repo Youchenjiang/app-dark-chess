@@ -38,7 +38,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
   onSelect,
   locked = false,
 }) => {
-  const { seats, suggestion, flipPiece, movePiece, capturePiece, ...game } = useGameStore();
+  const { seats, matchCheat, suggestion, flipPiece, movePiece, capturePiece, ...game } =
+    useGameStore();
   const isReviewing = reviewStep !== undefined && reviewStep < game.history.length;
   const match = isReviewing ? game.history[reviewStep] : game.match;
   const history = isReviewing ? game.history.slice(0, reviewStep) : game.history;
@@ -84,6 +85,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   });
   const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
 
+  const isPeeking = matchCheat?.peeks ?? false;
   const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
   // Other sides' pieces can be picked up too, only to see where they could go
   const isInspecting = selectedPiece !== null && selectedPiece.factionId !== ownFactionId;
@@ -167,6 +169,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 size={pieceSize}
                 isOnTop={index === last?.toIndex || index === selectedIndex}
                 isSelected={index === selectedIndex}
+                isPeeked={isPeeking}
                 isWinner={match.status === 'ended' && piece.factionId === match.winner}
                 {...place(index)}
               />
@@ -180,7 +183,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
               key={`tap-${index}`}
               testID={`cell-${index}`}
               accessibilityRole="button"
-              accessibilityLabel={describeCell(match, piece, index, cols, target)}
+              accessibilityLabel={describeCell(match, piece, index, cols, target, isPeeking)}
               onPress={() => handleTap(index)}
               style={[
                 styles.tapArea,
@@ -232,13 +235,17 @@ function describeCell(
   piece: Piece | null,
   index: number,
   cols: number,
-  target?: 'move' | 'capture'
+  target?: 'move' | 'capture',
+  isPeeking = false
 ): string {
   const where = `第${Math.floor(index / cols) + 1}排第${(index % cols) + 1}個`;
   const hint = target === 'move' ? '，走得到' : target === 'capture' ? '，吃得到' : '';
   if (piece === null) return `${where}，空位${hint}`;
-  if (!piece.isRevealed) return `${where}，還沒翻開`;
   const color = match.factions.find(f => f.id === piece.factionId)!.color;
+  if (!piece.isRevealed) {
+    const peeked = isPeeking ? `，偷看到${factionName(color)}${getPieceGlyph(piece)}` : '';
+    return `${where}，還沒翻開${peeked}`;
+  }
   return `${where}，${factionName(color)}${getPieceGlyph(piece)}${hint}`;
 }
 

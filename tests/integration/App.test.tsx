@@ -8,7 +8,7 @@ import { StyleSheet, Vibration } from 'react-native';
 import { Audio } from 'expo-av';
 import App from '../../App';
 import { FACTION_INK } from '../../src/ui/theme';
-import { useGameStore } from '../../src/store/gameStore';
+import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
 import { createInitialMatch } from '../../src/core/BoardGenerator';
 import { GAME_MODES } from '../../src/core/GameModes';
 import { GameMode, Match, Piece, PieceType } from '../../src/core/types';
@@ -57,7 +57,7 @@ beforeEach(() => {
     level: 'normal',
     teamsUp: false,
     cheats: false,
-    cheat: { color: null, order: 0 },
+    cheat: NO_CHEAT,
     matchCheat: null,
     sounds: true,
     vibrates: true,
@@ -376,6 +376,37 @@ describe('Cheat mode', () => {
     expect(screen.queryByText('翻開的棋子大家都看到了，不能悔棋')).toBeNull();
     fireEvent.press(screen.getByText('玩法'));
     expect(screen.getByText('這一局是作弊模式：你是綠方，第三個走。')).toBeTruthy();
+  });
+
+  it('should show the face-down pieces only to a person who picked that', async () => {
+    useGameStore.setState({ opponent: 'computer' });
+    await openGame();
+    expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(0);
+    fireEvent.press(screen.getByText('選單'));
+
+    act(() => useGameStore.setState({ cheats: true, cheat: { ...NO_CHEAT, computerPeeks: true } }));
+    fireEvent.press(screen.getByText('開始新的一局'));
+    settle();
+    expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(0);
+    tap(0);
+    expect(screen.getByText('電腦正偷看暗棋，想下一步…')).toBeTruthy();
+    fireEvent.press(screen.getByText('玩法'));
+    expect(screen.getByText('這一局是作弊模式：第一個走，電腦偷看暗棋。')).toBeTruthy();
+    fireEvent.press(screen.getByText('知道了'));
+    fireEvent.press(screen.getByText('選單'));
+
+    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getAllByText('開')[1]); // The first is for teamed-up computers
+    fireEvent.press(screen.getByText('選好了'));
+    expect(screen.getByText('第一個走，你和電腦都偷看暗棋，不計戰績')).toBeTruthy();
+    fireEvent.press(screen.getByText('開始新的一局'));
+    fireEvent.press(screen.getByText('重新開始'));
+    settle();
+    expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(32);
+    expect(screen.getByLabelText(/^第1排第1個，還沒翻開，偷看到.方.$/)).toBeTruthy();
+    tap(0);
+    settle();
+    expect(useGameStore.getState().match?.board[0]?.isRevealed).toBe(true);
   });
 
   it('should offer only what the mode has, and nothing between people', async () => {

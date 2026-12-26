@@ -5,6 +5,7 @@
 Not yet run on a physical phone.
 
 ### Fixed
+
 - Three Kingdoms games froze after a player was knocked out (275 of 300 random games)
 - The last auto-assigned player could not move their own pieces
 - A player with no legal action froze the match instead of being knocked out
@@ -17,6 +18,7 @@ Not yet run on a physical phone.
 - Notices came back after undo or after leaving the menu
 
 ### Added
+
 - Computer opponents for both modes, at three levels
 - Three Kingdoms: a switch that has the two computers go for you first (off by default)
 - Suggested action, legal targets, and one line on how the selected piece moves
@@ -27,7 +29,8 @@ Not yet run on a physical phone.
 - A short introduction before the first game of each mode
 - Who got which side, what the other players just did, and a bounce for the winning pieces
 - Turn and piece descriptions for screen readers; layouts that hold at the largest text size
-- Cheat mode against computers: pick your side and your place in the order; kept off the record
+- Cheat mode against computers: pick your side and your place in the order, and
+  let yourself or the computers see the face-down pieces; kept off the record
 - Sounds for flips, moves, captures and wins, made by a program for this app
 - Settings page: sound, vibration, and how long the computers wait
 - Vibration on captures and at the end
@@ -35,6 +38,7 @@ Not yet run on a physical phone.
 - Slide, flip and capture animations; app icon and splash image
 
 ### Changed
+
 - Three Kingdoms: after 60 actions without a capture, the side still playing that captured the
   most wins; only a tie is a draw
 - Player badges show how many pieces each side has captured

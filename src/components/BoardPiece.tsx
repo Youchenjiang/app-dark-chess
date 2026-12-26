@@ -50,10 +50,12 @@ interface BoardPieceProps {
   isSelected: boolean;
   /** Bounce, because its side has just won */
   isWinner: boolean;
+  /** Cheat mode: the person sees what it is while it is face down */
+  isPeeked: boolean;
 }
 
 export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
-  ({ piece, color, x, y, size, isOnTop, isSelected, isWinner }) => {
+  ({ piece, color, x, y, size, isOnTop, isSelected, isWinner, isPeeked }) => {
     const position = useRef(new Animated.ValueXY({ x, y })).current;
     const flip = useRef(new Animated.Value(1)).current;
     const lift = useRef(new Animated.Value(1)).current;
@@ -136,7 +138,7 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
           },
         ]}
       >
-        <PieceDisc piece={piece} color={color} size={size} faceUp={faceUp} />
+        <PieceDisc piece={piece} color={color} size={size} faceUp={faceUp} isPeeked={isPeeked} />
       </Animated.View>
     );
   }

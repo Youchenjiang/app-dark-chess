@@ -25,6 +25,7 @@ import {
   describeOthersActions,
   describeSelection,
   describeSuggestion,
+  describeThinking,
   errorMessage,
   factionName,
   getPlayerNames,
@@ -181,9 +182,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const hint = isOut
     ? '你出局了，看電腦下完這一局'
     : isComputerTurn
-      ? matchTeamsUp && match.activeFactions.length > 2
-        ? '兩個電腦正聯手對付你…'
-        : '電腦在想下一步…'
+      ? describeThinking(matchTeamsUp && match.activeFactions.length > 2, matchCheat)
       : suggestion
         ? describeSuggestion(match, suggestion)
         : selectedPiece

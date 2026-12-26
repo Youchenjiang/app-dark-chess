@@ -81,7 +81,6 @@ describe('BoardGenerator', () => {
   });
 
   describe('createInitialMatch - Three Kingdoms Mode', () => {
-
     it('should create a Three Kingdoms match with 45 positions', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
       expect(match.board.length).toBe(45);

@@ -5,16 +5,10 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Button } from '../components/Button';
-import { ChoiceRow } from '../components/ChoiceRow';
+import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
 import { Pace, useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
-
-type Switch = 'off' | 'on';
-const SWITCH: { value: Switch; label: string }[] = [
-  { value: 'off', label: '關' },
-  { value: 'on', label: '開' },
-];
 
 const PACE_NOTES: Record<Pace, string> = {
   slow: '電腦會多等一下，看得比較清楚',
@@ -37,7 +31,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
       <ChoiceRow
         label="音效"
         value={sounds ? 'on' : 'off'}
-        onChange={(value: Switch) => {
+        onChange={value => {
           setSounds(value === 'on');
           if (value === 'on') playSound('move'); // Lets people check how loud it is
         }}
@@ -46,7 +40,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
       <ChoiceRow
         label="震動"
         value={vibrates ? 'on' : 'off'}
-        onChange={(value: Switch) => setVibrates(value === 'on')}
+        onChange={value => setVibrates(value === 'on')}
         choices={SWITCH}
       />
       <ChoiceRow

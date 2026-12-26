@@ -3,7 +3,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useGameStore } from '../../../src/store/gameStore';
+import { NO_CHEAT, useGameStore } from '../../../src/store/gameStore';
 import { GAME_MODES } from '../../../src/core/GameModes';
 import { createInitialMatch } from '../../../src/core/BoardGenerator';
 import { getLegalMoves } from '../../../src/core/GameEngine';
@@ -35,7 +35,7 @@ const relaunch = () =>
     level: 'normal',
     teamsUp: false,
     cheats: false,
-    cheat: { color: null, order: 0 },
+    cheat: NO_CHEAT,
     sounds: true,
     vibrates: true,
     pace: 'normal',
@@ -88,7 +88,7 @@ describe('Cheat mode', () => {
   const sideOf = (player: number) => store().match?.playerFactionMap[player];
 
   it('should give the person the side and the place they picked', () => {
-    store().setCheat({ color: 'black', order: 1 });
+    store().setCheat({ ...NO_CHEAT, color: 'black', order: 1 });
     store().newMatch();
     expect(store().matchCheat).toBeNull(); // Picked, but the mode is still normal
     expect(sideOf(0)).toBeNull();
@@ -99,7 +99,7 @@ describe('Cheat mode', () => {
     store().playComputerTurn(); // One computer first, then the person
     expect(store().match).toMatchObject({ turnCount: 1, currentPlayerIndex: 0 });
 
-    store().setCheat({ color: 'green', order: 2 });
+    store().setCheat({ ...NO_CHEAT, color: 'green', order: 2 });
     store().rematch(); // Same game again, whatever the menu says now
     expect(sideOf(0)).toBe('team-c');
     store().newMatch();
@@ -109,12 +109,61 @@ describe('Cheat mode', () => {
     expect(store().match).toMatchObject({ turnCount: 2, currentPlayerIndex: 0 });
   });
 
+  it('should let whoever peeks know what they flip', () => {
+    const fresh = createInitialMatch(GAME_MODES.threeKingdoms);
+    const find = (id: string, type: string) =>
+      fresh.board.find(p => p?.factionId === id && p.type === type)!;
+    // Either flip lands next to the black rook: bad for red's own rook, fine for green's king
+    const board = new Array(45).fill(null);
+    board[0] = { ...find('team-a', 'Pawn'), isRevealed: true };
+    board[22] = { ...find('team-c', 'Rook'), isRevealed: true };
+    board[21] = find('team-b', 'Rook');
+    board[23] = find('team-a', 'King');
+    const match = {
+      ...fresh,
+      board,
+      status: 'in-progress' as const,
+      playerFactionMap: { 0: 'team-b', 1: 'team-c', 2: 'team-a' },
+      currentPlayerIndex: 0,
+      currentFactionIndex: 1,
+    };
+    useGameStore.setState({
+      match,
+      seats: ['human', 'computer', 'computer'],
+      matchCheat: { ...NO_CHEAT, peeks: true },
+    });
+    store().suggest();
+    expect(store().suggestion).toEqual({ type: 'flip', pieceIndex: 23 });
+
+    // The computers use their own switch
+    const flips = (computerPeeks: boolean) => {
+      const chosen = new Set<number>();
+      for (let i = 0; i < 40; i++) {
+        useGameStore.setState({
+          match: {
+            ...match,
+            playerFactionMap: { 0: 'team-a', 1: 'team-b', 2: 'team-c' },
+            currentPlayerIndex: 1,
+          },
+          matchLevel: 'hard',
+          matchCheat: { ...NO_CHEAT, peeks: true, computerPeeks },
+          history: [],
+        });
+        store().playComputerTurn();
+        chosen.add(store().match!.lastAction!.toIndex);
+      }
+      return [...chosen].sort();
+    };
+    expect(flips(true)).toEqual([23]);
+    expect(flips(false)).toEqual([21, 23]);
+  });
+
   it('should fit what was picked to a mode with fewer sides and players', () => {
     store().setCheats(true);
-    store().setCheat({ color: 'green', order: 2 });
+    store().setCheat({ ...NO_CHEAT, color: 'green', order: 2 });
     store().setMode(GAME_MODES.classic);
     store().newMatch();
-    expect(store().matchCheat).toEqual({ color: null, order: 1 });
+    expect(store().matchCheat).toEqual({ ...NO_CHEAT, order: 1 });
     expect(store().match?.currentPlayerIndex).toBe(1);
     store().setOpponent('people');
     store().newMatch();
@@ -123,7 +172,7 @@ describe('Cheat mode', () => {
 
   it('should come back after a relaunch and stay off the record', async () => {
     store().setCheats(true);
-    store().setCheat({ color: 'red', order: 0 });
+    store().setCheat({ ...NO_CHEAT, color: 'red', order: 0 });
     store().newMatch();
     store().flipPiece(0);
     await flush();
@@ -132,8 +181,8 @@ describe('Cheat mode', () => {
     await store().restore();
     expect(store()).toMatchObject({
       cheats: true,
-      cheat: { color: 'red', order: 0 },
-      matchCheat: { color: 'red', order: 0 },
+      cheat: { ...NO_CHEAT, color: 'red' },
+      matchCheat: { ...NO_CHEAT, color: 'red' },
     });
 
     const match = store().match!;

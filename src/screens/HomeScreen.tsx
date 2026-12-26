@@ -16,7 +16,7 @@ import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
 import { CheatDialog } from '../components/CheatDialog';
-import { ChoiceRow } from '../components/ChoiceRow';
+import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
 import { SampleDisc } from '../components/PieceDisc';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
@@ -136,10 +136,7 @@ export const HomeScreen: React.FC<{ onPlay: () => void; onSettings: () => void }
           label="電腦聯手"
           value={teamsUp ? 'on' : 'off'}
           onChange={value => setTeamsUp(value === 'on')}
-          choices={[
-            { value: 'off', label: '關' },
-            { value: 'on', label: '開' },
-          ]}
+          choices={SWITCH}
         />
       )}
       {opponent === 'computer' && (

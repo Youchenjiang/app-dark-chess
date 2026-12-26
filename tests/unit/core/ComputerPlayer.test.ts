@@ -119,6 +119,28 @@ describe('Judgement', () => {
     });
   });
 
+  it('should know what it flips only when it peeks', () => {
+    // Either flip lands next to the black rook: bad for red's own rook, fine for green's king
+    const match = position(
+      GAME_MODES.threeKingdoms,
+      {
+        22: piece('Rook', 'team-c'),
+        21: piece('Rook', 'team-b', false),
+        23: piece('King', 'team-a', false),
+        0: piece('Pawn', 'team-a'),
+      },
+      { currentPlayerIndex: 1, currentFactionIndex: 1 }
+    );
+    const flipped = (peeks: boolean) =>
+      Array.from({ length: 30 }, (_, seed) => {
+        const random = createRandom(seed * 7919 + 1);
+        const action = chooseComputerAction(match, 'normal', { random, peeks });
+        return action.type === 'flip' && action.pieceIndex;
+      });
+    expect(new Set(flipped(true))).toEqual(new Set([23]));
+    expect(new Set(flipped(false)).size).toBeGreaterThan(1);
+  });
+
   describe('teaming up', () => {
     // Black's rook can take the partner's rook or the target's soldier
     const choice = (extra: Partial<Match> = {}) =>

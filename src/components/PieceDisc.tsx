@@ -20,6 +20,8 @@ interface PieceDiscProps {
   color: FactionColor;
   size: number;
   faceUp?: boolean;
+  /** Cheat mode: show on the back what the piece is */
+  isPeeked?: boolean;
 }
 
 export const PieceDisc: React.FC<PieceDiscProps> = ({
@@ -27,16 +29,28 @@ export const PieceDisc: React.FC<PieceDiscProps> = ({
   color,
   size,
   faceUp = piece.isRevealed,
+  isPeeked = false,
 }) => {
   const ink = FACTION_INK[color];
   const round = { width: size, height: size, borderRadius: size / 2 };
   const inner = size * 0.8;
+  const chip = { width: size * 0.58, height: size * 0.58, borderRadius: size * 0.29 };
   const hasPicture = size >= SMALLEST_PICTURE;
 
   if (!faceUp) {
     return (
       <View style={[styles.disc, round, styles.back]}>
         {hasPicture && <Picture source={BACK} size={size} />}
+        {isPeeked && (
+          <View testID={`peek-${piece.id}`} style={[styles.chip, chip]}>
+            <Text
+              allowFontScaling={false}
+              style={[styles.glyph, { color: ink, fontSize: size * 0.4, lineHeight: size * 0.52 }]}
+            >
+              {getPieceGlyph(piece)}
+            </Text>
+          </View>
+        )}
       </View>
     );
   }
@@ -106,6 +120,8 @@ const styles = StyleSheet.create({
   face: { backgroundColor: COLORS.pieceFace },
   faceRing: { position: 'absolute', borderWidth: 0, opacity: 0.75 },
   back: { backgroundColor: COLORS.pieceBack },
+  /** Small, so the dark wood around it still says face down */
+  chip: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E3C08C' },
   picture: { position: 'absolute' },
   /** A light lower edge makes the character look cut into the wood */
   carved: {

@@ -1,5 +1,5 @@
 /**
- * CheatDialog - Cheat mode: pick a side and a place in the order
+ * CheatDialog - Cheat mode: side, place in the order, and who sees the face-down pieces
  */
 
 import React from 'react';
@@ -9,7 +9,7 @@ import { Cheat, SIDE_COLORS, fitCheat } from '../store/gameStore';
 import { ORDER_NAMES, factionName } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
-import { ChoiceRow } from './ChoiceRow';
+import { ChoiceRow, SWITCH } from './ChoiceRow';
 import { Dialog } from './Dialog';
 
 interface CheatDialogProps {
@@ -32,7 +32,7 @@ export const CheatDialog: React.FC<CheatDialogProps> = ({ mode, cheat, onChange,
         <ChoiceRow<FactionColor | 'any'>
           label="陣營"
           value={color ?? 'any'}
-          onChange={value => onChange({ color: value === 'any' ? null : value, order })}
+          onChange={value => onChange({ ...cheat, color: value === 'any' ? null : value, order })}
           choices={[
             { value: 'any', label: '不選' },
             ...SIDE_COLORS[mode.id].map(side => ({
@@ -44,11 +44,23 @@ export const CheatDialog: React.FC<CheatDialogProps> = ({ mode, cheat, onChange,
         <ChoiceRow
           label="順序"
           value={String(order)}
-          onChange={value => onChange({ color, order: Number(value) })}
+          onChange={value => onChange({ ...cheat, color, order: Number(value) })}
           choices={ORDER_NAMES.slice(0, mode.playerCount).map((label, i) => ({
             value: String(i),
             label,
           }))}
+        />
+        <ChoiceRow
+          label="你偷看暗棋"
+          value={cheat.peeks ? 'on' : 'off'}
+          onChange={value => onChange({ ...cheat, peeks: value === 'on' })}
+          choices={SWITCH}
+        />
+        <ChoiceRow
+          label="電腦偷看暗棋"
+          value={cheat.computerPeeks ? 'on' : 'off'}
+          onChange={value => onChange({ ...cheat, computerPeeks: value === 'on' })}
+          choices={SWITCH}
         />
       </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>

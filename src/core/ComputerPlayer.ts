@@ -3,7 +3,7 @@
  * Pure TypeScript - NO React dependencies
  *
  * The computer plays fair: a face-down piece is only ever "one of the pieces still hidden",
- * never the piece that is really there.
+ * never the piece that is really there. The one exception is `peeks`, for cheat mode.
  *
  * Moves are searched with alpha-beta, treating everyone else as one opponent, and every line
  * ends with a search of captures only so an exchange is never judged halfway. A flip is worth
@@ -438,11 +438,11 @@ class Position {
   }
 }
 
-/** The kinds of piece that may still be face down, with how many of each */
-function hiddenPool(match: Match): { cell: number; count: number }[] {
+/** The kinds of piece that are face down among `board`, with how many of each */
+function hiddenPool(match: Match, board: Board): { cell: number; count: number }[] {
   const factionIds = match.factions.map(f => f.id);
   const counts = new Map<number, number>();
-  match.board.forEach(piece => {
+  board.forEach(piece => {
     if (!piece || piece.isRevealed) return;
     const cell =
       FIRST_PIECE + factionIds.indexOf(piece.factionId) * TYPE_COUNT + TYPES.indexOf(piece.type);
@@ -458,6 +458,8 @@ export interface ComputerOptions {
   random?: () => number;
   /** Side that the other computers team up against; left out when everyone plays alone */
   targetFactionId?: string | null;
+  /** Cheat mode only: know what every face-down piece is */
+  peeks?: boolean;
   /** Answer true once thinking has taken long enough */
   isPastDeadline?: () => boolean;
 }
@@ -470,6 +472,7 @@ export function chooseComputerAction(
     recentBoards = [],
     random = Math.random,
     targetFactionId = null,
+    peeks = false,
     isPastDeadline = () => false,
   }: ComputerOptions = {}
 ): Action {
@@ -547,19 +550,20 @@ export function chooseComputerAction(
     )
   );
 
-  const pool = hiddenPool(match);
+  const pool = hiddenPool(match, match.board);
   shuffle(legal.flips, random)
-    .slice(0, MAX_FLIPS)
+    .slice(0, peeks ? legal.flips.length : MAX_FLIPS)
     .forEach(pieceIndex => {
+      const possible = peeks ? hiddenPool(match, [match.board[pieceIndex]]) : pool;
       let total = 0;
-      for (const { cell, count } of pool) {
+      for (const { cell, count } of possible) {
         position.cells[pieceIndex] = cell;
         const next = position.next(self);
         const depth = Math.min(2, settings.captureDepth);
         total += position.captureSearch(next, depth, -Infinity, Infinity, 1) * count;
       }
       position.cells[pieceIndex] = HIDDEN;
-      consider({ type: 'flip', pieceIndex }, total / legal.flips.length + FLIP_BONUS);
+      consider({ type: 'flip', pieceIndex }, total / (peeks ? 1 : legal.flips.length) + FLIP_BONUS);
     });
 
   return best!;

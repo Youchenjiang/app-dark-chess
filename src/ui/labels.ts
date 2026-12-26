@@ -94,8 +94,22 @@ const COUNT_WARNING = 10;
 export const ORDER_NAMES = ['第一', '第二', '第三'];
 
 /** What was picked in cheat mode, for example 「你是綠方，第二個走」 */
-export function describeCheat({ color, order }: Cheat): string {
-  return `${color ? `你是${factionName(color)}，` : ''}${ORDER_NAMES[order]}個走`;
+export function describeCheat({ color, order, peeks, computerPeeks }: Cheat): string {
+  const who = peeks && computerPeeks ? '你和電腦都' : peeks ? '你' : '電腦';
+  return [
+    color && `你是${factionName(color)}`,
+    `${ORDER_NAMES[order]}個走`,
+    (peeks || computerPeeks) && `${who}偷看暗棋`,
+  ]
+    .filter(Boolean)
+    .join('，');
+}
+
+/** Shown while a computer is choosing, with whatever makes it harder to beat */
+export function describeThinking(isTeam: boolean, cheat: Cheat | null): string {
+  if (cheat?.computerPeeks)
+    return isTeam ? '電腦聯手對付你，還偷看暗棋…' : '電腦正偷看暗棋，想下一步…';
+  return isTeam ? '兩個電腦正聯手對付你…' : '電腦在想下一步…';
 }
 
 /** Something the last action changed that players could miss, or null */

@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Action, FactionColor, GameMode, Match } from '../core/types';
 import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
-import { chooseComputerAction, ComputerLevel } from '../core/ComputerPlayer';
+import { chooseComputerAction, ComputerLevel, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
 import { deserializeGame, serializeGame } from './savedGame';
 
@@ -22,7 +22,13 @@ export interface Cheat {
   color: FactionColor | null;
   /** 0 to act first, 1 second, 2 third */
   order: number;
+  /** The person sees what the face-down pieces are */
+  peeks: boolean;
+  /** The computers choose their actions knowing it */
+  computerPeeks: boolean;
 }
+
+export const NO_CHEAT: Cheat = { color: null, order: 0, peeks: false, computerPeeks: false };
 
 /** Colours a person can pick, in the order they are listed */
 export const SIDE_COLORS: Record<string, FactionColor[]> = {
@@ -31,8 +37,10 @@ export const SIDE_COLORS: Record<string, FactionColor[]> = {
 };
 
 /** The same choice in a mode that may have fewer sides and players */
-export function fitCheat({ color, order }: Cheat, mode: GameMode): Cheat {
+export function fitCheat(cheat: Cheat, mode: GameMode): Cheat {
+  const { color, order } = cheat;
   return {
+    ...cheat,
     color: color !== null && SIDE_COLORS[mode.id].includes(color) ? color : null,
     order: Math.min(order, mode.playerCount - 1),
   };
@@ -155,12 +163,12 @@ function think(
   match: Match,
   history: Match[],
   level: ComputerLevel,
-  targetFactionId: string | null = null
+  options: Pick<ComputerOptions, 'targetFactionId' | 'peeks'>
 ): Action {
   const deadline = Date.now() + THINKING_LIMIT_MS;
   return chooseComputerAction(match, level, {
     recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
-    targetFactionId,
+    ...options,
     isPastDeadline: () => Date.now() > deadline,
   });
 }
@@ -210,7 +218,7 @@ export const useGameStore = create<GameState>((set, get) => {
     matchTeamsUp: boolean,
     matchCheat: Cheat | null
   ) => {
-    const { color, order } = matchCheat ?? { color: null, order: 0 };
+    const { color, order } = matchCheat ?? NO_CHEAT;
     set({
       gameId: get().gameId + 1,
       // The person is always player 0, so who starts is what sets their place
@@ -281,7 +289,7 @@ export const useGameStore = create<GameState>((set, get) => {
     level: 'normal',
     teamsUp: false,
     cheats: false,
-    cheat: { color: null, order: 0 },
+    cheat: NO_CHEAT,
     sounds: true,
     vibrates: true,
     pace: 'normal',
@@ -345,7 +353,7 @@ export const useGameStore = create<GameState>((set, get) => {
             opponent: saved.opponent === 'people' ? 'people' : 'computer',
             teamsUp: saved.teamsUp === true,
             cheats: saved.cheats === true,
-            cheat: saved.cheat ?? get().cheat,
+            cheat: { ...NO_CHEAT, ...saved.cheat },
             sounds: saved.sounds !== false,
             vibrates: saved.vibrates !== false,
             pace: ['slow', 'normal', 'fast'].includes(saved.pace) ? saved.pace : 'normal',
@@ -394,19 +402,23 @@ export const useGameStore = create<GameState>((set, get) => {
     capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
     playComputerTurn: () => {
-      const { match, seats, matchLevel, matchTeamsUp, history } = get();
+      const { match, seats, matchLevel, matchTeamsUp, matchCheat, history } = get();
       if (!match || match.status === 'ended') return;
       if (seats[match.currentPlayerIndex] !== 'computer') return;
 
       // The person is always player 0
-      play(think(match, history, matchLevel, matchTeamsUp ? match.playerFactionMap[0] : null));
+      const action = think(match, history, matchLevel, {
+        targetFactionId: matchTeamsUp ? match.playerFactionMap[0] : null,
+        peeks: matchCheat?.computerPeeks,
+      });
+      play(action);
     },
 
     suggest: () => {
-      const { match, seats, history } = get();
+      const { match, seats, matchCheat, history } = get();
       if (!match || match.status === 'ended') return;
       if (seats[match.currentPlayerIndex] === 'computer') return;
-      set({ suggestion: think(match, history, 'hard') });
+      set({ suggestion: think(match, history, 'hard', { peeks: matchCheat?.peeks }) });
     },
 
     undo: () => {

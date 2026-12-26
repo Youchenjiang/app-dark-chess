@@ -13,6 +13,12 @@ interface ChoiceRowProps<T extends string> {
   onChange: (value: T) => void;
 }
 
+/** Choices for something that is on or off */
+export const SWITCH: { value: 'off' | 'on'; label: string }[] = [
+  { value: 'off', label: '關' },
+  { value: 'on', label: '開' },
+];
+
 export function ChoiceRow<T extends string>({
   label,
   value,
