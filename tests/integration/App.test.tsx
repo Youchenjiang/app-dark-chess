@@ -91,6 +91,13 @@ describe('Home', () => {
     expect(screen.queryByText('電腦聯手')).toBeNull();
   });
 
+  it('should say in the game that the computers have teamed up', async () => {
+    useGameStore.setState({ opponent: 'computer', teamsUp: true });
+    await openGame();
+    tap(0);
+    expect(screen.getByText('兩個電腦正聯手對付你…')).toBeTruthy();
+  });
+
   it('should offer to continue a game left through the menu', async () => {
     await openGame();
     tap(0);
@@ -483,6 +490,9 @@ describe('Undo', () => {
     tap(31);
     settle();
     expect(undoButton().props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(undoButton()); // Off, but it says why
+    expect(screen.getByText('翻開的棋子大家都看到了，不能悔棋')).toBeTruthy();
+    expect(useGameStore.getState().match?.board[31]?.isRevealed).toBe(true);
   });
 });
 

@@ -11,6 +11,8 @@ interface ButtonProps {
   onPress: () => void;
   kind?: 'primary' | 'quiet';
   disabled?: boolean;
+  /** Say why it is disabled; without this a disabled button ignores presses */
+  onDisabledPress?: () => void;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }
@@ -20,14 +22,16 @@ export const Button: React.FC<ButtonProps> = ({
   onPress,
   kind = 'quiet',
   disabled = false,
+  onDisabledPress,
   compact = false,
   style,
 }) => (
   <Pressable
     accessibilityRole="button"
     accessibilityState={{ disabled }}
-    disabled={disabled}
-    onPress={onPress}
+    // Left out rather than false, which would overwrite the state read out above
+    disabled={(disabled && !onDisabledPress) || undefined}
+    onPress={disabled ? onDisabledPress : onPress}
     hitSlop={compact ? 6 : 0}
     style={({ pressed }) => [
       styles.base,

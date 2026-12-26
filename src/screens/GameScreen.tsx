@@ -35,12 +35,22 @@ const COMPUTER_PAUSE_MS = 700;
 const RESULT_DELAY_MS = 1500;
 /** Pace of a finished game played back by itself */
 const PLAYBACK_MS = 800;
+const UNDO_OFF_AFTER_FLIP = '翻開的棋子大家都看到了，不能悔棋';
 /** Everything except the board; only used until the real space has been measured */
 const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
-  const { vibrates, introducedModeIds, gameId, match, seats, history, suggestion, error } =
-    useGameStore();
+  const {
+    vibrates,
+    introducedModeIds,
+    gameId,
+    match,
+    seats,
+    matchTeamsUp,
+    history,
+    suggestion,
+    error,
+  } = useGameStore();
   const { markIntroduced, rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const window = useWindowDimensions();
   const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
@@ -119,6 +129,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const area = boardArea ?? { width: contentWidth, height: window.height - ESTIMATED_CHROME };
   const playerNames = getPlayerNames(seats);
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
+  // Nothing else blocks undo while the person is still in and has played
+  const isUndoOffAfterFlip = !canUndo && !isEnded && !isOut && history.length > 0;
 
   const isReviewing = isEnded && reviewStep !== null;
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
@@ -135,7 +147,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const hint = isOut
     ? '你出局了，看電腦下完這一局'
     : isComputerTurn
-      ? '電腦在想下一步…'
+      ? matchTeamsUp && match.activeFactions.length > 2
+        ? '兩個電腦正聯手對付你…'
+        : '電腦在想下一步…'
       : suggestion
         ? describeSuggestion(match, suggestion)
         : selectedPiece
@@ -156,7 +170,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           </>
         ) : (
           <>
-            <Button compact label="悔棋" disabled={!canUndo} onPress={undo} />
+            <Button
+              compact
+              label="悔棋"
+              disabled={!canUndo}
+              onPress={undo}
+              onDisabledPress={
+                isUndoOffAfterFlip ? () => setNotice(UNDO_OFF_AFTER_FLIP) : undefined
+              }
+            />
             <Button compact label="提示" disabled={isEnded || isComputerTurn} onPress={suggest} />
           </>
         )}

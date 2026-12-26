@@ -20,7 +20,7 @@ Not yet run on a physical phone.
 - Computer opponents for both modes, at three levels
 - Three Kingdoms: a switch that has the two computers go for you first (off by default)
 - Suggested action, legal targets, and one line on how the selected piece moves
-- Undo (a flip cannot be taken back), saved game (undo and review survive a restart), results record
+- Undo (a flip cannot be taken back, and the button says so), saved game (undo and review survive a restart), results record
 - Result dialog, review of a finished game step by step or played back, rules for both modes
 - Tap another side's piece to see where it could go
 - A choice to stop or watch after being knocked out
