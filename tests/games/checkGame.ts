@@ -45,6 +45,17 @@ function garble(action: unknown): unknown[] {
   ];
 }
 
+/** Games with countless actions list only some of them, and are asked about the others */
+export function expectLegal<S, A>(
+  { engine }: GameDefinition<S, A>,
+  state: S,
+  player: number,
+  action: A
+): void {
+  if (!engine.isAllowed) expect(engine.legalActions(state, player)).toContainEqual(action);
+  else expect(engine.isAllowed(state, player, action)).toBe(true);
+}
+
 export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): void {
   const { engine } = game;
   const { games = 20, mostTurns } = options;
@@ -95,6 +106,7 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
 
           const actions = engine.legalActions(state, player);
           expect(actions.length).toBeGreaterThan(0); // Nobody gets stuck
+          if (engine.isAllowed) actions.forEach(each => expectLegal(game, state, player, each));
           const action = actions[Math.floor(random() * actions.length)];
 
           // Close looks are slow, so not at every turn
@@ -140,7 +152,7 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
         expect(read(JSON.parse(JSON.stringify(action)))).toEqual(action);
         garble(action).forEach(sent => {
           const taken = read(sent);
-          if (taken !== null) expect(actions).toContainEqual(taken);
+          if (taken !== null) expectLegal(game, state, player, taken as A);
         });
         steps.push({ player, action, before: state });
         state = engine.apply(state, player, action);
@@ -171,7 +183,7 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
             recent: [],
           });
           expect(Date.now() - deadline).toBeLessThan(400); // Stops when told to
-          expect(engine.legalActions(state, player)).toContainEqual(action);
+          expectLegal(game, state, player, action);
           state = engine.apply(state, player, action);
         }
       }

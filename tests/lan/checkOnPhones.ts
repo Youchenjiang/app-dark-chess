@@ -60,11 +60,6 @@ async function expectNoSecrets(heard: string, host: Phone, guest: Phone, gameId:
     texts.forEach(text => secrets.forEach(army => expect(text).not.toContain(army)));
     expect(texts.join()).toContain(state.armies[own]);
   }
-  if (gameId === 'da-ma') {
-    // Both as part of a position and as a change to one
-    const seeds = texts.flatMap(text => [...text.matchAll(/"seed"[\],:]*(\d+)/g)]);
-    expect(new Set(seeds.map(([, seed]) => seed))).toEqual(new Set(['0']));
-  }
 }
 
 export function checkOnPhones(gameId: string): void {

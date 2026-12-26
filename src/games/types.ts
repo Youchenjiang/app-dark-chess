@@ -40,6 +40,11 @@ export interface GameEngine<S, A> {
    * Only while preparing, where the choices are countless, a few ready-made ones will do.
    */
   legalActions(state: S, player: number): A[];
+  /**
+   * For games with countless actions, such as a pull in any direction: whether a player may do
+   * this, which can be anything another phone sent. `legalActions` then lists only some of them.
+   */
+  isAllowed?(state: S, player: number, action: unknown): boolean;
   /** A new state; the old one stays as it was. Throws on an action that is not legal. */
   apply(state: S, player: number, action: A): S;
   result(state: S): GameResult | null;
@@ -68,6 +73,14 @@ export interface ActionNote {
   /** Without the player's name, such as 俥吃包 or 翻卒. At most 5 characters. */
   text: string;
   sound: 'flip' | 'move' | 'capture';
+}
+
+/** How an action that takes longer than a step is shown */
+export interface Showing {
+  /** Until it is over and the next player may go on */
+  ms: number;
+  /** What is heard, and when, in place of the sound in the note */
+  sounds: { at: number; sound: 'move' | 'capture' }[];
 }
 
 export interface BoardProps<S, A> {
@@ -166,6 +179,11 @@ export interface GameDefinition<S = unknown, A = unknown> {
    * that only get to see their own.
    */
   describeAction(before: S, player: number, action: A): ActionNote;
+  /**
+   * Only for boards that take their time to show an action, such as pieces that slide. One played
+   * by hand on this phone may need less, because the board showed a part of it already.
+   */
+  showingOf?(before: S, player: number, action: A, isByHand: boolean): Showing;
 
   /** Picture for the menu, readable at 56 dp */
   Emblem: React.FC<{ size: number }>;

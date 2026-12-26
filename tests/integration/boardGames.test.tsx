@@ -56,7 +56,7 @@ async function openTable(name: string, others: Seat[]) {
 const startButtons = () =>
   screen.getAllByText(/^(繼續|新的一局)$/).map(text => text.props.children);
 
-it.each(['three-checkers', 'three-xiangqi', 'three-luzhanqi', 'three-reversi', 'da-ma'])(
+it.each(['three-checkers', 'three-xiangqi', 'three-luzhanqi', 'three-reversi', 'tan-qi'])(
   'should put a new game first in %s once somebody else sits down, until they are back',
   async id => {
     const { name } = findGame(id)!;
@@ -126,6 +126,61 @@ describe('跳棋', () => {
     pressIcon('選單');
     pressIcon('玩法');
     expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
+  });
+});
+
+describe('彈棋', () => {
+  const play = () => useBoardGames.getState().plays['tan-qi'];
+  /** The person begins, everybody is ready, and only these pieces are left */
+  async function openAt(places: Record<number, [number, number]>) {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    useGameStore.setState({ introducedModeIds: ['tan-qi'] });
+    await openTable('彈棋', ['normal', 'normal']);
+    press('開始');
+    act(() => {
+      const state = play().state as { spots: unknown[] };
+      const spots = state.spots.map((_, piece) => places[piece] ?? null);
+      const ready = [true, true, true];
+      const now = { ...play(), state: { ...state, spots, ready, round: 2, count: 3 }, steps: [] };
+      useBoardGames.setState({ plays: { 'tan-qi': now } });
+    });
+  }
+  const isOff = (name: string) =>
+    screen.getByRole('button', { name }).props.accessibilityState.disabled;
+  const shoot = () =>
+    act(() => useBoardGames.getState().act('tan-qi', 0, { piece: 1, dx: 200, dy: 0 }));
+  afterEach(() => jest.restoreAllMocks());
+
+  it('should keep the news to itself until the board has shown the shot', async () => {
+    await openAt({ 1: [0, 0], 5: [700, 0], 6: [0, -500], 10: [0, 500] });
+    expect(screen.getAllByText('剩 1')).toHaveLength(2);
+    shoot();
+    expect(screen.getByText('剩 2')).toBeTruthy();
+    expect(screen.queryByText(/電腦在想/)).toBeNull();
+    expect(isOff('提示')).toBe(true);
+    wait(300);
+    expect(play().steps).toHaveLength(1); // The computers wait too
+    wait(3000);
+    expect(screen.queryByText('剩 2')).toBeNull();
+    expect(screen.getByText('電腦在想…')).toBeTruthy();
+    wait(800);
+    expect(play().steps).toHaveLength(2);
+  });
+
+  it('should show who won only after the last shot', async () => {
+    await openAt({ 1: [0, 0], 5: [700, 0] });
+    shoot();
+    wait(400);
+    expect(screen.queryByText('結束')).toBeNull();
+    wait(3000);
+    expect(screen.getByText('結束')).toBeTruthy();
+    wait(2000);
+    expect(screen.getByText('你贏了！')).toBeTruthy();
+    press('回顧');
+    pressIcon('從頭');
+    pressIcon('播放');
+    wait(900);
+    expect(screen.getByText('1／1 步')).toBeTruthy();
   });
 });
 
