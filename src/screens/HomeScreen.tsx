@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { canTeamUp, useGameStore } from '../store/gameStore';
+import { canTeamUp, fitOpponent, useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { FactionColor, GameMode } from '../core/types';
 import { Button } from '../components/Button';
@@ -38,6 +38,8 @@ const MODES: { mode: GameMode; spoken: string; pieces: [FactionColor, string][] 
 
 interface HomeScreenProps {
   onPlay: () => void;
+  /** Find the others before the game can start */
+  onOnline: () => void;
   onSetup: () => void;
   onPastGames: () => void;
   onSettings: () => void;
@@ -45,12 +47,14 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   onPlay,
+  onOnline,
   onSetup,
   onPastGames,
   onSettings,
 }) => {
   const { currentMode, setMode, newMatch, match } = useGameStore();
-  const { opponent, level, teamsUp, cheats } = useGameStore();
+  const { opponent: chosen, level, teamsUp, cheats } = useGameStore();
+  const opponent = fitOpponent(chosen, currentMode);
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
   const [askRestart, setAskRestart] = useState(false);
@@ -141,7 +145,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <Button
             kind={canContinue ? 'quiet' : 'primary'}
             label={canContinue ? '新的一局' : '開始'}
-            onPress={canContinue ? () => setAskRestart(true) : start}
+            onPress={
+              // A game with other phones leaves the unfinished one alone
+              opponent === 'online' ? onOnline : canContinue ? () => setAskRestart(true) : start
+            }
           />
         </View>
       </ScrollView>

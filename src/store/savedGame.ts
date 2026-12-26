@@ -9,7 +9,7 @@ import { executeAction } from '../core/GameEngine';
 import { GAME_MODES } from '../core/GameModes';
 import { Action, Match } from '../core/types';
 import type { ComputerLevel } from '../core/ComputerPlayer';
-import type { Cheat, Seat } from './gameStore';
+import type { Cheat, Seat } from './seats';
 
 /** Raise this when the format or the rules change; older saves are then ignored */
 const VERSION = 2;

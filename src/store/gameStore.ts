@@ -9,6 +9,8 @@ import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerLevel, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
+import { phoneNetwork } from '../net/phoneNetwork';
+import { validateAction, withPlainIds } from '../core/PublicView';
 import {
   PAST_GAMES_LIMIT,
   PastGame,
@@ -19,23 +21,14 @@ import {
   textToPastGames,
 } from './pastGames';
 import { deserializeGame, serializeGame } from './savedGame';
+import { Cheat, Seat, ownPlayer } from './seats';
 
-export type Opponent = 'computer' | 'people';
-export type Seat = 'human' | 'computer';
+export type { Cheat, Seat };
+
+/** people: on this phone. online: each on their own phone. */
+export type Opponent = 'computer' | 'people' | 'online';
 /** How long the computers wait before they play */
 export type Pace = 'slow' | 'normal' | 'fast';
-
-/** What a person picks for themselves in cheat mode */
-export interface Cheat {
-  /** Their side, or null to let the first flip decide as usual */
-  color: FactionColor | null;
-  /** 0 to act first, 1 second, 2 third */
-  order: number;
-  /** The person sees what the face-down pieces are */
-  peeks: boolean;
-  /** The computers choose their actions knowing it */
-  computerPeeks: boolean;
-}
 
 export const NO_CHEAT: Cheat = { color: null, order: 0, peeks: false, computerPeeks: false };
 
@@ -71,6 +64,13 @@ export const recordKey = (modeId: string, level: ComputerLevel, teamsUp = false)
 /** Teaming up takes one person and two computers */
 export const canTeamUp = (mode: GameMode, opponent: Opponent) =>
   opponent === 'computer' && mode.playerCount > 2;
+
+/** Modes that can be played from phone to phone so far */
+export const canPlayOnline = (mode: GameMode) => phoneNetwork !== null && mode.id === 'classic';
+
+/** The same choice in a mode that may not offer it */
+export const fitOpponent = (opponent: Opponent, mode: GameMode): Opponent =>
+  opponent === 'online' && !canPlayOnline(mode) ? 'people' : opponent;
 
 const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
@@ -132,6 +132,26 @@ interface GameState {
   /** What the computer would do in the person's place, once they have asked */
   suggestion: Action | null;
   error: string | null;
+  /**
+   * Played with other phones. Such a game stays off the record, and leaves the unfinished game of
+   * this phone alone.
+   */
+  isApart: boolean;
+  /** Set while another phone runs the match: passes an action on to it, with the turn it is for */
+  askHost: ((action: Action, turn: number) => void) | null;
+  /** An action was passed on and its outcome is not here yet */
+  isAsking: boolean;
+
+  /** Start a game with other phones that this phone runs. This phone is player 0. */
+  startApart: (mode: GameMode, seats: Seat[], firstPlayer: number) => void;
+  /** Follow a match that another phone runs, from the beginning of a game or from any later point */
+  follow: (game: FollowedGame) => void;
+  /** Play for someone on another phone; false when it is not their turn or not a legal action */
+  playFor: (player: number, action: Action) => boolean;
+  /** Let a computer go on for a player who is gone */
+  replaceWithComputer: (player: number) => void;
+  /** Leave the game with other phones and bring back this phone's own */
+  endApart: () => void;
 
   /** Start a game with the choices from the menu */
   newMatch: () => void;
@@ -144,6 +164,14 @@ interface GameState {
   undo: () => void;
   suggest: () => void;
   clearError: () => void;
+}
+
+/** What a phone that does not run the match itself is told about it */
+export interface FollowedGame extends Pick<ReplayGame, 'match' | 'history'> {
+  seats: Seat[];
+  /** The first position of a new game, rather than the course of the one being played */
+  isNew: boolean;
+  askHost: (action: Action, turn: number) => void;
 }
 
 /**
@@ -161,12 +189,11 @@ export function findUndoIndex({ history, match, seats }: UndoState): number {
 }
 type UndoState = Pick<GameState, 'history' | 'match' | 'seats'>;
 
-/** Has the person facing computers been knocked out? */
+/** Has the person this phone belongs to been knocked out? */
 export function isPersonOut({ match, seats }: Pick<GameState, 'match' | 'seats'>): boolean {
-  const ownFactionId = match?.playerFactionMap[0];
-  return (
-    !!ownFactionId && seats.includes('computer') && !match!.activeFactions.includes(ownFactionId)
-  );
+  const own = ownPlayer(seats);
+  const ownFactionId = own === null ? null : match?.playerFactionMap[own];
+  return !!ownFactionId && !match!.activeFactions.includes(ownFactionId);
 }
 
 function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
@@ -216,7 +243,30 @@ export const useGameStore = create<GameState>((set, get) => {
     );
   };
 
+  /** This phone's own game, while it is away in one with other phones */
+  let ownGame: Pick<
+    GameState,
+    'match' | 'history' | 'seats' | 'matchLevel' | 'matchTeamsUp' | 'matchCheat'
+  > | null = null;
+
+  /** Put the own game aside, unless that has been done */
+  const stepAside = () => {
+    if (get().isApart) return;
+    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat } = get();
+    ownGame = { match, history, seats, matchLevel, matchTeamsUp, matchCheat };
+  };
+  const APART = {
+    isApart: true,
+    isAsking: false,
+    matchLevel: 'normal',
+    matchTeamsUp: false,
+    matchCheat: null,
+    suggestion: null,
+    error: null,
+  } as const;
+
   const saveGame = () => {
+    if (get().isApart) return;
     const { match, history, seats, matchLevel, matchTeamsUp, matchCheat } = get();
     const isWorthKeeping = match !== null && match.status !== 'ended';
     remember(
@@ -289,6 +339,7 @@ export const useGameStore = create<GameState>((set, get) => {
    */
   const recordResult = () => {
     const { match, seats, matchLevel, matchTeamsUp, matchCheat, records } = get();
+    if (get().isApart) return;
     const ownFactionId = match?.playerFactionMap[0];
     if (!match || !ownFactionId || !seats.includes('computer') || matchCheat) return;
 
@@ -312,9 +363,16 @@ export const useGameStore = create<GameState>((set, get) => {
    * an illegal action leaves the match untouched and only reports the reason.
    */
   const play = (action: Action) => {
-    const { match, history } = get();
+    const { match, history, askHost, isAsking } = get();
     if (!match) {
       set({ error: 'No match in progress' });
+      return;
+    }
+    if (askHost) {
+      if (isAsking) return;
+      const { isValid, error } = validateAction(match, action);
+      set(isValid ? { isAsking: true, error: null } : { error });
+      if (isValid) askHost(action, match.turnCount ?? 0);
       return;
     }
     let next: Match;
@@ -412,7 +470,7 @@ export const useGameStore = create<GameState>((set, get) => {
           const mode = Object.values(GAME_MODES).find(m => m.id === saved.modeId);
           set({
             currentMode: mode ?? get().currentMode,
-            opponent: saved.opponent === 'people' ? 'people' : 'computer',
+            opponent: ['people', 'online'].includes(saved.opponent) ? saved.opponent : 'computer',
             teamsUp: saved.teamsUp === true,
             cheats: saved.cheats === true,
             cheat: { ...NO_CHEAT, ...saved.cheat },
@@ -446,9 +504,58 @@ export const useGameStore = create<GameState>((set, get) => {
     history: [],
     suggestion: null,
     error: null,
+    isApart: false,
+    askHost: null,
+    isAsking: false,
+
+    startApart: (mode, seats, firstPlayer) => {
+      stepAside();
+      set({
+        ...APART,
+        askHost: null,
+        gameId: get().gameId + 1,
+        match: withPlainIds(createArrangedMatch(mode, { firstPlayer, ownColor: null })),
+        history: [],
+        seats,
+      });
+    },
+
+    follow: ({ match, history, seats, isNew, askHost }) => {
+      stepAside();
+      const wasEnded = !isNew && get().match?.status === 'ended';
+      const gameId = get().gameId + (isNew ? 1 : 0);
+      set({ ...APART, askHost, gameId, match, history, seats });
+      if (match.status === 'ended' && !wasEnded) keepGame();
+    },
+
+    playFor: (player, action) => {
+      const { match } = get();
+      if (!match || match.status === 'ended' || match.currentPlayerIndex !== player) return false;
+      if (!validateAction(match, action).isValid) return false;
+      play(action);
+      return true;
+    },
+
+    replaceWithComputer: player =>
+      set({ seats: get().seats.map((seat, i) => (i === player ? 'computer' : seat)) }),
+
+    endApart: () => {
+      if (!get().isApart) return;
+      set({
+        ...ownGame!,
+        gameId: get().gameId + 1,
+        isApart: false,
+        askHost: null,
+        isAsking: false,
+        suggestion: null,
+        error: null,
+      });
+      ownGame = null;
+    },
 
     newMatch: () => {
-      const { currentMode, opponent, level, teamsUp, cheats, cheat } = get();
+      const { currentMode, level, teamsUp, cheats, cheat } = get();
+      const opponent = fitOpponent(get().opponent, currentMode);
       const isTeam = teamsUp && canTeamUp(currentMode, opponent);
       const picked = cheats && opponent === 'computer' ? fitCheat(cheat, currentMode) : null;
       start(currentMode, seatsFor(currentMode, opponent), level, isTeam, picked);

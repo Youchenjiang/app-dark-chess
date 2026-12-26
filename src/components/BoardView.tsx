@@ -85,7 +85,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
     x: (index % cols) * cell + inset,
     y: Math.floor(index / cols) * cell + inset,
   });
-  const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
+  // Another phone does not say which side a face-down piece is on, and its back does not show it
+  const colorOf = (piece: Piece) =>
+    match.factions.find(f => f.id === piece.factionId)?.color ?? 'black';
 
   const isPeeking = matchCheat?.peeks ?? false;
   const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
@@ -251,24 +253,24 @@ function describeCell(
   const where = `第${Math.floor(index / cols) + 1}排第${(index % cols) + 1}個`;
   const hint = target === 'move' ? '，走得到' : target === 'capture' ? '，吃得到' : '';
   if (piece === null) return `${where}，空位${hint}`;
-  const color = match.factions.find(f => f.id === piece.factionId)!.color;
-  if (!piece.isRevealed) {
-    const peeked = isPeeking ? `，偷看到${factionName(color)}${getPieceGlyph(piece)}` : '';
+  const color = match.factions.find(f => f.id === piece.factionId)?.color;
+  if (!piece.isRevealed || !color) {
+    const peeked = isPeeking && color ? `，偷看到${factionName(color)}${getPieceGlyph(piece)}` : '';
     return `${where}，還沒翻開${peeked}`;
   }
   return `${where}，${factionName(color)}${getPieceGlyph(piece)}${hint}`;
 }
 
 /**
- * What to mark as "just happened": the last action, and before it every action by other
- * computers since a person last played, so nobody has to catch each one as it happens
+ * What to mark as "just happened": the last action, and before it every action by others since
+ * a person on this phone last played, so nobody has to catch each one as it happens
  */
 function recentActions(match: Match, history: Match[], seats: Seat[]): LastAction[] {
   const actions: LastAction[] = [];
   for (const state of [match, ...history.slice(-match.mode.playerCount).reverse()]) {
     const action = state.lastAction;
     if (!action || actions.some(a => a.playerIndex === action.playerIndex)) break;
-    if (actions.length > 0 && seats[action.playerIndex] !== 'computer') break;
+    if (actions.length > 0 && seats[action.playerIndex] === 'human') break;
     actions.push(action);
   }
   return actions;

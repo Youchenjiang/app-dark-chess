@@ -11,8 +11,10 @@ import {
   GameRecord,
   NO_GAMES,
   SIDE_COLORS,
+  canPlayOnline,
   canTeamUp,
   fitCheat,
+  fitOpponent,
   recordKey,
   useGameStore,
 } from '../store/gameStore';
@@ -25,8 +27,9 @@ function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string 
 
 export const SetupScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const { currentMode: mode, records } = useGameStore();
-  const { opponent, setOpponent, level, setLevel, teamsUp, setTeamsUp } = useGameStore();
+  const { opponent: chosen, setOpponent, level, setLevel, teamsUp, setTeamsUp } = useGameStore();
   const { cheats, setCheats, cheat, setCheat } = useGameStore();
+  const opponent = fitOpponent(chosen, mode);
   const isComputer = opponent === 'computer';
   const hasTeamChoice = canTeamUp(mode, opponent);
   const isTeam = hasTeamChoice && teamsUp;
@@ -48,6 +51,7 @@ export const SetupScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         choices={[
           { value: 'computer', label: '電腦' },
           { value: 'people', label: '朋友' },
+          ...(canPlayOnline(mode) ? [{ value: 'online' as const, label: '聯機' }] : []),
         ]}
       />
       {isComputer && (

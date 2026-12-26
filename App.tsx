@@ -8,17 +8,19 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useGameStore } from './src/store/gameStore';
+import { useOnlineStore } from './src/store/onlineStore';
 import { Replay } from './src/components/Replay';
 import type { ReplayGame } from './src/store/pastGames';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { OnlineScreen } from './src/screens/OnlineScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
 import { SetupScreen } from './src/screens/SetupScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'game' | 'setup' | 'past-games' | 'replay' | 'settings';
+type Screen = 'home' | 'game' | 'online' | 'setup' | 'past-games' | 'replay' | 'settings';
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
@@ -34,10 +36,24 @@ export default function App() {
     prepareSounds();
   }, [restore]);
 
+  // Everybody is there: from the room to the board
+  const isPlayingOnline = useOnlineStore(state => state.stage === 'playing');
+  useEffect(() => {
+    if (isPlayingOnline) setScreen('game');
+  }, [isPlayingOnline]);
+
+  const leaveOnline = () => {
+    useOnlineStore.getState().leave();
+    goHome();
+  };
+
   // Android back button: go back one screen first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === 'home') return false;
+      // The game asks first, so that a slip does not end it for the others
+      if (screen === 'game' && useGameStore.getState().isApart) return false;
+      if (screen === 'online') useOnlineStore.getState().leave();
       setScreen(screen === 'replay' ? 'past-games' : 'home');
       return true;
     });
@@ -49,6 +65,8 @@ export default function App() {
       <StatusBar style="dark" />
       {!isReady ? null : screen === 'game' ? (
         <GameScreen onHome={goHome} />
+      ) : screen === 'online' ? (
+        <OnlineScreen onHome={leaveOnline} />
       ) : screen === 'setup' ? (
         <SetupScreen onHome={goHome} />
       ) : screen === 'past-games' ? (
@@ -71,6 +89,7 @@ export default function App() {
       ) : (
         <HomeScreen
           onPlay={() => setScreen('game')}
+          onOnline={() => setScreen('online')}
           onSetup={() => setScreen('setup')}
           onPastGames={() => setScreen('past-games')}
           onSettings={() => setScreen('settings')}

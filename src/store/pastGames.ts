@@ -8,8 +8,9 @@
 
 import { GAME_MODES } from '../core/GameModes';
 import type { ComputerLevel } from '../core/ComputerPlayer';
+import { UNKNOWN_SIDE } from '../core/PublicView';
 import { FactionColor, GameMode, LastAction, Match, Piece } from '../core/types';
-import type { Cheat, Seat } from './gameStore';
+import { Cheat, Seat, ownPlayer } from './seats';
 
 export const PAST_GAMES_LIMIT = 20;
 
@@ -26,9 +27,9 @@ export interface PastGame {
   level: ComputerLevel;
   teamsUp: boolean;
   cheat: Cheat | null;
-  /** Side of the person facing computers */
+  /** Side of the person on this phone, unless several played on it */
   ownColor: FactionColor | null;
-  /** For the person facing computers, or simply whether somebody won */
+  /** For that person, or simply whether somebody won */
   outcome: 'win' | 'loss' | 'draw';
   winnerColor: FactionColor | null;
 }
@@ -48,7 +49,8 @@ type Details = Pick<PastGame, 'id' | 'endedAt' | 'seats' | 'level' | 'teamsUp' |
 
 export function summarizeGame(match: Match, details: Details): PastGame {
   const colorOf = (id?: string | null) => match.factions.find(f => f.id === id)?.color ?? null;
-  const ownId = details.seats.includes('computer') ? match.playerFactionMap[0] : null;
+  const own = ownPlayer(details.seats);
+  const ownId = own === null ? null : match.playerFactionMap[own];
   const isOut = ownId !== null && !match.activeFactions.includes(ownId);
   const isDraw = !isOut && match.winner === null;
   return {
@@ -124,12 +126,20 @@ function follow(before: Match, { action, out = [], changes }: Step): Match {
   };
 }
 
-/** Whether every piece has a place and a side, which is all it takes to draw a position */
+/**
+ * Whether every piece has a place and a side, which is all it takes to draw a position. In games
+ * over a network, pieces that were never turned over have no known side.
+ */
 function isWhole({ board, factions, capturedByFaction }: Match, mode: GameMode): boolean {
   const pieces = [...board, ...Object.values(capturedByFaction).flat()];
   return (
     board.length === mode.boardSize &&
-    pieces.every(piece => piece === null || factions.some(f => f.id === piece.factionId))
+    pieces.every(
+      piece =>
+        piece === null ||
+        factions.some(f => f.id === piece.factionId) ||
+        (piece.factionId === UNKNOWN_SIDE && !piece.isRevealed)
+    )
   );
 }
 
