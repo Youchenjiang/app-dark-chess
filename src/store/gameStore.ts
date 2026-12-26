@@ -29,6 +29,7 @@ import {
   isComputer,
   fitOthers,
   isSolo,
+  playersAt,
   readOthers,
 } from './seats';
 
@@ -84,6 +85,31 @@ export function recordKey(modeId: string, seats: Seat[], teamsUp = false): strin
 /** Three play Three Kingdoms, and an empty seat makes it the classic game for two */
 export const modeFor = (others: Seat[]): GameMode =>
   others.includes('empty') ? GAME_MODES.classic : GAME_MODES.threeKingdoms;
+
+/** What the choices from the menu come to: how a new game would be played */
+function chosenSetup({
+  others,
+  teamsUp,
+  cheats,
+  cheat,
+}: Pick<GameState, 'others' | 'teamsUp' | 'cheats' | 'cheat'>) {
+  const mode = modeFor(others);
+  return {
+    mode,
+    seats: playersAt(others),
+    matchTeamsUp: teamsUp && canTeamUp(others),
+    matchCheat: cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null,
+  };
+}
+
+/** Whether a new game would be played differently from the one that is going on */
+export function isSetupChanged(state: GameState): boolean {
+  const { seats, matchTeamsUp, matchCheat } = chosenSetup(state);
+  const chosen = [seats, matchTeamsUp, matchCheat];
+  return (
+    JSON.stringify(chosen) !== JSON.stringify([state.seats, state.matchTeamsUp, state.matchCheat])
+  );
+}
 
 /** A game that has begun and can be gone on with */
 export const isUnfinished = ({ match }: Pick<GameState, 'match'>): boolean =>
@@ -544,11 +570,8 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     newMatch: () => {
-      const { others, teamsUp, cheats, cheat } = get();
-      const mode = modeFor(others);
-      const picked = cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null;
-      const players = others.filter((seat): seat is Player => seat !== 'empty');
-      start(mode, ['you', ...players], teamsUp && canTeamUp(others), picked);
+      const { mode, seats, matchTeamsUp, matchCheat } = chosenSetup(get());
+      start(mode, seats, matchTeamsUp, matchCheat);
     },
 
     rematch: () => {

@@ -26,6 +26,12 @@ export const playsHere = (seat: Seat): boolean => seat === 'you' || seat === 'fr
 export const ownPlayer = (seats: Seat[]): number | null =>
   seats.includes('friend') ? null : seats.indexOf('you');
 
+/** Everyone in a game with these seats beside the person, in the order they act */
+export const playersAt = (others: Seat[]): Player[] => [
+  'you',
+  ...others.filter((seat): seat is Player => seat !== 'empty'),
+];
+
 /** One person facing only computers: the only games with a winning and a losing side for them */
 export const isSolo = (seats: Seat[]): boolean =>
   computersIn(seats).length > 0 &&
