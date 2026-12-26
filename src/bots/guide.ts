@@ -60,7 +60,7 @@ export const rulesOf = (game: OpenGame, players: number) =>
   bullets([
     ...game.rules(players),
     `輪流的順序是 ${Array.from({ length: players }, (_, i) => i).join('、')} 號，再回到 0 號。`,
-    '輪到你時一定有得走。',
+    '輪到你時一定有得走，不必自己跳過。',
   ]);
 
 export function guideFor(game: OpenGame, players: number): string {
