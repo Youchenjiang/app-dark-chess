@@ -101,7 +101,7 @@ describe('board of 跳棋', () => {
     const { from, to } = engine.legalActions(start, 0)[0];
     press(from);
     expect(isPickedUp()).toBe(true);
-    expect(lastHint(onHint)).toBe('點綠點走過去');
+    expect(lastHint(onHint)).toBe('點黃點走過去');
     const targets = screen.getAllByTestId(/^target-/);
     expect(targets).toHaveLength(findStops(start, from).length);
     press(to);

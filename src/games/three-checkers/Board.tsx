@@ -277,7 +277,7 @@ function describeTouch(state: State, player: number, selected: number | null): s
   const { playerCount, movesLeft } = state;
   if (selected !== null) {
     const isInGoal = HOLES[selected].corner === sideOf(state, player).goal;
-    return isInGoal ? '到家了，只能在角裡動' : '點綠點走過去';
+    return isInGoal ? '到家了，只能在角裡動' : '點黃點走過去';
   }
   if (movesLeft <= LAST_ROUNDS * playerCount) return `再 ${movesLeft} 步就比誰走得遠`;
   const isFirstTurn = movesLeft > (MOVES_PER_PLAYER - 1) * playerCount;
@@ -420,11 +420,12 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: COLORS.select },
   lifted: { transform: [{ scale: 1.08 }] },
   onTop: { zIndex: 1 },
+  /** Yellow like the ring of the picked up piece: green dots looked like small green pieces */
   target: {
     zIndex: 2,
-    backgroundColor: COLORS.move,
+    backgroundColor: COLORS.select,
     borderWidth: 2,
-    borderColor: COLORS.pieceFace,
+    borderColor: COLORS.accentText,
   },
   suggested: { zIndex: 2, borderWidth: 3, borderColor: COLORS.suggest },
 });
