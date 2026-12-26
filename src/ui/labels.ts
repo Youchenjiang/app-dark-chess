@@ -4,9 +4,11 @@
 
 import { getCaptureLeader, getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
+import { countPiecesLeft } from '../core/PublicView';
 import type { Cheat } from '../store/gameStore';
+import type { Problem } from '../store/onlineStore';
 import type { PastGame } from '../store/pastGames';
-import { LEVELS, Player, computersIn, isComputer } from '../store/seats';
+import { LEVELS, Player, computersIn, isComputer, ownPlayer } from '../store/seats';
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
@@ -27,17 +29,20 @@ export function factionName(color: FactionColor): string {
 }
 
 /**
- * What to call each player. A person alone with computers is 你; people who share the phone get
+ * What to call each player. A person alone with this phone is 你; people who share it get
  * numbers, because 你 would mean whoever holds it.
  */
 export function getPlayerNames(seats: Player[]): string[] {
   const numbers = ['一', '二', '三'];
-  const computers = computersIn(seats).length;
-  const people = seats.length - computers;
+  const own = ownPlayer(seats);
+  const kindOf = (seat: Player) =>
+    isComputer(seat) ? '電腦' : seat === 'guest' ? '對手' : own === null ? '玩家' : '你';
+  // Counted in the order of play, starting from the person
+  const order = seats.map((_, i) => ((own ?? 0) + i) % seats.length);
   return seats.map((seat, player) => {
-    const before = seats.slice(0, player).filter(s => isComputer(s) === isComputer(seat)).length;
-    if (isComputer(seat)) return computers === 1 ? '電腦' : `電腦${numbers[before]}`;
-    return people === 1 ? '你' : `玩家${numbers[before]}`;
+    const kind = kindOf(seat);
+    const same = order.filter(other => kindOf(seats[other]) === kind);
+    return same.length === 1 ? kind : `${kind}${numbers[same.indexOf(player)]}`;
   });
 }
 
@@ -54,7 +59,7 @@ export function findPlayerByFaction(match: Match, factionId: string): number {
 
 /** Pieces a faction still has on the board, face-down ones included */
 export function countPieces(match: Match, factionId: string): number {
-  return match.board.filter(p => p !== null && p.factionId === factionId).length;
+  return countPiecesLeft(match, factionId);
 }
 
 /** What surprises people in classic mode; where a piece can go is marked on the board */
@@ -130,7 +135,7 @@ export function describeOutcome({ ownColor, outcome, winnerColor }: Outcome): st
 function describePlayers(seats: Player[]): string[] {
   const computers = computersIn(seats);
   return [
-    ...(seats.length - computers.length > 1 ? ['朋友'] : []),
+    ...(seats.includes('guest') ? ['聯機'] : seats.includes('friend') ? ['朋友'] : []),
     ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
   ];
 }
@@ -251,6 +256,16 @@ export const END_REASONS: Record<EndReason, string> = {
   stalemate: '對手沒棋可走',
   'most-captures': '60 步沒人吃子，吃最多的贏',
   draw: '60 步沒人吃子，吃得一樣多',
+};
+
+/** Why a room could not be opened or reached */
+export const ONLINE_PROBLEMS: Record<Problem, string> = {
+  'no-wifi': '先連上 Wi-Fi',
+  'no-port': '開不了房，再試一次',
+  'not-found': '找不到房間',
+  version: '兩支手機的版本不同',
+  full: '房間滿了',
+  closed: '房間關了',
 };
 
 const ERROR_MESSAGES: Record<string, string> = {

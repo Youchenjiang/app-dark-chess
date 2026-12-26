@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { canPlayOnline } from '../store/onlineStore';
 import { LEVELS, Seat } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
@@ -13,12 +14,21 @@ interface SeatDialogProps {
   seat: Seat;
   /** Whether the game can be played without anyone here */
   canBeEmpty: boolean;
+  /** Whether somebody on another phone can sit here */
+  canBeApart: boolean;
   onChoose: (seat: Seat) => void;
   onClose: () => void;
 }
 
-export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoose, onClose }) => {
+export const SeatDialog: React.FC<SeatDialogProps> = ({
+  seat,
+  canBeEmpty,
+  canBeApart,
+  onChoose,
+  onClose,
+}) => {
   const choices: Seat[] = [...LEVELS, 'friend'];
+  if (canBeApart && canPlayOnline) choices.push('guest');
   if (canBeEmpty) choices.push('empty');
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>

@@ -12,15 +12,18 @@
     "test:coverage": "jest --coverage",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "format": "prettier --write \"**/*.{ts,tsx,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
+    "postinstall": "node scripts/patch-tcp-socket.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
     "expo": "~51.0.0",
     "expo-av": "~14.0.7",
+    "expo-network": "~6.0.1",
     "expo-status-bar": "~1.12.1",
     "react": "18.2.0",
     "react-native": "0.74.5",
+    "react-native-tcp-socket": "6.4.3",
     "zustand": "^4.5.0"
   },
   "devDependencies": {

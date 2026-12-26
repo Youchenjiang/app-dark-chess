@@ -71,3 +71,14 @@ describe.each(modes.map((mode, i) => [mode.name, i] as const))('Hints in %s', (_
     ].forEach(text => expect(lengthOf(text)).toBeLessThanOrEqual(MAX_HINT_LENGTH));
   });
 });
+
+describe('Names', () => {
+  it('should tell the person on this phone from everyone else', () => {
+    expect(getPlayerNames(['you', 'guest'])).toEqual(['你', '對手']);
+    expect(getPlayerNames(['guest', 'you'])).toEqual(['對手', '你']);
+    expect(getPlayerNames(['guest', 'you', 'guest'])).toEqual(['對手二', '你', '對手一']);
+    expect(getPlayerNames(['you', 'guest', 'easy'])).toEqual(['你', '對手', '電腦']);
+    expect(getPlayerNames(['you', 'friend'])).toEqual(['玩家一', '玩家二']);
+    expect(getPlayerNames(['you', 'hard', 'easy'])).toEqual(['你', '電腦一', '電腦二']);
+  });
+});

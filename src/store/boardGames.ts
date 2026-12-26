@@ -13,7 +13,7 @@ import {
   findComputerToAct,
   findPersonToAct,
   findUndoStep,
-  fitOthers,
+  seatsAtTable,
   playToText,
   summarizePlay,
   textToPlay,
@@ -164,7 +164,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     setOther: (gameId, index, seat) => {
       const game = findGame(gameId);
       if (!game) return;
-      const others = fitOthers(game, get().others[gameId]).map((other, i) =>
+      const others = seatsAtTable(game, get().others[gameId]).map((other, i) =>
         i === index ? seat : other
       );
       if (others.every(other => other === 'empty')) return; // Nobody to play with
@@ -175,7 +175,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     start: gameId => {
       const game = findGame(gameId);
       if (!game) return;
-      const others = fitOthers(game, get().others[gameId]);
+      const others = seatsAtTable(game, get().others[gameId]);
       begin(game, ['you', ...others.filter((seat): seat is Player => seat !== 'empty')]);
     },
     rematch: gameId => withPlay(gameId, (game, { seats }) => begin(game, seats)),

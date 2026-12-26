@@ -10,7 +10,7 @@ import { Dialog } from '../components/Dialog';
 import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { NO_RECORD, isPlayUnfinished, playRecordKey, useBoardGames } from '../store/boardGames';
-import { fitOthers } from '../store/play';
+import { seatsAtTable } from '../store/play';
 import { isSolo } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
@@ -24,7 +24,7 @@ interface PlayTableScreenProps {
 export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({ game, onHome, onPlay }) => {
   const { others: allOthers, setOther, plays, records, start } = useBoardGames();
   const [showRecord, setShowRecord] = useState(false);
-  const others = fitOthers(game, allOthers[game.id]);
+  const others = seatsAtTable(game, allOthers[game.id]);
   const closeRecord = () => setShowRecord(false);
 
   return (

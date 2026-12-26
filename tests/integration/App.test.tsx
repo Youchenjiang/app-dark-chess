@@ -146,6 +146,7 @@ describe('Home', () => {
       <HomeScreen
         games={games}
         onOpen={onOpen}
+        onJoin={ignore}
         onContinue={ignore}
         onPastGames={ignore}
         onSettings={ignore}

@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - claude/improve-three-kingdoms
+      - claude/lan-play
     paths:
       - android-build/sdk-terms.md
       - android-build/request.md
@@ -16,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +56,7 @@ jobs:
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon
 
       - name: Name the file after the commit
-        run: mv android/app/build/outputs/apk/release/app-release.apk "dark-chess-${GITHUB_SHA::7}.apk"
+        run: mv android/app/build/outputs/apk/release/app-release.apk "tricrown-${GITHUB_SHA::7}.apk"
 
       # Android only installs a file over an earlier one when both are signed with the same key.
       # The expected key is the test key that comes with the Expo template.
@@ -63,7 +64,7 @@ jobs:
         run: |
           expected=fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
           tools=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9].* | tail -n 1)
-          apk=$(ls dark-chess-*.apk)
+          apk=$(ls tricrown-*.apk)
           cert=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
           "$tools/aapt2" dump badging "$apk" > badging.txt
           echo "::notice title=APK::$(grep -E '^(package|uses-permission|native-code)' badging.txt | tr '\n' ' ')"
@@ -75,7 +76,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          path: dark-chess-*.apk
+          path: tricrown-*.apk
           archive: false
           if-no-files-found: error
           retention-days: 30

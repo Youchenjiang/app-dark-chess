@@ -3,6 +3,7 @@
  */
 
 import React, { useState } from 'react';
+import { Button } from '../components/Button';
 import { MoreDialog } from '../components/MoreDialog';
 import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
@@ -12,9 +13,11 @@ import { canTeamUp, isComputer } from '../store/seats';
 interface TableScreenProps {
   onHome: () => void;
   onPlay: () => void;
+  /** Wait for somebody on another phone first */
+  onWait: () => void;
 }
 
-export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay }) => {
+export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait }) => {
   const { others, setOther, teamsUp, cheats, match, newMatch } = useGameStore();
   const [showMore, setShowMore] = useState(false);
   // What is on takes the place of the word, so nobody plays with it unknowingly
@@ -26,6 +29,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay }) => {
         title="暗棋"
         others={others}
         canBeEmpty
+        canBeApart
         onChange={setOther}
         onHome={onHome}
         corner={
@@ -38,14 +42,19 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay }) => {
             : undefined
         }
       >
-        <StartButtons
-          isUnfinished={isUnfinished({ match })}
-          onStart={() => {
-            newMatch();
-            onPlay();
-          }}
-          onContinue={onPlay}
-        />
+        {others.includes('guest') ? (
+          // A game with another phone leaves the unfinished one alone
+          <Button kind="primary" label="開始" onPress={onWait} />
+        ) : (
+          <StartButtons
+            isUnfinished={isUnfinished({ match })}
+            onStart={() => {
+              newMatch();
+              onPlay();
+            }}
+            onContinue={onPlay}
+          />
+        )}
       </SeatsLayout>
       {showMore && <MoreDialog onClose={() => setShowMore(false)} />}
     </>

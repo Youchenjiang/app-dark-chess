@@ -9,7 +9,7 @@ export type Player =
   | 'you'
   /** Plays on this phone too */
   | 'friend'
-  /** Plays on another phone; not offered until games between phones are in */
+  /** Plays on another phone */
   | 'guest'
   | ComputerLevel;
 export type Seat = Player | 'empty';
@@ -19,10 +19,26 @@ export const LEVELS: ComputerLevel[] = ['easy', 'normal', 'hard'];
 export const isComputer = (seat: Seat): seat is ComputerLevel => (LEVELS as Seat[]).includes(seat);
 export const computersIn = (seats: Seat[]): ComputerLevel[] => seats.filter(isComputer);
 
+/** Whether somebody holding this phone plays for that seat */
+export const playsHere = (seat: Seat): boolean => seat === 'you' || seat === 'friend';
+
+/** The player this phone belongs to, or null when people share it */
+export const ownPlayer = (seats: Seat[]): number | null =>
+  seats.includes('friend') ? null : seats.indexOf('you');
+
 /** One person facing only computers: the only games with a winning and a losing side for them */
 export const isSolo = (seats: Seat[]): boolean =>
   computersIn(seats).length > 0 &&
   seats.every(seat => seat === 'you' || seat === 'empty' || isComputer(seat));
+
+/**
+ * Games between phones are for two so far: a guest and anyone else cannot both stay, so the seat
+ * chosen last wins and the other one is left empty
+ */
+export const fitOthers = (others: Seat[], chosen: number): Seat[] =>
+  others.includes('guest') && !others.includes('empty')
+    ? others.map((seat, i) => (i === chosen ? seat : 'empty'))
+    : others;
 
 /** Two computers can go for the same person */
 export const canTeamUp = (seats: Seat[]): boolean => computersIn(seats).length === 2;

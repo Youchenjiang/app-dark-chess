@@ -182,7 +182,7 @@ export function textToPlay(game: AnyGame, text: string | null, id: number): Play
 }
 
 /** The two seats beside the person that a game can start with */
-export function fitOthers(game: AnyGame, others: Seat[] | undefined): Seat[] {
+export function seatsAtTable(game: AnyGame, others: Seat[] | undefined): Seat[] {
   const canBeEmpty = game.playerCounts.includes(2);
   const usual: Seat[] = ['normal', 'normal'];
   if (!others) return game.playerCounts[0] === 2 ? ['normal', 'empty'] : usual;

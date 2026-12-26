@@ -9,23 +9,29 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
-import { useGameStore } from './src/store/gameStore';
+import { modeFor, useGameStore } from './src/store/gameStore';
+import { useOnlineStore } from './src/store/onlineStore';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
 import type { Play } from './src/store/play';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { JoinScreen } from './src/screens/JoinScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { PlayTableScreen } from './src/screens/PlayTableScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TableScreen } from './src/screens/TableScreen';
+import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { DARK_CHESS } from './src/ui/games';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'table' | 'game' | 'past-games' | 'replay' | 'settings';
+type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'replay' | 'settings';
+
+/** Where the way back leads, unless it is home */
+const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: 'table' };
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
@@ -63,11 +69,31 @@ export default function App() {
   };
   const replayedGame = replayed && 'gameId' in replayed ? findGame(replayed.gameId) : undefined;
 
+  // Everybody is there: from the room to the board
+  const isPlayingOnline = useOnlineStore(state => state.stage === 'playing');
+  useEffect(() => {
+    if (!isPlayingOnline) return;
+    // Only dark chess can be played between phones
+    setGameId(DARK_CHESS);
+    setLastGame(DARK_CHESS);
+    setScreen('game');
+  }, [isPlayingOnline, setLastGame]);
+  const openRoom = () => {
+    const { others } = useGameStore.getState();
+    useOnlineStore.getState().open(modeFor(others));
+    setScreen('waiting');
+  };
+  const leaveRoom = (to: Screen) => {
+    useOnlineStore.getState().leave();
+    setScreen(to);
+  };
+
   // Android back button: go back one screen first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === 'home') return false;
-      setScreen(screen === 'replay' ? 'past-games' : 'home');
+      if (screen === 'waiting' || screen === 'join') useOnlineStore.getState().leave();
+      setScreen(BACK[screen] ?? 'home');
       return true;
     });
     return () => subscription.remove();
@@ -86,8 +112,12 @@ export default function App() {
         game ? (
           <PlayTableScreen game={game} onHome={goHome} onPlay={() => play(gameId)} />
         ) : (
-          <TableScreen onHome={goHome} onPlay={() => play(gameId)} />
+          <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
         )
+      ) : screen === 'waiting' ? (
+        <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
+      ) : screen === 'join' ? (
+        <JoinScreen onBack={() => leaveRoom('home')} />
       ) : screen === 'past-games' ? (
         <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
       ) : screen === 'replay' && replayed ? (
@@ -105,6 +135,7 @@ export default function App() {
             setGameId(id);
             setScreen('table');
           }}
+          onJoin={() => setScreen('join')}
           onPastGames={() => setScreen('past-games')}
           onSettings={() => setScreen('settings')}
         />

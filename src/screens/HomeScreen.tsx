@@ -7,10 +7,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import { findGame } from '../games';
 import { isPlayUnfinished, useBoardGames } from '../store/boardGames';
 import { isUnfinished, modeFor, useGameStore } from '../store/gameStore';
-import { fitOthers } from '../store/play';
+import { canPlayOnline } from '../store/onlineStore';
+import { seatsAtTable } from '../store/play';
 import { AppTitle } from '../components/AppTitle';
 import { Button } from '../components/Button';
-import { IconButton } from '../components/IconButton';
+import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import { GameRulesDialog } from '../components/GameRulesDialog';
 import { RulesDialog } from '../components/RulesDialog';
 import { DARK_CHESS, GAMES, HomeGame } from '../ui/games';
@@ -20,6 +21,8 @@ interface HomeScreenProps {
   games?: HomeGame[];
   onContinue: (gameId: string) => void;
   onOpen: (gameId: string) => void;
+  /** Go into a room on another phone */
+  onJoin: () => void;
   onPastGames: () => void;
   onSettings: () => void;
 }
@@ -28,6 +31,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   games = GAMES,
   onContinue,
   onOpen,
+  onJoin,
   onPastGames,
   onSettings,
 }) => {
@@ -47,6 +51,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <View style={styles.screen}>
       <View style={styles.corner}>
+        {canPlayOnline && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onJoin}
+            style={({ pressed }) => [styles.join, pressed && styles.pressed]}
+          >
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.joinText}>
+              加入
+            </Text>
+          </Pressable>
+        )}
+        <View style={styles.spacer} />
         <IconButton icon="history" label="歷史對局" onPress={onPastGames} />
         <IconButton icon="help" label="玩法" onPress={() => setShowRules(true)} />
         <IconButton icon="gear" label="設定" onPress={onSettings} />
@@ -95,7 +111,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {showRules && lastGame && (
         <GameRulesDialog
           game={lastGame}
-          playerCount={fitOthers(lastGame, othersByGame[lastGame.id]).includes('empty') ? 2 : 3}
+          playerCount={seatsAtTable(lastGame, othersByGame[lastGame.id]).includes('empty') ? 2 : 3}
           onClose={() => setShowRules(false)}
         />
       )}
@@ -107,10 +123,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
   corner: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     paddingHorizontal: 10,
     paddingTop: 6,
   },
+  join: {
+    minHeight: ICON_BUTTON_SIZE,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+  },
+  joinText: { fontSize: 16, color: COLORS.accent },
+  spacer: { flex: 1 },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
