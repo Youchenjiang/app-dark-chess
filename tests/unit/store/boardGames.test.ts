@@ -5,7 +5,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Action, State } from '../../helpers/secretGame';
 import { isPlayUnfinished, useBoardGames } from '../../../src/store/boardGames';
-import { findRecent, findUndoStep, playToText, textToPlay } from '../../../src/store/play';
+import {
+  findRecent,
+  findUndoStep,
+  playToText,
+  showPlayTo,
+  textToPlay,
+  Play,
+} from '../../../src/store/play';
+import { findRoomGame } from '../../../src/store/roomGames';
+import type { Player } from '../../../src/store/seats';
 import { findGame } from '../../../src/games';
 import { createRandom } from '../../games/checkGame';
 
@@ -32,6 +41,7 @@ const forget = () =>
     records: {},
     pastPlays: [],
     plays: {},
+    apart: null,
     suggestion: null,
     lastGameId: null,
   });
@@ -176,6 +186,111 @@ describe('Results', () => {
   });
 });
 
+describe('Games with other phones', () => {
+  const game = findGame(ID)!;
+  const apart = () => store().apart!;
+
+  it('should run one for the others, and leave the own game and the record alone', () => {
+    begin('easy', 'easy');
+    const own = play();
+    const written = new Map(storage);
+    store().startApart(ID, ['you', 'guest', 'easy']);
+    expect(apart()).toMatchObject({ askHost: null, isAsking: false });
+    expect(store().playFor(1, { hide: 2 }, 0)).toBe(true);
+    // Chosen before that arrived over there, while everybody was still preparing
+    act(0, { hide: 1 });
+    expect(store().playFor(1, { hide: 3 }, 1)).toBe(false);
+    store().playComputerTurn(ID);
+    expect((apart().play.state as State).numbers).toEqual([1, 2, 2]);
+
+    expect(store().playFor(1, { pass: true }, 3)).toBe(false); // Not their turn
+    act(0, { guess: 3, at: 1 });
+    expect(store().playFor(1, { pass: true }, 3)).toBe(false); // Chosen for another position
+    expect(store().playFor(1, { guess: 9, at: 0 }, 4)).toBe(false);
+    expect(store().playFor(1, { guess: 1, at: 0 }, 4)).toBe(true);
+    store().undo(ID);
+    expect(apart().play.steps).toHaveLength(5);
+
+    store().replaceWithComputer(1);
+    expect(apart().play.seats).toEqual(['you', 'normal', 'easy']);
+    store().returnToGuest(1);
+    expect(apart().play.seats).toEqual(['you', 'guest', 'easy']);
+    store().replaceWithComputer(1);
+    for (let i = 0; i < 8; i++) store().playComputerTurn(ID);
+    expect(game.engine.result(apart().play.state)).not.toBeNull();
+    expect(store().records).toEqual({});
+    expect(store().pastPlays).toHaveLength(1);
+    expect(play()).toBe(own);
+    store().endApart();
+    expect(store().apart).toBeNull();
+    expect([...storage.keys()].filter(key => key.includes(':play:'))).toEqual(
+      [...written.keys()].filter(key => key.includes(':play:'))
+    );
+  });
+
+  it('should take somebody who gets ready at the same moment, but only once', () => {
+    store().startApart(ID, ['you', 'guest', 'guest']);
+    act(0, { hide: 1 });
+    expect(store().playFor(2, { hide: 3 }, 0)).toBe(true);
+    expect(store().playFor(2, { hide: 1 }, 0)).toBe(false);
+    expect(store().playFor(1, { hide: 2 }, 0)).toBe(true);
+    expect((apart().play.state as State).numbers).toEqual([1, 2, 3]);
+  });
+
+  it('should follow one that another phone runs, and ask before anything happens', () => {
+    const askHost = jest.fn();
+    const seats: Play['seats'] = ['guest', 'you', 'easy'];
+    const at = (state: State, steps: Play['steps'] = []) => ({ seats, state, steps });
+    const start = game.engine.start(3, Math.random) as State;
+    store().follow({ gameId: ID, play: at(start), isNew: true, askHost });
+    const { id } = apart().play;
+    act(1, { hide: 2 });
+    act(1, { hide: 3 });
+    expect(askHost.mock.calls).toEqual([[{ hide: 2 }, 0]]);
+    expect(apart()).toMatchObject({ isAsking: true, play: { state: start } });
+
+    const next = { ...start, numbers: [-1, 2, -1] };
+    store().follow({ gameId: ID, play: at(next), isNew: false, askHost });
+    expect(apart()).toMatchObject({ isAsking: false, play: { id, state: next } });
+    store().playComputerTurn(ID); // Thought up over there
+    expect(apart().play.state).toBe(next);
+
+    const over = { ...next, numbers: [1, 2, 3], left: 0 };
+    store().follow({ gameId: ID, play: at(over), isNew: false, askHost });
+    store().follow({ gameId: ID, play: at(over), isNew: false, askHost });
+    expect(store().pastPlays).toMatchObject([{ ownColor: 'green', outcome: 'draw' }]);
+    store().follow({ gameId: ID, play: at(start), isNew: true, askHost });
+    expect(apart().play.id).not.toBe(id);
+  });
+
+  it('should tell another phone only what its player may know, until it is over', () => {
+    store().startApart(ID, ['you', 'guest', 'guest']);
+    act(0, { hide: 1 });
+    store().playFor(1, { hide: 2 }, 1);
+    store().playFor(2, { hide: 3 }, 2);
+    act(0, { guess: 2, at: 2 });
+    const shown = showPlayTo(game, apart().play, 1);
+    expect(shown.steps.map(({ action }) => action)).toEqual([
+      null,
+      { hide: 2 },
+      null,
+      { guess: 2, at: 2 },
+    ]);
+    expect(shown.steps.map(({ before }) => (before as State).numbers)).toEqual([
+      [0, 0, 0],
+      [-1, 0, 0],
+      [-1, 2, 0],
+      [-1, 2, -1],
+    ]);
+    expect((shown.state as State).numbers).toEqual([-1, 2, -1]);
+    expect(textToPlay(game, playToText(game, shown), shown.id)).toEqual(shown);
+
+    store().playFor(1, { guess: 3, at: 2 }, 4);
+    act(0, { guess: 2, at: 1 });
+    expect(showPlayTo(game, apart().play, 1)).toBe(apart().play);
+  });
+});
+
 describe('Between launches', () => {
   it('should bring back every unfinished game and all choices', async () => {
     begin('hard', 'empty');
@@ -314,5 +429,21 @@ describe('Boards to choose from', () => {
     store().setVariant(ID, 'any');
     store().start(ID);
     expect(play().steps).toHaveLength(0);
+  });
+
+  it('should share the board of the phone that opened the room, whatever the others chose', () => {
+    const room = findRoomGame(CHECKERS)!;
+    store().setVariant(CHECKERS, 'six');
+    store().startApart(CHECKERS, ['you', 'guest', 'easy']);
+    const text = room.toText(1, true);
+    room.leave();
+
+    store().setVariant(CHECKERS, 'large');
+    const players: Player[] = ['guest', 'you', 'easy'];
+    const news = { text, isWhole: true, turn: 0, isNew: true, players, askHost: jest.fn() };
+    expect(room.follow(news)).toBe(true);
+    const { state: shared } = store().apart!.play;
+    expect(findGame(CHECKERS)!.variantOf!(shared)).toBe('six');
+    room.leave();
   });
 });

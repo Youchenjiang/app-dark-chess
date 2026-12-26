@@ -3,18 +3,15 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Vibration, View } from 'react-native';
+import { Vibration, View } from 'react-native';
 import { Pace, areAllOut, findUndoIndex, useGameStore } from '../store/gameStore';
-import { isPaused, useOnlineStore } from '../store/onlineStore';
 import { isComputer, playsHere } from '../store/seats';
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
 import { Countdown } from '../components/Countdown';
 import { IconButton } from '../components/IconButton';
-import { KeepAwake } from '../components/KeepAwake';
 import { KnockedOutDialog } from '../components/KnockedOutDialog';
-import { LeaveDialog } from '../components/LeaveDialog';
 import { PlayerStrip } from '../components/PlayerStrip';
 import { Replay } from '../components/Replay';
 import { ResultDialog } from '../components/ResultDialog';
@@ -23,6 +20,7 @@ import { RulesDialog } from '../components/RulesDialog';
 import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
+import { useRoom } from '../components/useRoom';
 import {
   describeCheat,
   describeCount,
@@ -65,14 +63,12 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     isApart,
     isAsking,
   } = useGameStore();
-  const online = useOnlineStore();
   const { markIntroduced, rematch, playComputerTurn, undo, suggest, clearError } = useGameStore();
   const { area, onLayout } = useBoardArea();
   const [showRules, setShowRules] = useState(false);
   /** Side whose pieces are listed */
   const [shownSideId, setShownSideId] = useState<string | null>(null);
   const [askRestart, setAskRestart] = useState(false);
-  const [askLeave, setAskLeave] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [watchedGameId, setWatchedGameId] = useState<number | null>(null);
@@ -83,21 +79,40 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
-  const isInRoom = isApart && online.stage === 'playing';
-  const isHeldUp = isInRoom && !isEnded && (isPaused(online) || online.isOver);
-  const isOut = areAllOut({ match, seats });
+  const room = useRoom({ isApart, isEnded, onHome });
+  const { goHome, heldUp } = room;
+  const isHeldUp = heldUp !== null;
+  // Other phones go on without whoever is out here
+  const isOutAt = (player: number) => {
+    const factionId = match?.playerFactionMap[player];
+    return !!factionId && !match?.activeFactions.includes(factionId);
+  };
+  const isOut = isApart
+    ? seats.every((seat, player) => !playsHere(seat) || isOutAt(player))
+    : areAllOut({ match, seats });
   /** Knocked out, and not yet asked whether to watch the rest */
-  const isAskingToWatch = isOut && !isEnded && watchedGameId !== gameId;
+  const isAskingToWatch = isOut && !isApart && !isEnded && watchedGameId !== gameId;
 
   /** The computers wait too, when one of them starts */
   const isIntroUp = !!match && !match.turnCount && !introducedModeIds.includes(match.mode.id);
 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
-    if (!isComputerTurn || isAskingToWatch || isIntroUp) return;
-    const timer = setTimeout(playComputerTurn, isOut ? 300 : COMPUTER_PAUSE_MS[pace]);
+    if (!isComputerTurn || isAskingToWatch || isIntroUp || isHeldUp) return;
+    const isHurried = isOut && !isApart;
+    const timer = setTimeout(playComputerTurn, isHurried ? 300 : COMPUTER_PAUSE_MS[pace]);
     return () => clearTimeout(timer);
-  }, [match, isComputerTurn, isAskingToWatch, isIntroUp, isOut, pace, playComputerTurn]);
+  }, [
+    match,
+    isComputerTurn,
+    isAskingToWatch,
+    isIntroUp,
+    isHeldUp,
+    isOut,
+    isApart,
+    pace,
+    playComputerTurn,
+  ]);
 
   // React to an action that was just played, not to one brought back by undo or continue
   const seenTurn = useRef(match?.turnCount ?? 0);
@@ -119,26 +134,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     if (match.status === 'ended') Vibration.vibrate(120);
     else if (match.lastAction?.captured) Vibration.vibrate(25);
   }, [match, history, seats, vibrates]);
-
-  const leaveRoom = useCallback(() => {
-    online.leave();
-    onHome();
-  }, [online, onHome]);
-
-  // A game with others ends for them too when this phone leaves, so that is asked first
-  const goHome = useCallback(() => {
-    if (!isApart) onHome();
-    else if (isEnded) leaveRoom();
-    else setAskLeave(true);
-  }, [isApart, isEnded, onHome, leaveRoom]);
-  useEffect(() => {
-    if (!isApart) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      goHome();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [isApart, goHome]);
 
   // Heard as the piece lands. Only a win on this phone is a reason to cheer.
   const heardTurn = useRef(match?.turnCount ?? 0);
@@ -195,14 +190,10 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const selection = selectedPiece && describeSelection(match, selectedPiece);
   const hint = isEnded
     ? '結束'
-    : isOut
-      ? outTitle
-      : isHeldUp
-        ? online.isOver
-          ? '對手離開了'
-          : online.isCut
-            ? '斷線了，正在連回'
-            : '對手斷線，等對方回來'
+    : heldUp
+      ? heldUp
+      : isOut
+        ? outTitle
         : isOthersTurn
           ? isComputerTurn
             ? '電腦在想…'
@@ -329,22 +320,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onClose={() => markIntroduced(match.mode.id)}
         />
       )}
-      {isApart && <KeepAwake />}
-      {isApart && !isEnded && (askLeave || (isInRoom && online.isOver)) && (
-        <LeaveDialog
-          isOver={isInRoom && online.isOver}
-          onLeave={leaveRoom}
-          onStay={() => setAskLeave(false)}
-          onComputer={
-            isInRoom && online.isHost && isHeldUp
-              ? () => {
-                  setAskLeave(false);
-                  online.letComputerPlay();
-                }
-              : undefined
-          }
-        />
-      )}
+      {room.dialog}
       {askRestart && (
         <RestartDialog
           onConfirm={() => {
@@ -373,8 +349,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           match={match}
           playerNames={playerNames}
           isCheat={matchCheat !== null}
-          onRematch={isApart ? (isInRoom && !online.isOver ? online.again : undefined) : rematch}
-          isWaiting={isApart && online.wantsAgain}
+          onRematch={isApart ? room.again : rematch}
+          isWaiting={isApart && room.isWaiting}
           onHome={goHome}
           onViewBoard={() => setIsReviewing(true)}
         />

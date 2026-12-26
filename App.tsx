@@ -9,12 +9,13 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
-import { modeFor, useGameStore } from './src/store/gameStore';
+import { useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
+import { playersAt } from './src/store/seats';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
-import type { Play } from './src/store/play';
+import { Play, seatsAtTable } from './src/store/play';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { JoinScreen } from './src/screens/JoinScreen';
@@ -73,16 +74,18 @@ export default function App() {
 
   // Everybody is there: from the room to the board
   const isPlayingOnline = useOnlineStore(state => state.stage === 'playing');
+  const onlineGameId = useOnlineStore(state => state.gameId);
   useEffect(() => {
-    if (!isPlayingOnline) return;
-    // Only dark chess can be played between phones
-    setGameId(DARK_CHESS);
-    setLastGame(DARK_CHESS);
+    if (!isPlayingOnline || onlineGameId === null) return;
+    setGameId(onlineGameId);
+    setLastGame(onlineGameId);
     setScreen('game');
-  }, [isPlayingOnline, setLastGame]);
+  }, [isPlayingOnline, onlineGameId, setLastGame]);
   const openRoom = () => {
-    const { others } = useGameStore.getState();
-    useOnlineStore.getState().open(modeFor(others));
+    const others = game
+      ? seatsAtTable(game, useBoardGames.getState().others[game.id])
+      : useGameStore.getState().others;
+    useOnlineStore.getState().open(gameId, playersAt(others));
     setScreen('waiting');
   };
   const leaveRoom = (to: Screen) => {
@@ -113,7 +116,12 @@ export default function App() {
           )
         ) : screen === 'table' ? (
           game ? (
-            <PlayTableScreen game={game} onHome={goHome} onPlay={() => play(gameId)} />
+            <PlayTableScreen
+              game={game}
+              onHome={goHome}
+              onPlay={() => play(gameId)}
+              onWait={openRoom}
+            />
           ) : (
             <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
           )

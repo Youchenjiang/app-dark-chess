@@ -16,7 +16,8 @@ import { PlayerCards } from '../components/PlayerCards';
 import { RestartDialog } from '../components/RestartDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
-import { useBoardGames } from '../store/boardGames';
+import { useRoom } from '../components/useRoom';
+import { currentPlay, useBoardGames } from '../store/boardGames';
 import { Pace, useGameStore } from '../store/gameStore';
 import {
   Play,
@@ -48,7 +49,7 @@ interface PlayScreenProps {
 }
 
 export const PlayScreen: React.FC<PlayScreenProps> = ({ game, onHome }) => {
-  const play = useBoardGames(state => state.plays[game.id]);
+  const play = useBoardGames(state => currentPlay(state, game.id));
   return play ? <Table key={play.id} game={game} play={play} onHome={onHome} /> : null;
 };
 
@@ -56,7 +57,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ game, onHome }) => {
 const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome }) => {
   const { id: gameId, engine } = game;
   const { seats, state, steps } = play;
-  const { suggestion, act, rematch, playComputerTurn, undo, suggest } = useBoardGames();
+  const { suggestion, act, rematch, playComputerTurn, undo, suggest, apart } = useBoardGames();
   const { sounds, vibrates, pace, introducedModeIds, markIntroduced } = useGameStore();
   const { area, onLayout } = useBoardArea();
   const [showRules, setShowRules] = useState(false);
@@ -77,9 +78,16 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const computer = findComputerToAct(game, play);
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
-  const isOut = areAllOut(game, play);
+  const isApart = apart?.play.id === play.id;
+  const room = useRoom({ isApart, isEnded, onHome });
+  const { goHome, heldUp } = room;
+  const isHeldUp = heldUp !== null;
+  // Other phones go on without whoever is out here
+  const isOut = isApart
+    ? people.every(player => engine.isOut(state, player))
+    : areAllOut(game, play);
   /** Knocked out, and not yet asked whether to watch the rest */
-  const isAskingToWatch = isOut && !isEnded && !watchesOn;
+  const isAskingToWatch = isOut && !isApart && !isEnded && !watchesOn;
   const isIntroUp = steps.length === 0 && !introducedModeIds.includes(gameId);
 
   // With hidden things, only one of the people who share the phone looks at it at a time
@@ -100,9 +108,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
-    if (!isComputerTurn || isAskingToWatch || isIntroUp || isCovered) return;
+    if (!isComputerTurn || isAskingToWatch || isIntroUp || isCovered || isHeldUp) return;
     const part = goesOn ? SAME_PLAYER_PART : 1;
-    const pause = isOut ? 300 : COMPUTER_PAUSE_MS[pace] * part;
+    const pause = isOut && !isApart ? 300 : COMPUTER_PAUSE_MS[pace] * part;
     const timer = setTimeout(() => playComputerTurn(gameId), pause);
     return () => clearTimeout(timer);
   }, [
@@ -111,6 +119,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isAskingToWatch,
     isIntroUp,
     isCovered,
+    isHeldUp,
+    isApart,
     isOut,
     goesOn,
     pace,
@@ -127,16 +137,17 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     if (!isNew) return;
 
     const { player, action, before } = steps[steps.length - 1];
-    const note = game.describeAction(before, player, action);
+    // What others prepare in secret does not come to this phone
+    const sound = action === null ? 'flip' : game.describeAction(before, player, action).sound;
     const gone = seats.flatMap((_, p) =>
       engine.isOut(state, p) && !engine.isOut(before, p) ? [`${names[p]}出局`] : []
     );
     if (gone.length > 0) setNotice(gone.join('，'));
 
     if (vibrates && isEnded) Vibration.vibrate(120);
-    else if (vibrates && note.sound === 'capture') Vibration.vibrate(25);
+    else if (vibrates && sound === 'capture') Vibration.vibrate(25);
     if (!sounds) return;
-    const timers = [setTimeout(() => playSound(note.sound), LANDING_MS)];
+    const timers = [setTimeout(() => playSound(sound), LANDING_MS)];
     // A computer's win is no reason to cheer
     if (result && result.winner !== null && people.includes(result.winner)) {
       timers.push(setTimeout(() => playSound('win'), WIN_SOUND_DELAY_MS));
@@ -163,8 +174,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         play={play}
         firstStep={steps.length}
         buttons={[
-          { icon: 'home', label: '選單', onPress: onHome },
-          { icon: 'restart', label: '再玩', onPress: again },
+          { icon: 'home', label: '選單', onPress: goHome },
+          ...(isApart ? [] : [{ icon: 'restart' as const, label: '再玩', onPress: again }]),
         ]}
       />
     );
@@ -175,8 +186,10 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const toAct = engine.playersToAct(state);
   // While everybody prepares, only the person who looks at the phone stands out
   const acting = toAct.length > 1 && person !== null ? [person] : toAct;
-  const canAct = person !== null && person === viewer && !isWaitingForPerson;
-  const canUndo = findUndoStep(game, play) >= 0;
+  const isAsking = isApart && apart.isAsking;
+  const canAct =
+    person !== null && person === viewer && !isWaitingForPerson && !isHeldUp && !isAsking;
+  const canUndo = !isApart && findUndoStep(game, play) >= 0;
   const hasPlayed = steps.some(({ player }) => people.includes(player));
 
   const recent = findRecent(game, play);
@@ -187,18 +200,20 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     .map(step => `${names[step.player]}${describe(step)}`)
     .reverse()
     .join('　');
-  const outTitle = names[0] === '你' ? '你出局了' : '玩家都出局了';
+  const outTitle = people.length === 1 ? '你出局了' : '玩家都出局了';
   const own = canAct && boardHint;
   const hint = isEnded
     ? '結束'
-    : isOut
-      ? outTitle
-      : !canAct
-        ? // Boards also say what just changed, such as a side that was skipped
-          (boardHint ?? (isComputerTurn ? '電腦在想…' : ''))
-        : suggestion
-          ? game.describeAction(view, person, suggestion).text
-          : own || others;
+    : heldUp
+      ? heldUp
+      : isOut
+        ? outTitle
+        : !canAct
+          ? // Boards also say what just changed, such as a side that was skipped
+            (boardHint ?? (isComputerTurn ? '電腦在想…' : isApart && !isAsking ? '對手在想…' : ''))
+          : suggestion
+            ? game.describeAction(view, person, suggestion).text
+            : own || others;
   const turn = person !== null ? names[person] : null;
   // In words too wherever there is room; two other players' actions fill the line
   const hasRoomForTurn = canAct && !suggestion && !own && !others.includes('　');
@@ -214,33 +229,39 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   return (
     <View style={gameStyles.screen}>
       <View style={gameStyles.header}>
-        <IconButton icon="home" label="選單" onPress={onHome} onName={setNotice} />
-        <IconButton
-          icon="restart"
-          label={isEnded ? '再玩' : '重來'}
-          onPress={isEnded || isOut || steps.length === 0 ? again : () => setAskRestart(true)}
-          onName={setNotice}
-        />
+        <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
+        {!isApart && (
+          <IconButton
+            icon="restart"
+            label={isEnded ? '再玩' : '重來'}
+            onPress={isEnded || isOut || steps.length === 0 ? again : () => setAskRestart(true)}
+            onName={setNotice}
+          />
+        )}
         <View style={gameStyles.spacer} />
-        <IconButton
-          icon="undo"
-          label="悔棋"
-          disabled={!canUndo}
-          onPress={() => undo(gameId)}
-          onDisabledPress={
-            !canUndo && !isEnded && !isOut && hasPlayed
-              ? () => setNotice('結果出來了，不能悔棋')
-              : undefined
-          }
-          onName={setNotice}
-        />
-        <IconButton
-          icon="bulb"
-          label="提示"
-          disabled={!canAct}
-          onPress={() => suggest(gameId)}
-          onName={setNotice}
-        />
+        {!isApart && (
+          <>
+            <IconButton
+              icon="undo"
+              label="悔棋"
+              disabled={!canUndo}
+              onPress={() => undo(gameId)}
+              onDisabledPress={
+                !canUndo && !isEnded && !isOut && hasPlayed
+                  ? () => setNotice('結果出來了，不能悔棋')
+                  : undefined
+              }
+              onName={setNotice}
+            />
+            <IconButton
+              icon="bulb"
+              label="提示"
+              disabled={!canAct}
+              onPress={() => suggest(gameId)}
+              onName={setNotice}
+            />
+          </>
+        )}
         <IconButton
           icon="help"
           label="玩法"
@@ -298,6 +319,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           onClose={() => markIntroduced(gameId)}
         />
       )}
+      {room.dialog}
       {askRestart && <RestartDialog onConfirm={again} onCancel={() => setAskRestart(false)} />}
       {shownPlayer !== null && (
         <PlayDetail
@@ -321,8 +343,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           game={game}
           state={state}
           playerNames={names}
-          onRematch={again}
-          onHome={onHome}
+          onRematch={isApart ? room.again : again}
+          isWaiting={isApart && room.isWaiting}
+          onHome={goHome}
           onViewBoard={() => setIsReviewing(true)}
         />
       )}

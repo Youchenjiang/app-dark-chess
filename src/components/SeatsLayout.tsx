@@ -18,8 +18,6 @@ interface SeatsLayoutProps {
   others: Seat[];
   /** Whether two can play it */
   canBeEmpty: boolean;
-  /** Whether it can be played between phones */
-  canBeApart?: boolean;
   onChange: (index: number, seat: Seat) => void;
   onHome: () => void;
   /** A word in the corner, for what few people need */
@@ -32,7 +30,6 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   title,
   others,
   canBeEmpty,
-  canBeApart = false,
   onChange,
   onHome,
   corner,
@@ -97,7 +94,6 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
         <SeatDialog
           seat={others[openSeat]}
           canBeEmpty={canBeEmpty && others[1 - openSeat] !== 'empty'}
-          canBeApart={canBeApart}
           onChoose={seat => {
             onChange(openSeat, seat);
             setOpenSeat(null);

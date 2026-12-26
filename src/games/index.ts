@@ -13,6 +13,9 @@ import threeXiangqi from './three-xiangqi';
 /** The app never looks inside a state or an action, so it does not care what they are */
 export type AnyGame = GameDefinition<any, any>;
 
+/** The id of dark chess, which is not one of the games that plug in */
+export const DARK_CHESS = 'dark-chess';
+
 export const BOARD_GAMES: AnyGame[] = [
   threeXiangqi,
   threeLuzhanqi,

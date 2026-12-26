@@ -27,7 +27,6 @@ import {
   canTeamUp,
   computersIn,
   isComputer,
-  fitOthers,
   isSolo,
   playersAt,
   readOthers,
@@ -194,6 +193,8 @@ interface GameState {
   playFor: (player: number, action: Action) => boolean;
   /** Let a computer go on for a player who is gone */
   replaceWithComputer: (player: number) => void;
+  /** They are back, and play on themselves */
+  returnToGuest: (player: number) => void;
   /** Leave the game with other phones and bring back this phone's own */
   endApart: () => void;
 
@@ -419,6 +420,9 @@ export const useGameStore = create<GameState>((set, get) => {
     saveGame();
   };
 
+  const setSeat = (player: number, seat: Player) =>
+    set({ seats: get().seats.map((old, i) => (i === player ? seat : old)) });
+
   return {
     others: ['normal', 'normal'],
     teamsUp: false,
@@ -445,10 +449,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     setOther: (index, seat) => {
-      const others = fitOthers(
-        get().others.map((other, i) => (i === index ? seat : other)),
-        index
-      );
+      const others = get().others.map((other, i) => (i === index ? seat : other));
       if (others.every(other => other === 'empty')) return; // Nobody to play with
       set({ others });
       saveSettings();
@@ -563,8 +564,8 @@ export const useGameStore = create<GameState>((set, get) => {
       return true;
     },
 
-    replaceWithComputer: player =>
-      set({ seats: get().seats.map((seat, i) => (i === player ? 'normal' : seat)) }),
+    replaceWithComputer: player => setSeat(player, 'normal'),
+    returnToGuest: player => setSeat(player, 'guest'),
 
     endApart: () => {
       if (!get().isApart) return;
@@ -595,8 +596,8 @@ export const useGameStore = create<GameState>((set, get) => {
     capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
     playComputerTurn: () => {
-      const { match, seats, matchTeamsUp, matchCheat, history } = get();
-      if (!match || match.status === 'ended') return;
+      const { match, seats, matchTeamsUp, matchCheat, history, askHost } = get();
+      if (!match || match.status === 'ended' || askHost) return; // They play where the match runs
       const level = seats[match.currentPlayerIndex];
       if (!isComputer(level)) return;
 

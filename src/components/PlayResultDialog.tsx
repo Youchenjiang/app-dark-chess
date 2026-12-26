@@ -14,7 +14,10 @@ interface PlayResultDialogProps {
   game: AnyGame;
   state: unknown;
   playerNames: string[];
-  onRematch: () => void;
+  /** Left out when there is nobody to play again with */
+  onRematch?: () => void;
+  /** Asked for another game, which starts once the others want it too */
+  isWaiting?: boolean;
   onHome: () => void;
   onViewBoard: () => void;
 }
@@ -24,6 +27,7 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
   state,
   playerNames,
   onRematch,
+  isWaiting = false,
   onHome,
   onViewBoard,
 }) => {
@@ -37,7 +41,14 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
       onClose={onViewBoard}
       footer={
         <>
-          <Button kind="primary" label="再來一局" onPress={onRematch} />
+          {onRematch && (
+            <Button
+              kind="primary"
+              label={isWaiting ? '等對手…' : '再來一局'}
+              disabled={isWaiting}
+              onPress={onRematch}
+            />
+          )}
           <Button label="回顧" onPress={onViewBoard} />
           <Button label="選單" onPress={onHome} />
         </>

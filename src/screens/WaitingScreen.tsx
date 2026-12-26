@@ -1,5 +1,5 @@
 /**
- * WaitingScreen - The number of the room on this phone, until somebody comes in
+ * WaitingScreen - The number of the room on this phone, until everybody is there
  */
 
 import React from 'react';
@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { KeepAwake } from '../components/KeepAwake';
+import { RoomSeats } from '../components/RoomSeats';
 import { toRoomNumber } from '../net/roomNumber';
 import { useOnlineStore } from '../store/onlineStore';
 import { ONLINE_PROBLEMS } from '../ui/labels';
@@ -50,9 +51,10 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
           </Text>
         )}
         {problem && <Button kind="primary" label="再試一次" onPress={onRetry} />}
-        {address && (
+        {address && <RoomSeats />}
+        {address && metOtherVersion && (
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
-            {metOtherVersion ? ONLINE_PROBLEMS.version : '等對手加入…'}
+            {ONLINE_PROBLEMS.version}
           </Text>
         )}
       </View>
