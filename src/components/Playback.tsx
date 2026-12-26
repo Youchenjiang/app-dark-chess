@@ -21,6 +21,8 @@ export interface PlaybackProps {
 interface Props extends PlaybackProps {
   /** The last position */
   last: number;
+  /** For boards that take a while to show how a position came about */
+  msOf?: (step: number) => number;
   /** Cards and status line above the board */
   renderTop: (step: number) => React.ReactNode;
   renderBoard: (step: number, area: { width: number; height: number }) => React.ReactNode;
@@ -28,6 +30,7 @@ interface Props extends PlaybackProps {
 
 export const Playback: React.FC<Props> = ({
   last,
+  msOf,
   firstStep,
   autoPlays = false,
   buttons,
@@ -45,8 +48,10 @@ export const Playback: React.FC<Props> = ({
       setIsPlaying(false);
       return;
     }
-    const timer = setTimeout(() => setStep(step + 1), PLAYBACK_MS);
+    const timer = setTimeout(() => setStep(step + 1), PLAYBACK_MS + (msOf?.(step) ?? 0));
     return () => clearTimeout(timer);
+    // How long a step takes never changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, step, last]);
 
   const stepTo = (next: number) => {

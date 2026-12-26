@@ -32,6 +32,11 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
     <Playback
       {...playback}
       last={last}
+      msOf={step => {
+        if (!game.showingOf || step === 0) return 0;
+        const { before, player, action } = play.steps[step - 1];
+        return game.showingOf(before, player, action, false).ms;
+      }}
       renderTop={step => {
         const { state, steps } = at(step);
         const played = steps[step - 1];

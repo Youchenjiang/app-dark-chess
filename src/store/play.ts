@@ -128,6 +128,7 @@ export function readSentAction(
   sent: unknown
 ): unknown {
   const { engine } = game;
+  if (engine.isAllowed) return engine.isAllowed(state, player, sent) ? sent : null;
   const legal = engine
     .legalActions(state, player)
     .find(action => findChanges(action, sent).length === 0);

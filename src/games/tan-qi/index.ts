@@ -1,0 +1,52 @@
+/**
+ * 彈棋 - Pull a piece back, let go, and knock the others off the sand; for three or for two
+ */
+
+import type { GameDefinition } from '../types';
+import { Board } from './Board';
+import { chooseAction } from './computer';
+import { Emblem } from './Emblem';
+import { Action, LastShot, State, countPieces, engine, isFenced, playerCountOf } from './engine';
+import { showingOf } from './film';
+import { simulate } from './physics';
+import { rules } from './ruleCards';
+import { sidesOf } from './sides';
+import { ownerOf, unitOf } from './units';
+
+const shotOf = (before: State, action: Action): LastShot => ({
+  ...action,
+  spots: before.spots,
+  radius: before.radius,
+  isFenced: isFenced(before),
+});
+
+const game: GameDefinition<State, Action> = {
+  id: 'tan-qi',
+  name: '彈棋',
+  playerCounts: [3, 2],
+  version: 1,
+  hasSecrets: false,
+
+  engine,
+  chooseAction,
+
+  describePlayer: (state, player) => ({
+    color: sidesOf(playerCountOf(state))[player],
+    text: `剩 ${countPieces(state, player)}`,
+  }),
+  describeAction(before, player, action) {
+    const { spots, events } = simulate(before.spots, action, shotOf(before, action));
+    const fallen = spots.flatMap((spot, piece) => (!spot && before.spots[piece] ? [piece] : []));
+    const rivals = fallen.filter(piece => ownerOf(piece) !== player);
+    if (rivals.length > 0) return { text: `撞出${rivals.length}顆`, sound: 'capture' };
+    if (fallen.length > 0) return { text: '自己掉了', sound: 'capture' };
+    const hasHit = events.some(({ kind }) => kind === 'knock');
+    return { text: `${unitOf(action.piece).word}${hasHit ? '撞一下' : '沒撞到'}`, sound: 'move' };
+  },
+  showingOf: (before, _, action, isByHand) => showingOf(shotOf(before, action), isByHand),
+
+  Emblem,
+  Board,
+  rules,
+};
+export default game;

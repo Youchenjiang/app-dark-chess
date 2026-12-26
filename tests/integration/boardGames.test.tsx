@@ -56,7 +56,7 @@ async function openTable(name: string, others: Seat[]) {
 const startButtons = () =>
   screen.getAllByText(/^(繼續|新的一局)$/).map(text => text.props.children);
 
-it.each(['three-checkers', 'three-xiangqi', 'three-luzhanqi', 'three-reversi', 'da-ma'])(
+it.each(['three-checkers', 'three-xiangqi', 'three-luzhanqi', 'three-reversi', 'tan-qi'])(
   'should put a new game first in %s once somebody else sits down, until they are back',
   async id => {
     const { name } = findGame(id)!;

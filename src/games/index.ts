@@ -4,7 +4,7 @@
  */
 
 import type { GameDefinition } from './types';
-import daMa from './da-ma';
+import tanQi from './tan-qi';
 import threeCheckers from './three-checkers';
 import threeLuzhanqi from './three-luzhanqi';
 import threeReversi from './three-reversi';
@@ -21,7 +21,7 @@ export const BOARD_GAMES: AnyGame[] = [
   threeLuzhanqi,
   threeCheckers,
   threeReversi,
-  daMa,
+  tanQi,
 ];
 
 export const findGame = (id: string): AnyGame | undefined =>
