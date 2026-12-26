@@ -4,7 +4,9 @@
  *   describe('跳棋', () => checkGame(game, { games: 30, mostTurns: 600 }));
  */
 
+import type { AnyGame } from '../../src/games';
 import { GameDefinition, Level } from '../../src/games/types';
+import { Step, readSentAction } from '../../src/store/play';
 
 /** Small seeded generator, so a failing game can be played again */
 export function createRandom(seed: number): () => number {
@@ -25,6 +27,22 @@ interface Options {
 /** Throws when a value would change on its way through storage or to another phone */
 function expectPlain(value: unknown): void {
   expect(JSON.parse(JSON.stringify(value))).toStrictEqual(value);
+}
+
+/** What a broken or unfriendly phone could send in place of an action */
+function garble(action: unknown): unknown[] {
+  const { ...parts } = action as Record<string, unknown>;
+  const others = (value: unknown) => [
+    ...[null, -1, 0.5, 1e9, 'x', '', {}, [], [value], true],
+    ...(typeof value === 'number' ? [`${value}`] : []),
+  ];
+  return [
+    ...[null, 5, 'x', {}, [], [action]],
+    ...Object.keys(parts).flatMap(key => {
+      const { [key]: value, ...rest } = parts;
+      return [rest, ...others(value).map(other => ({ ...rest, [key]: other }))];
+    }),
+  ];
 }
 
 export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): void {
@@ -87,6 +105,26 @@ export function checkGame<S, A>(game: GameDefinition<S, A>, options: Options): v
         const { winner } = engine.result(state)!;
         expect(engine.playersToAct(state)).toEqual([]);
         if (winner !== null) expect(engine.isOut(state, winner)).toBe(false);
+      }
+    });
+
+    it('should refuse whatever is not a legal action, because it may come from another phone', () => {
+      const random = createRandom(3);
+      const plugIn = game as unknown as AnyGame;
+      let state = engine.start(count, random);
+      const steps: Step[] = [];
+      for (let turn = 0; turn < 60 && engine.result(state) === null; turn++) {
+        const [player] = engine.playersToAct(state);
+        const actions = engine.legalActions(state, player);
+        const action = actions[Math.floor(random() * actions.length)];
+        const read = (sent: unknown) => readSentAction(plugIn, { state, steps }, player, sent);
+        expect(read(JSON.parse(JSON.stringify(action)))).toEqual(action);
+        garble(action).forEach(sent => {
+          const taken = read(sent);
+          if (taken !== null) expect(actions).toContainEqual(taken);
+        });
+        steps.push({ player, action, before: state });
+        state = engine.apply(state, player, action);
       }
     });
 
