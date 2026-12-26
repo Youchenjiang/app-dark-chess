@@ -105,9 +105,9 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   );
 };
 
-/** The table with its seats; fits a 320 dp wide phone */
+/** The table with its seats; fits a 320 dp wide phone, and the names beside it stay clear of it */
 const WIDTH = 304;
-const TABLE = 140;
+const TABLE = 122;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' },
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   table: {
     position: 'absolute',
     left: (WIDTH - TABLE) / 2,
-    top: 48,
+    top: 57,
     width: TABLE,
     height: TABLE,
     borderRadius: TABLE / 2,

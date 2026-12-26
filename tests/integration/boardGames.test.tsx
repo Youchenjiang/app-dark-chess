@@ -349,7 +349,7 @@ describe('With other phones', () => {
     expect(letComputerPlay).toHaveBeenCalledTimes(1);
     online({ isHost: false });
     expect(screen.queryByText('讓電腦接手')).toBeNull();
-    expect(screen.getByText('對手離開了')).toBeTruthy(); // And waits for the host
+    expect(screen.getByText('對手一離開了')).toBeTruthy(); // And waits for the host
 
     online({ isHost: false, isOver: true });
     press('選單');

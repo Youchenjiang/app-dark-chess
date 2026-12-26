@@ -7,6 +7,7 @@ import { ChildProcess, spawn } from 'child_process';
 import net from 'net';
 import path from 'path';
 import type { Match, Piece } from '../../src/core/types';
+import type { Play } from '../../src/store/play';
 
 interface Shown {
   online: {
@@ -25,13 +26,22 @@ interface Shown {
     error: string | null;
     positions: number;
   };
+  /** What is played of a game that plugs in */
+  play: {
+    gameId: string;
+    seats: string[];
+    state: any;
+    turn: number;
+    isAsking: boolean;
+    isEnded: boolean;
+  } | null;
   pastGames: number;
 }
 
 export class Phone {
   last: Shown | null = null;
   ticket: Record<string, string> = {};
-  history: Match[] | null = null;
+  history: unknown = null;
   problems = '';
   private isReady = false;
   private rest = '';
@@ -62,11 +72,12 @@ export class Phone {
     await until(() => this.isReady || this.problems !== '');
     this.child.stdin!.write(`${JSON.stringify(order)}\n`);
   }
-  async everything(): Promise<Match[]> {
+  /** Every position of a game of dark chess, or a whole game that plugs in */
+  async everything<T extends Match[] | Play = Match[]>(): Promise<T> {
     this.history = null;
     await this.tell({ do: 'history' });
     await until(() => this.history !== null);
-    return this.history!;
+    return this.history as T;
   }
   /** Like an app in the background: it neither says nor hears anything, but is still there */
   freeze(isFrozen: boolean) {
@@ -76,7 +87,14 @@ export class Phone {
     this.child.kill('SIGKILL');
   }
   get turn() {
-    return this.last?.game.match?.turnCount ?? 0;
+    return this.last?.play?.turn ?? this.last?.game.match?.turnCount ?? 0;
+  }
+  get seats() {
+    return this.last?.play?.seats ?? this.last?.game.seats ?? [];
+  }
+  get isPlaying() {
+    const { online, play, game } = this.last ?? {};
+    return online?.stage === 'playing' && Boolean(play ?? game?.isApart);
   }
 }
 
@@ -130,10 +148,12 @@ export const hangUp = () => {
 export async function until(isTrue: () => unknown, ms = 20_000) {
   const end = Date.now() + ms;
   while (!isTrue()) {
-    if (Date.now() > end) {
-      const states = phones.map(({ last, problems, turn }) => {
+    if (Date.now() > end || phones.some(({ problems }) => problems !== '')) {
+      const states = phones.map(({ last, problems, turn, seats }) => {
         const { match, ...game } = { ...last?.game };
-        return { online: last?.online, turn, status: match?.status, game, problems };
+        const { isAsking, isEnded } = { ...last?.play };
+        const play = { isAsking, isEnded };
+        return { online: last?.online, turn, seats, status: match?.status, game, play, problems };
       });
       throw new Error(`Waited in vain: ${isTrue}\n${JSON.stringify(states, null, 1)}`);
     }
@@ -149,23 +169,45 @@ export const freePort = () =>
     });
   });
 
-export async function openRoom(env: Record<string, string> = {}) {
-  const [port, wirePort] = [await freePort(), await freePort()];
+export async function openRoom(
+  env: Record<string, string> = {},
+  gameId = 'dark-chess',
+  table = ['you', 'guest']
+) {
+  const port = await freePort();
   const host = new Phone({ LISTEN_PORT: `${port}`, ...env });
-  const wire = new Wire(wirePort, port);
-  await host.tell({ do: 'open' });
+  await host.tell({ do: 'open', gameId, table });
   await until(() => host.last?.online.stage === 'waiting');
-  return { host, wire, port, wirePort };
+  const wirePort = await freePort();
+  return { host, wire: new Wire(wirePort, port), port, wirePort };
 }
 
-export async function startGame(env: Record<string, string> = {}) {
-  const room = await openRoom(env);
+/** Two phones and dark chess, unless there is more at the table */
+export async function startGame(
+  env: Record<string, string> = {},
+  gameId?: string,
+  table?: string[]
+) {
+  const room = await openRoom(env, gameId, table);
   const guest = new Phone({ CONNECT_PORT: `${room.wirePort}`, ...env });
   await guest.tell({ do: 'join', typed: '1' });
-  await until(() =>
-    [room.host, guest].every(({ last }) => last?.online.stage === 'playing' && last.game.match)
-  );
+  if ((table ?? []).filter(seat => seat === 'guest').length < 2) {
+    await until(() => room.host.isPlaying && guest.isPlaying);
+  }
   return { ...room, guest };
+}
+
+/** A room for three phones, each with a wire of its own */
+export async function startWithThree(gameId: string, env: Record<string, string> = {}) {
+  const first = await startGame(env, gameId, ['you', 'guest', 'guest']);
+  await until(() => first.guest.last?.online.stage === 'waiting');
+  const wirePort = await freePort();
+  const wire = new Wire(wirePort, first.port);
+  const second = new Phone({ CONNECT_PORT: `${wirePort}`, ...env });
+  await second.tell({ do: 'join', typed: '1' });
+  const everybody = [first.host, first.guest, second];
+  await until(() => everybody.every(phone => phone.isPlaying));
+  return { host: first.host, guests: [first.guest, second], wires: [first.wire, wire], everybody };
 }
 
 /** What a phone may see: nothing about pieces that are face down */
@@ -175,7 +217,10 @@ export const seen = (match: Match) => ({
 });
 
 export const isAt = (phone: Phone, turn: number) => phone.turn >= turn || hasEnded(phone);
-export const hasEnded = (phone: Phone) => phone.last?.game.match?.status === 'ended';
+export const hasEnded = ({ last }: Phone) =>
+  last?.play ? last.play.isEnded : last?.game.match?.status === 'ended';
+export const letPlay = (phones: Phone[], isOn: boolean) =>
+  Promise.all(phones.map(phone => phone.tell({ do: 'playOn', isOn })));
 
 /** Every piece mentioned anywhere in a message */
 const findPieces = (value: unknown): Piece[] => {

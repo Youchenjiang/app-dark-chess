@@ -101,7 +101,8 @@ describe('Two phones', () => {
   it('should tell the other when one leaves, and let the computer go on', async () => {
     const { host, guest } = await startGame();
     await guest.tell({ do: 'leave' });
-    await until(() => host.last!.online.isOver && !guest.last!.game.isApart);
+    await until(() => host.last!.online.seats[1] === 'open' && !guest.last!.game.isApart);
+    expect(host.last!.online.isOver).toBe(false);
     await host.tell({ do: 'computer' });
     await until(() => host.last!.game.seats[1] === 'normal');
     await host.tell({ do: 'leave' });
@@ -116,7 +117,7 @@ describe('Two phones', () => {
     const { host, wirePort } = await openRoom();
     const guest = new Phone({
       CONNECT_PORT: `${wirePort}`,
-      EDIT: JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 2', 'ROOM_VERSION = 3']),
+      EDIT: JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 3', 'ROOM_VERSION = 4']),
     });
     await guest.tell({ do: 'join', typed: '1' });
     await until(() => guest.last?.online.problem === 'version');
