@@ -33,11 +33,8 @@ export function placePoints(sides: number, bottom: number, width: number, height
     height: scale * layout.aspect,
     spacing: layout.spacing * scale,
     spots: Array.from({ length: total }, (_, index) => {
-      const drawn = (index - bottom * SIDE_POINTS + total) % total;
-      return {
-        x: (layout.points[drawn * 2] / 1000) * scale,
-        y: (layout.points[drawn * 2 + 1] / 1000) * scale,
-      };
+      const [x, y] = layout.points[(index - bottom * SIDE_POINTS + total) % total];
+      return { x: x * scale, y: y * scale };
     }),
   };
 }
