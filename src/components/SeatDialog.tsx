@@ -25,11 +25,7 @@ export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoo
       <View style={styles.backdrop}>
         {/* Beside the card, a press closes it and nothing changes */}
         <Pressable accessibilityLabel="關閉" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="誰坐這裡"
-          style={styles.card}
-        >
+        <View accessibilityRole="radiogroup" accessibilityLabel="誰坐這裡" style={styles.card}>
           {choices.map(choice => {
             const isChosen = choice === seat;
             const color = isChosen ? COLORS.accentText : COLORS.accent;

@@ -24,7 +24,8 @@ export const COLORS = {
   pieceBack: '#A5692F',
 
   select: '#F2A900',
-  move: '#2F7D5B',
+  /** The same yellow: a side has green pieces, and green dots looked like small ones */
+  move: '#F2A900',
   capture: '#D23B2E',
   suggest: '#1F6FB5',
   /** Marks that only show something, on pieces that cannot be played */
