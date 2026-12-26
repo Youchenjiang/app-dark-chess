@@ -1,0 +1,120 @@
+/**
+ * What a game brings to the app. The app keeps the menu, setup, turns, computers' pauses, undo,
+ * saving, past games, records, sounds and dialogs, and only ever talks to a game through this.
+ *
+ * Players are numbered from 0 in the order of play. A person facing computers is always player 0.
+ */
+
+import type React from 'react';
+import type { FactionColor } from '../core/types';
+
+export type Level = 'easy' | 'normal' | 'hard';
+/** The three colours of the app; two-player games may use any two */
+export type SideColor = FactionColor;
+
+/** Who won: one player, or none for a draw. `reason` is one short line, such as 吃光對手. */
+export interface GameResult {
+  winner: number | null;
+  reason: string;
+}
+
+/**
+ * The rules, as plain functions: no React, no clock, no Math.random, no stored variables.
+ *
+ * A state S and an action A are plain JSON (no undefined, no functions, no classes), because the
+ * app writes them to storage and sends them to other phones. Aim for a state under 4 KB.
+ */
+export interface GameEngine<S, A> {
+  /** `playerCount` is one of the game's `playerCounts`; use `random` for every shuffle */
+  start(playerCount: number, random: () => number): S;
+  /**
+   * Everyone who may act now: usually one player, several where all prepare at once, such as
+   * setting up hidden pieces. Empty only once there is a result.
+   */
+  playersToAct(state: S): number[];
+  /**
+   * Everything this player may do. Must also work, with the same answer, on their own view.
+   * Only while preparing, where the choices are countless, a few ready-made ones will do.
+   */
+  legalActions(state: S, player: number): A[];
+  /** A new state; the old one stays as it was. Throws on an action that is not legal. */
+  apply(state: S, player: number, action: A): S;
+  result(state: S): GameResult | null;
+  /** Players still in the game. Whoever is out is skipped, and has lost. */
+  isOut(state: S, player: number): boolean;
+  /**
+   * The state as one player may see it, hidden things replaced by something that gives nothing
+   * away (ids included). A viewer of null is somebody who only watches. Without hidden things,
+   * return the state itself.
+   */
+  viewFor(state: S, viewer: number | null): S;
+  /** The action showed somebody something they did not know, so it can never be undone */
+  revealed(before: S, action: A): boolean;
+}
+
+export interface ThinkingOptions {
+  random: () => number;
+  /** Ask often: once true, answer at once with the best action so far */
+  isPastDeadline: () => boolean;
+  /** Earlier views, newest last, for not repeating positions */
+  recent: unknown[];
+}
+
+/** What just happened, for the status line, the sounds and the marks */
+export interface ActionNote {
+  /** Without the player's name, such as 俥吃包 or 翻卒. At most 5 characters. */
+  text: string;
+  sound: 'flip' | 'move' | 'capture';
+}
+
+export interface BoardProps<S, A> {
+  /** Already the viewer's own view */
+  state: S;
+  /** Who is looking and may act, or null while watching, waiting, or looking back */
+  player: number | null;
+  /** The latest actions, newest first, to mark on the board: one per other player */
+  recent: { player: number; action: A }[];
+  /** The action the hint button suggests, to mark on the board */
+  suggestion: A | null;
+  /** Space the board may use. It stays inside, and never changes size during a game. */
+  width: number;
+  height: number;
+  onAction: (action: A) => void;
+  /** One line about what is touched right now (at most 15 characters), or null */
+  onHint: (text: string | null) => void;
+}
+
+export interface PlayerCard {
+  /** Null while the side is not decided yet */
+  color: SideColor | null;
+  /** The one number that matters, in words: 剩 8, 12 子, 進 4. At most 5 characters. */
+  text: string;
+}
+
+export interface GameDefinition<S = unknown, A = unknown> {
+  /** Lower case, used in storage. Never changes once released. */
+  id: string;
+  /** Two or three characters, such as 跳棋 */
+  name: string;
+  /** The usual number of players first; 3 is always among them */
+  playerCounts: (2 | 3)[];
+  /** Raise when saved states of older versions can no longer be read */
+  version: number;
+  /** People passing one phone must not see each other's side: the app covers it between turns */
+  hasSecrets: boolean;
+
+  engine: GameEngine<S, A>;
+  /** Gets only `viewFor(state, player)`, so a computer cannot peek. */
+  chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
+
+  describePlayer(state: S, player: number): PlayerCard;
+  describeAction(before: S, player: number, action: A): ActionNote;
+
+  /** Picture for the menu, readable at 56 dp */
+  Emblem: React.FC<{ size: number }>;
+  Board: React.FC<BoardProps<S, A>>;
+  /** Body of the rules dialog: pictures, a few short lines, details behind one press */
+  Rules: React.FC<{ playerCount: number }>;
+  /** Shown by a press on a player's card, such as what they took. Left out if there is no more. */
+  PlayerDetail?: React.FC<{ state: S; player: number }>;
+}
