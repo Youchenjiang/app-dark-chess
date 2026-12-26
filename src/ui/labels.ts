@@ -275,7 +275,7 @@ export const ONLINE_PROBLEMS: Record<Problem, string> = {
   'no-wifi': '先連上 Wi-Fi',
   'no-port': '開不了房，再試一次',
   'not-found': '找不到房間',
-  version: '版本不同，兩支都要更新',
+  version: '版本不同，每支都要更新',
   full: '房間滿了',
   closed: '房間關了',
 };

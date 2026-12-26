@@ -9,8 +9,9 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
-import { modeFor, useGameStore } from './src/store/gameStore';
+import { useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
+import { playersAt } from './src/store/seats';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
@@ -82,7 +83,7 @@ export default function App() {
   }, [isPlayingOnline, setLastGame]);
   const openRoom = () => {
     const { others } = useGameStore.getState();
-    useOnlineStore.getState().open(modeFor(others));
+    useOnlineStore.getState().open(DARK_CHESS, playersAt(others));
     setScreen('waiting');
   };
   const leaveRoom = (to: Screen) => {
