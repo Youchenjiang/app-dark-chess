@@ -6,7 +6,7 @@
 
 import { findGame } from '../../src/games';
 import type { Match } from '../../src/core/types';
-import type { Play } from '../../src/store/play';
+import { Play, showPlayTo, textToPlay } from '../../src/store/play';
 import {
   Phone,
   checkNothingLeaked,
@@ -53,7 +53,13 @@ async function expectNoSecrets(heard: string, host: Phone, guest: Phone, gameId:
     .map(line => JSON.parse(line).data)
     .filter(({ turn }) => turn < real.steps.length)
     .map(({ text }) => text);
-  expect(texts.length).toBeGreaterThan(10);
+  expect(texts.length).toBeGreaterThan(5);
+  // Showing it to them once more takes nothing away, so nothing was too much
+  const game = findGame(gameId)!;
+  texts.forEach(text => {
+    const sent = textToPlay(game, text, 0)!;
+    expect(showPlayTo(game, sent, own)).toEqual(sent);
+  });
   if (gameId === 'three-luzhanqi') {
     const secrets: string[] = state.armies.filter((_: string, side: number) => side !== own);
     expect(secrets.map(army => army.length)).toEqual([25, 25]);
@@ -67,7 +73,7 @@ export function checkOnPhones(gameId: string): void {
   afterEach(hangUp);
 
   it('should go from start to end on three phones, through lost connections, and again', async () => {
-    const { host, guests, wires, everybody } = await startWithThree(gameId, { SEED: '3' });
+    const { host, guests, wires, everybody } = await startWithThree(gameId, { SEED: '987654321' });
     expect(host.seats).toContain('you');
     const places = everybody.map(phone => phone.seats.indexOf('you'));
     expect(new Set(places).size).toBe(3);

@@ -2,18 +2,16 @@
 
 ## Unreleased
 
-- 新的彈棋：按住棋子往後拉，放開就彈出去
-- 彈棋取代打馬
-- 開局自己排五顆棋子，每種本事不同
-- 小手機上，玩法的字不再被切掉
-
 ## 1.3.0 - 2026-12-26
 
 - 六種棋都能聯機，最多三支手機一起玩
+- 新棋「彈棋」：往後拉、放開彈出去，取代打馬
 - 跳棋有四種棋盤可以選
 - 玩法圖卡會動了，三方棋子形狀一樣
 
-Checkers now begin on a smaller board. Phones with an older version cannot join these rooms.
+In 彈棋 everybody first puts five pieces in place, each with something it does best. Checkers now
+begin on a smaller board. On small screens the words under the rule pictures are no longer cut.
+Phones with an older version cannot join these rooms.
 
 ## 1.2.0 - 2026-12-26
 

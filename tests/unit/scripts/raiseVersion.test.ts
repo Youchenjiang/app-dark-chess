@@ -47,7 +47,7 @@ describe('Raising it', () => {
         `# Changelog\n\n## Unreleased\n\n${lines.map(line => `- ${line}\n`).join('')}\nDetails\n`
       );
 
-    [[], ['一', '二', '三', '四'], ['長'.repeat(31)]].forEach(lines => {
+    [[], ['一', '二', '三', '四', '五'], ['長'.repeat(31)]].forEach(lines => {
       write(lines);
       const before = FILES.map(name => read(folder, name));
       expect(() => raiseVersion(folder, 'last', '2027-01-02')).toThrow();

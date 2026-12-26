@@ -7,7 +7,7 @@
  *   middle  the app can do something it could not do before
  *   last    something it could do works better, or works again
  *
- * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to three lines. It is
+ * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to four lines. It is
  * shown in the settings and on the release page.
  */
 
@@ -48,7 +48,7 @@ function raiseVersion(root, place, today) {
   const heading = '## Unreleased\n';
   if (!changelog.includes(heading)) throw new Error('No "Unreleased" part in CHANGELOG.md');
   const news = listUnder(changelog, heading);
-  if (news.length < 1 || news.length > 3) throw new Error('Say what is new in one to three lines');
+  if (news.length < 1 || news.length > 4) throw new Error('Say what is new in one to four lines');
   const long = news.find(line => [...line].length > MAX_LINE);
   if (long) throw new Error(`Longer than ${MAX_LINE} characters: ${long}`);
 
