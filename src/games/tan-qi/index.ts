@@ -6,14 +6,23 @@ import type { GameDefinition } from '../types';
 import { Board } from './Board';
 import { chooseAction } from './computer';
 import { Emblem } from './Emblem';
-import { Action, LastShot, State, countPieces, engine, isFenced, playerCountOf } from './engine';
+import {
+  Action,
+  LastShot,
+  State,
+  countPieces,
+  engine,
+  isFenced,
+  isLiningUp,
+  playerCountOf,
+} from './engine';
 import { showingOf } from './film';
-import { simulate } from './physics';
+import { Shot, simulate } from './physics';
 import { rules } from './ruleCards';
 import { sidesOf } from './sides';
 import { ownerOf, unitOf } from './units';
 
-const shotOf = (before: State, action: Action): LastShot => ({
+const shotOf = (before: State, action: Shot): LastShot => ({
   ...action,
   spots: before.spots,
   radius: before.radius,
@@ -35,6 +44,7 @@ const game: GameDefinition<State, Action> = {
     text: `剩 ${countPieces(state, player)}`,
   }),
   describeAction(before, player, action) {
+    if (isLiningUp(action)) return { text: '排好了', sound: 'flip' };
     const { spots, events } = simulate(before.spots, action, shotOf(before, action));
     const fallen = spots.flatMap((spot, piece) => (!spot && before.spots[piece] ? [piece] : []));
     const rivals = fallen.filter(piece => ownerOf(piece) !== player);
@@ -43,7 +53,10 @@ const game: GameDefinition<State, Action> = {
     const hasHit = events.some(({ kind }) => kind === 'knock');
     return { text: `${unitOf(action.piece).word}${hasHit ? '撞一下' : '沒撞到'}`, sound: 'move' };
   },
-  showingOf: (before, _, action, isByHand) => showingOf(shotOf(before, action), isByHand),
+  showingOf: (before, _, action, isByHand) =>
+    isLiningUp(action)
+      ? { ms: 0, sounds: [{ at: 0, sound: 'move' }] }
+      : showingOf(shotOf(before, action), isByHand),
 
   Emblem,
   Board,

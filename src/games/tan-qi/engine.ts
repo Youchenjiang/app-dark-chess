@@ -5,6 +5,7 @@
 
 import type { GameEngine, GameResult } from '../types';
 import { FULL_PULL, Ground, Shot, Spot, simulate } from './physics';
+import { LINE_UPS, isLineUp, turnToSeat } from './places';
 import { GENERAL, SIZE, UNITS, kindOf, ownerOf } from './units';
 
 export const ARENA = 1000;
@@ -25,6 +26,8 @@ export interface LastShot extends Shot, Ground {
 export interface State {
   /** Where every piece is; null once it fell. A piece's number is owner * 5 + kind. */
   spots: (Spot | null)[];
+  /** Who has put their pieces in place. Until everybody has, nobody shoots. */
+  ready: boolean[];
   /** Whose turn it is, and who began */
   turn: number;
   first: number;
@@ -36,33 +39,14 @@ export interface State {
   last: LastShot | null;
 }
 
-export type Action = Shot;
-
-/** Each side's own places, with the middle of the arena above it: 將 騎 象 車 卒 */
-const LINE_UP: readonly Spot[] = [
-  [0, 800],
-  [-290, 690],
-  [0, 350],
-  [290, 690],
-  [-470, 500],
-];
-
-/** Turned around the middle by one seat, for so many players */
-const TURNS: Record<number, [cos: number, sin: number]> = {
-  2: [-1, 0],
-  3: [-0.5, Math.sqrt(3) / 2],
-};
-
-export function lineUp(playerCount: number): Spot[] {
-  const [cos, sin] = TURNS[playerCount];
-  const spots: Spot[] = [];
-  let own = LINE_UP.map(([x, y]): Spot => [x, y]);
-  for (let player = 0; player < playerCount; player++) {
-    spots.push(...own.map(([x, y]): Spot => [Math.round(x) + 0, Math.round(y) + 0]));
-    own = own.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
-  }
-  return spots;
+/** Before the game: where the own pieces go, seen with the own part of the arena at the bottom */
+export interface LineUp {
+  places: Spot[];
 }
+export type Action = Shot | LineUp;
+export const isLiningUp = (action: Action): action is LineUp => 'places' in action;
+
+export const isPreparing = ({ ready }: State) => ready.includes(false);
 
 export const playerCountOf = ({ spots }: State) => spots.length / SIZE;
 export const countPieces = ({ spots }: State, player: number) =>
@@ -78,18 +62,32 @@ export const radiusIn = (round: number) =>
 
 export function isAllowed(state: State, player: number, action: unknown): action is Action {
   if (typeof action !== 'object' || action === null) return false;
+  if (isPreparing(state)) {
+    const { places, ...rest } = action as LineUp;
+    return (
+      state.ready[player] === false &&
+      Object.keys(rest).length === 0 &&
+      isLineUp(places, playerCountOf(state), ARENA)
+    );
+  }
   const { piece, dx, dy, ...rest } = action as Shot;
   if (Object.keys(rest).length > 0) return false;
   if (![piece, dx, dy].every(Number.isInteger)) return false;
   const length = dx * dx + dy * dy;
   return (
     player === state.turn &&
-    engine.result(state) === null &&
+    result(state) === null &&
     !!state.spots[piece] &&
     ownerOf(piece) === player &&
     length >= LEAST_PULL * LEAST_PULL &&
     length <= FULL_PULL * FULL_PULL
   );
+}
+
+/** Puts the pieces of one side somewhere, in a new list */
+function withPlaces(spots: State['spots'], player: number, places: readonly Spot[]) {
+  const turned = turnToSeat(places, player, spots.length / SIZE);
+  return spots.map((spot, piece) => (ownerOf(piece) === player ? turned[kindOf(piece)] : spot));
 }
 
 /** Eight ways, strong and soft: enough for whoever only needs some shot */
@@ -108,7 +106,14 @@ const SAMPLES: Spot[] = [FULL_PULL, 110].flatMap(length => {
 });
 
 function apply(state: State, player: number, action: Action): State {
-  if (!isAllowed(state, player, action)) throw new Error('This shot is not allowed');
+  if (!isAllowed(state, player, action)) throw new Error('This is not allowed');
+  if (isLiningUp(action)) {
+    return {
+      ...state,
+      spots: withPlaces(state.spots, player, action.places),
+      ready: state.ready.map((isReady, side) => isReady || side === player),
+    };
+  }
   const { piece, dx, dy } = action;
   const ground = { radius: state.radius, isFenced: isFenced(state) };
   const { spots } = simulate(state.spots, action, ground);
@@ -152,8 +157,10 @@ function result(state: State): GameResult | null {
 export const engine: GameEngine<State, Action> = {
   start(playerCount, random) {
     const first = Math.floor(random() * playerCount);
+    const players = Array.from({ length: playerCount }, (_, player) => player);
     return {
-      spots: lineUp(playerCount),
+      spots: players.flatMap(player => turnToSeat(LINE_UPS[0], player, playerCount)),
+      ready: players.map(() => false),
       turn: first,
       first,
       round: 1,
@@ -162,18 +169,36 @@ export const engine: GameEngine<State, Action> = {
       last: null,
     };
   },
-  playersToAct: state => (result(state) ? [] : [state.turn]),
-  legalActions: (state, player) =>
-    result(state) || player !== state.turn
-      ? []
-      : UNITS.flatMap((_, kind) => {
-          const piece = player * SIZE + kind;
-          return state.spots[piece] ? SAMPLES.map(([dx, dy]) => ({ piece, dx, dy })) : [];
-        }),
+  playersToAct(state) {
+    if (isPreparing(state)) return state.ready.flatMap((is, player) => (is ? [] : [player]));
+    return result(state) ? [] : [state.turn];
+  },
+  legalActions(state, player) {
+    if (isPreparing(state)) {
+      if (state.ready[player] !== false) return [];
+      return LINE_UPS.map(places => ({ places: places.map(([x, y]): Spot => [x, y]) }));
+    }
+    if (result(state) || player !== state.turn) return [];
+    return UNITS.flatMap((_, kind) => {
+      const piece = player * SIZE + kind;
+      return state.spots[piece] ? SAMPLES.map(([dx, dy]) => ({ piece, dx, dy })) : [];
+    });
+  },
   isAllowed,
   apply,
   result,
   isOut: (state, player) => countPieces(state, player) === 0,
-  viewFor: state => state,
+  // How the others stand is shown once everybody is ready, so that nobody gains by being last
+  viewFor: (state, viewer) =>
+    !isPreparing(state)
+      ? state
+      : {
+          ...state,
+          spots: state.ready.reduce(
+            (spots, _, player) =>
+              player === viewer ? spots : withPlaces(spots, player, LINE_UPS[0]),
+            state.spots
+          ),
+        },
   revealed: () => false,
 };

@@ -2,8 +2,12 @@
  * Where the arena stands on the screen, and which way round
  */
 
+import { Platform, ViewStyle } from 'react-native';
 import { ARENA } from './engine';
 import type { Spot } from './physics';
+
+/** In a browser a pull would otherwise scroll or reload the page */
+export const NO_SCROLLING = Platform.OS === 'web' ? ({ touchAction: 'none' } as ViewStyle) : null;
 
 /** Thickness of the edge around the sand, in units */
 export const EDGE = 46;

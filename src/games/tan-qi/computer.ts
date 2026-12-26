@@ -4,8 +4,18 @@
  */
 
 import type { Level, ThinkingOptions } from '../types';
-import { ARENA, Action, State, countPieces, isAllowed, isFenced, playerCountOf } from './engine';
-import { FULL_PULL, Spot, simulate } from './physics';
+import {
+  ARENA,
+  Action,
+  State,
+  countPieces,
+  engine,
+  isAllowed,
+  isFenced,
+  isPreparing,
+  playerCountOf,
+} from './engine';
+import { FULL_PULL, Shot, Spot, simulate } from './physics';
 import { CATAPULT, SIZE, UNITS, kindOf, ownerOf, unitOf } from './units';
 
 interface Skill {
@@ -17,8 +27,8 @@ interface Skill {
   retries: number;
 }
 const SKILLS: Record<Level, Skill> = {
-  easy: { tries: 5, shake: 0.13, retries: 0 },
-  normal: { tries: 26, shake: 0.055, retries: 0 },
+  easy: { tries: 4, shake: 0.2, retries: 0 },
+  normal: { tries: 20, shake: 0.08, retries: 0 },
   hard: { tries: 400, shake: 0.014, retries: 8 },
 };
 const RETRY_SHOTS = 4;
@@ -32,21 +42,21 @@ const FLIGHT_LENGTH = 1500;
 const shake = (random: () => number) => (random() + random() + random() - 1.5) * 1.4;
 
 /** A shot in whole numbers, as strong as allowed at most */
-function toAction(piece: number, dx: number, dy: number): Action {
+function toAction(piece: number, dx: number, dy: number): Shot {
   const length = Math.sqrt(dx * dx + dy * dy);
   const part = Math.min(1, (FULL_PULL - 1) / length);
   return { piece, dx: Math.round(dx * part) + 0, dy: Math.round(dy * part) + 0 };
 }
 
-function shaken({ piece, dx, dy }: Action, amount: number, random: () => number): Action {
+function shaken({ piece, dx, dy }: Shot, amount: number, random: () => number): Shot {
   const turn = shake(random) * amount;
   const strength = 1 + shake(random) * amount;
   return toAction(piece, (dx - dy * turn) * strength, (dy + dx * turn) * strength);
 }
 
 /** Shots worth a thought: at every rival from several sides, and back towards the middle */
-function findShots(state: State, player: number): Action[] {
-  const shots: Action[] = [];
+function findShots(state: State, player: number): Shot[] {
+  const shots: Shot[] = [];
   UNITS.forEach((unit, kind) => {
     const piece = player * SIZE + kind;
     const spot = state.spots[piece];
@@ -130,9 +140,13 @@ export function chooseAction(
   level: Level,
   { random, isPastDeadline }: ThinkingOptions
 ): Action {
+  if (isPreparing(view)) {
+    const offers = engine.legalActions(view, player);
+    return offers[Math.floor(random() * offers.length)];
+  }
   const { tries, shake: amount, retries } = SKILLS[level];
   const ground = { radius: view.radius, isFenced: isFenced(view) };
-  const valueOf = (shot: Action) => judge(view, player, simulate(view.spots, shot, ground).spots);
+  const valueOf = (shot: Shot) => judge(view, player, simulate(view.spots, shot, ground).spots);
 
   const shots = findShots(view, player);
   for (let i = shots.length - 1; i > 0; i--) {
@@ -140,7 +154,7 @@ export function chooseAction(
     [shots[i], shots[j]] = [shots[j], shots[i]];
   }
 
-  let tried: { shot: Action; value: number }[] = [];
+  let tried: { shot: Shot; value: number }[] = [];
   for (const shot of shots.slice(0, tries)) {
     if (tried.length > 0 && isPastDeadline()) break;
     tried.push({ shot, value: valueOf(shot) });
