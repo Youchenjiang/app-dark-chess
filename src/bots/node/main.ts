@@ -16,6 +16,11 @@ import { RoomSeat } from './room';
 
 const LEVELS: Level[] = ['easy', 'normal', 'hard'];
 const print = (text: string) => process.stdout.write(`${text}\n`);
+const BOARDS = OPEN_GAMES.flatMap(({ name, boards }) =>
+  boards
+    ? [`      --board    ${name}的棋盤：${boards.map(b => `${b.id}（${b.name}）`).join('、')}`]
+    : []
+).join('\n');
 const HELP = `用法：
   node tricrown.mjs
       開 MCP 伺服器，讓 AI 來下棋
@@ -23,12 +28,13 @@ const HELP = `用法：
       例如 node tricrown.mjs match --game three-reversi --games 30 -- python3 me.py
       --game     ${OPEN_GAMES.map(({ id }) => id).join('、')}（不填是第一個）
       --players  2 或 3
+${BOARDS}
       --level    easy、normal、hard（不填就三種都打）
       --games    每種程度打幾局（不填是 30）
       --limit    每步最多幾秒（不填是 10）
   node tricrown.mjs join 房號 -- 你的程式
       加入手機開的房間，讓你的程式跟手機上的人下棋，下哪一種由手機決定
-  node tricrown.mjs guide [--game …] [--players …]
+  node tricrown.mjs guide [--game …] [--players …] [--board …]
       印出規則和資料格式`;
 
 function serve(): void {
@@ -52,7 +58,7 @@ function readOptions(words: string[]): Record<string, string> {
 }
 
 function readTable(options: Record<string, string>) {
-  const game = findOpenGame(options.game ?? OPEN_GAMES[0].id);
+  const game = findOpenGame(options.game ?? OPEN_GAMES[0].id, options.board);
   const players = Number(options.players ?? game?.playerCounts[0]);
   if (!game?.playerCounts.includes(players)) throw new Error(HELP);
   return { game, players };

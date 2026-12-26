@@ -28,6 +28,13 @@ const gameList = OPEN_GAMES.map(
   ({ id, name, playerCounts }) => `${id}（${name}，${playerCounts.join(' 或 ')} 人）`
 ).join('、');
 const GAME = { type: 'string', enum: OPEN_GAMES.map(({ id }) => id), description: gameList };
+const BOARD = {
+  type: 'string',
+  description: `用哪種棋盤，只有這些棋能選，不填就用第一種：${OPEN_GAMES.flatMap(
+    ({ name, boards }) =>
+      boards ? [`${name} ${boards.map(board => `${board.id}（${board.name}）`).join('、')}`] : []
+  ).join('；')}`,
+};
 const PLAYERS = { type: 'integer', enum: [2, 3], description: '幾個人玩，不填就用最常見的' };
 const TABLE = { type: 'integer', description: '第幾桌，不填就是最新開的那一桌' };
 
@@ -40,6 +47,7 @@ export const TOOLS = [
       properties: {
         game: GAME,
         players: PLAYERS,
+        board: BOARD,
         level: {
           type: 'string',
           enum: LEVELS,
@@ -105,7 +113,7 @@ export const TOOLS = [
     description: '看一種棋的規則。',
     inputSchema: {
       type: 'object',
-      properties: { game: GAME, players: PLAYERS },
+      properties: { game: GAME, players: PLAYERS, board: BOARD },
       required: ['game'],
     },
   },
@@ -279,9 +287,14 @@ export class McpServer {
 function readGame(args: Record<string, any>) {
   const game = findOpenGame(args.game);
   if (!game) throw new Foul(`沒有這種棋，可以選：${gameList}`);
+  const onBoard = findOpenGame(args.game, args.board);
+  if (!onBoard) {
+    const ids = game.boards?.map(({ id }) => id).join('、');
+    throw new Foul(ids ? `${game.name}的 board 只能是 ${ids}` : `${game.name}只有一種棋盤`);
+  }
   const { players = game.playerCounts[0] } = args;
   if (!game.playerCounts.includes(players)) {
     throw new Foul(`${game.name}只能 ${game.playerCounts.join(' 或 ')} 人玩`);
   }
-  return { game, players };
+  return { game: onBoard, players };
 }

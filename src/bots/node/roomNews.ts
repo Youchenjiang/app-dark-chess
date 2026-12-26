@@ -78,9 +78,11 @@ function readPlugIn(text: string, game: OpenGame): Omit<Course, 'step'> | null {
     engine: { playersToAct: game.playersToAct },
   };
   const play = textToPlay(plugIn as unknown as AnyGame, text, 0);
+  // The phone that opened the room chose the board
+  const board = play && game.boardOf && game.onBoard?.(game.boardOf(play.state));
   return (
     play && {
-      game,
+      game: board ? inRoom(board) : game,
       positions: [...play.steps.map(({ before }) => before), play.state],
       actions: play.steps.map(({ player, action }) => ({ player, action })),
       players: play.seats.length,

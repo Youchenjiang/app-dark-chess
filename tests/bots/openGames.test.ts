@@ -12,10 +12,17 @@ import threeCheckers from '../../src/games/three-checkers';
 import threeLuzhanqi from '../../src/games/three-luzhanqi';
 import threeReversi from '../../src/games/three-reversi';
 import threeXiangqi from '../../src/games/three-xiangqi';
+import type { GameDefinition } from '../../src/games/types';
 import { createRandom } from '../games/checkGame';
 
 const TABLES = OPEN_GAMES.flatMap(game =>
-  game.playerCounts.map((players): [string, number, OpenGame] => [game.id, players, game])
+  (game.boards ?? [null]).flatMap(board =>
+    game.playerCounts.map((players): [string, number, OpenGame] => [
+      board ? `${game.id} ${board.id}` : game.id,
+      players,
+      board ? game.onBoard!(board.id)! : game,
+    ])
+  )
 );
 
 /** Play random moves, looking at every turn on the way */
@@ -250,6 +257,15 @@ it('should use the colours that the boards use', () => {
     const game = findOpenGame(definition.id)!;
     expect(game.name).toBe(definition.name);
     expect(game.playerCounts).toEqual(definition.playerCounts);
+    const { variants = [], variantOf } = definition as GameDefinition<any, any>;
+    expect(game.boards ?? []).toEqual(
+      variants.map(({ id, name, note }) => ({ id, name: `${name} ${note}` }))
+    );
+    for (const { id } of variants) {
+      const own = game.onBoard!(id)!.start(3, createRandom(1));
+      expect(own).toEqual(definition.engine.start(3, createRandom(1), id));
+      expect(game.boardOf!(own)).toBe(variantOf!(own));
+    }
     for (const players of definition.playerCounts) {
       const state = definition.engine.start(players, createRandom(1)) as never;
       game

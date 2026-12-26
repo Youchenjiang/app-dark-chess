@@ -84,6 +84,22 @@ describe('MCP server', () => {
     expect((await call('look', { table: 22 })).isError).toBe(false);
   });
 
+  it('should offer the boards of a game that has several', async () => {
+    const { call } = connect();
+    const cellsOn = async (args: object) => {
+      await call('new_game', { game: 'three-checkers', ...args });
+      return JSON.parse((await call('look', { json: true })).text).cells.length;
+    };
+    expect(await cellsOn({})).toBe(73);
+    expect(await cellsOn({ board: 'large' })).toBe(181);
+    expect((await call('new_game', { game: 'three-checkers', board: 'huge' })).text).toContain(
+      'six'
+    );
+    expect((await call('new_game', { game: 'da-ma', board: 'six' })).isError).toBe(true);
+    const { text } = await call('rules', { game: 'three-checkers', board: 'six' });
+    expect(text).toContain('每人 6 顆');
+  });
+
   it('should play a whole game', async () => {
     const { call } = connect();
     let { text } = await call('new_game', { game: 'three-reversi', level: 'easy', seat: 1 });

@@ -19,6 +19,14 @@ export interface OpenGame<S = any, A = any> {
   playerCounts: number[];
   /** Of the positions, which phones send as they are; the `version` of the game in the app */
   stateVersion: number;
+
+  /** Boards to choose from, the usual one first. A game goes on one of them. */
+  boards?: { id: string; name: string }[];
+  /** The one a position belongs to */
+  boardOf?(state: S): string;
+  /** The same game on another one; undefined when there is none with this id */
+  onBoard?(id: string): OpenGame<S, A> | undefined;
+
   /** Whether trying a move out on a view tells what would happen */
   canLookAhead: boolean;
   /** A game that goes on for longer than this many moves is a draw */

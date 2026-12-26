@@ -17,5 +17,8 @@ export const OPEN_GAMES: OpenGame[] = [
   daMa,
 ];
 
-export const findOpenGame = (id: string): OpenGame | undefined =>
-  OPEN_GAMES.find(game => game.id === id);
+/** Without a board it is on the usual one */
+export function findOpenGame(id: string, board?: string): OpenGame | undefined {
+  const game = OPEN_GAMES.find(known => known.id === id);
+  return board === undefined ? game : game?.onBoard?.(board);
+}
