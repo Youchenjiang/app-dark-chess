@@ -79,7 +79,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
   const isApart = apart?.play.id === play.id;
-  const room = useRoom({ isApart, isEnded, onHome });
+  const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
   // Other phones go on without whoever is out here

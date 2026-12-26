@@ -79,7 +79,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
-  const room = useRoom({ isApart, isEnded, onHome });
+  const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
   // Other phones go on without whoever is out here
