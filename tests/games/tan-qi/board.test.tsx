@@ -156,6 +156,7 @@ describe('How an action is told', () => {
   const alone = (places: Record<number, Spot>): State => ({
     ...ready,
     round: 2,
+    count: 3,
     spots: ready.spots.map((_, piece) => places[piece] ?? null),
   });
   const tell = (places: Record<number, Spot>, shot: Shot) =>

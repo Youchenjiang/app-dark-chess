@@ -11,6 +11,11 @@ import { GENERAL, SIZE, UNITS, kindOf, ownerOf } from './units';
 export const ARENA = 1000;
 /** Shorter pulls are taken back */
 export const LEAST_PULL = 14;
+/**
+ * Nothing can fall off during the first shots of a game. With three that is one each; with two,
+ * whoever begins shoots twice, because the first one to push somebody off is ahead.
+ */
+export const FENCED_SHOTS = 3;
 /** From this round on the sand crumbles away at the edge */
 export const FIRST_SMALLER_ROUND = 9;
 const SMALLER_EACH_ROUND = 60;
@@ -51,7 +56,7 @@ export const isPreparing = ({ ready }: State) => ready.includes(false);
 export const playerCountOf = ({ spots }: State) => spots.length / SIZE;
 export const countPieces = ({ spots }: State, player: number) =>
   spots.filter((spot, piece) => spot && ownerOf(piece) === player).length;
-export const isFenced = ({ round }: State) => round === 1;
+export const isFenced = ({ count }: State) => count < FENCED_SHOTS;
 
 /** How large the sand is in a round */
 export const radiusIn = (round: number) =>

@@ -1,5 +1,5 @@
 /**
- * Arena - The round field of sand, with a fence in the first round
+ * Arena - The round field of sand, with a fence around it at first
  */
 
 import React from 'react';

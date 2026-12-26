@@ -111,7 +111,7 @@ function danger([x, y]: Spot, radius: number): number {
 function judge(state: State, player: number, spots: (Spot | null)[]): number {
   const players = playerCountOf(state);
   const counts = Array.from({ length: players }, (_, side) => countPieces(state, side));
-  // In the first round the edge is no danger yet, but it soon will be
+  // Behind the fence the edge is no danger yet, but it soon will be
   const radius = Math.min(state.radius, ARENA);
   let score = 0;
   let own = 0;

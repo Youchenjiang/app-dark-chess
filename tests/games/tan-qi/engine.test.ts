@@ -152,6 +152,18 @@ describe('Turns', () => {
     expect(state.spots).not.toContain(null);
   });
 
+  it('should keep the fence for a second shot of whoever begins when there are two', () => {
+    let state = [0, 1].reduce(
+      (now, player) => engine.apply(now, player, place()),
+      engine.start(2, () => 0)
+    );
+    [0, 1, 0].forEach(player => {
+      expect(isFenced(state)).toBe(true);
+      state = engine.apply(state, player, shoot(player * 5 + RIDER, 0, 200));
+    });
+    expect(isFenced(state)).toBe(false);
+  });
+
   it('should give 將 another shot when it pushed somebody off and is still there', () => {
     const state = position({ [GENERAL]: [0, 0], 5: [800, 0], 6: [0, -800], 10: [-500, 0] });
     const next = engine.apply(state, 0, shoot(GENERAL, 200, 0));

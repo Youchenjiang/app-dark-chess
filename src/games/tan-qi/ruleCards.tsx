@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../../ui/theme';
 import type { GameRules, PictureProps, RuleCard, SideColor } from '../types';
-import { FIRST_SMALLER_ROUND, LAST_ROUND } from './engine';
+import { FENCED_SHOTS, FIRST_SMALLER_ROUND, LAST_ROUND } from './engine';
 import { Piece } from './Piece';
 import { sidesOf } from './sides';
 import { UNITS } from './units';
@@ -166,7 +166,7 @@ const DETAILS = [
   '開局先在自己那區排棋子',
   '大家都排好才看得到別人的',
   '拉得越遠，彈得越用力',
-  '第一輪有圍欄，誰都掉不出去',
+  `前 ${FENCED_SHOTS} 次出手有圍欄，不會掉`,
   '自己的棋子掉下去也算',
   '將自己也掉下去就不能再彈',
   `第 ${FIRST_SMALLER_ROUND} 輪起，沙場越來越小`,

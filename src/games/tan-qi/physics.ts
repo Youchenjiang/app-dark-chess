@@ -19,7 +19,7 @@ export interface Shot {
 
 export interface Ground {
   radius: number;
-  /** In the first round nothing can fall off */
+  /** For the first few shots nothing can fall off */
   isFenced: boolean;
 }
 
