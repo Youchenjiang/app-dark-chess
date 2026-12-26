@@ -25,6 +25,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TableScreen } from './src/screens/TableScreen';
 import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
+import { SideMarksContext } from './src/ui/sideMarks';
 import { DARK_CHESS } from './src/ui/games';
 import { COLORS } from './src/ui/theme';
 
@@ -35,6 +36,7 @@ const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: '
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
+  const marksSides = useGameStore(state => state.marksSides);
   const [isReady, setIsReady] = useState(false);
   const restoreGames = useBoardGames(state => state.restore);
   const setLastGame = useBoardGames(state => state.setLastGame);
@@ -100,47 +102,49 @@ export default function App() {
   }, [screen]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
-      {!isReady ? null : screen === 'game' ? (
-        game ? (
-          <PlayScreen game={game} onHome={goHome} />
+    <SideMarksContext.Provider value={marksSides}>
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="dark" />
+        {!isReady ? null : screen === 'game' ? (
+          game ? (
+            <PlayScreen game={game} onHome={goHome} />
+          ) : (
+            <GameScreen onHome={goHome} />
+          )
+        ) : screen === 'table' ? (
+          game ? (
+            <PlayTableScreen game={game} onHome={goHome} onPlay={() => play(gameId)} />
+          ) : (
+            <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
+          )
+        ) : screen === 'waiting' ? (
+          <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
+        ) : screen === 'join' ? (
+          <JoinScreen onBack={() => leaveRoom('home')} />
+        ) : screen === 'past-games' ? (
+          <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
+        ) : screen === 'replay' && replayed ? (
+          'gameId' in replayed ? (
+            replayedGame && <PlayReplay game={replayedGame} play={replayed} {...replay} />
+          ) : (
+            <Replay game={replayed} {...replay} />
+          )
+        ) : screen === 'settings' ? (
+          <SettingsScreen onHome={goHome} />
         ) : (
-          <GameScreen onHome={goHome} />
-        )
-      ) : screen === 'table' ? (
-        game ? (
-          <PlayTableScreen game={game} onHome={goHome} onPlay={() => play(gameId)} />
-        ) : (
-          <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
-        )
-      ) : screen === 'waiting' ? (
-        <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
-      ) : screen === 'join' ? (
-        <JoinScreen onBack={() => leaveRoom('home')} />
-      ) : screen === 'past-games' ? (
-        <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
-      ) : screen === 'replay' && replayed ? (
-        'gameId' in replayed ? (
-          replayedGame && <PlayReplay game={replayedGame} play={replayed} {...replay} />
-        ) : (
-          <Replay game={replayed} {...replay} />
-        )
-      ) : screen === 'settings' ? (
-        <SettingsScreen onHome={goHome} />
-      ) : (
-        <HomeScreen
-          onContinue={play}
-          onOpen={id => {
-            setGameId(id);
-            setScreen('table');
-          }}
-          onJoin={() => setScreen('join')}
-          onPastGames={() => setScreen('past-games')}
-          onSettings={() => setScreen('settings')}
-        />
-      )}
-    </SafeAreaView>
+          <HomeScreen
+            onContinue={play}
+            onOpen={id => {
+              setGameId(id);
+              setScreen('table');
+            }}
+            onJoin={() => setScreen('join')}
+            onPastGames={() => setScreen('past-games')}
+            onSettings={() => setScreen('settings')}
+          />
+        )}
+      </SafeAreaView>
+    </SideMarksContext.Provider>
   );
 }
 

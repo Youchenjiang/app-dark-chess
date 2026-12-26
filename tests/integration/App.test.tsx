@@ -73,6 +73,7 @@ beforeEach(() => {
     matchCheat: null,
     sounds: true,
     vibrates: true,
+    marksSides: false,
     pace: 'normal',
     introducedModeIds: ['three-kingdoms', 'classic'],
     match: null,
@@ -600,6 +601,27 @@ describe('Settings', () => {
     news.forEach(line => expect(screen.getByText(line)).toBeTruthy());
     fireEvent.press(screen.getByText('知道了'));
     expect(screen.queryByText(`${version} 更新`)).toBeNull();
+  });
+
+  it('should put marks on the pieces only when asked to, on the sample and in the menu', async () => {
+    render(<App />);
+    await act(async () => {});
+    const painted = () =>
+      screen.root.findAll(
+        (node: any) =>
+          typeof node.type === 'string' && StyleSheet.flatten(node.props.style)?.borderRadius === 1
+      ).length;
+    expect(painted()).toBe(0);
+    fireEvent.press(screen.getByLabelText('設定'));
+    expect(painted()).toBe(0);
+    const marks = within(screen.getByLabelText('棋子記號'));
+    fireEvent.press(marks.getByText('開'));
+    expect(painted()).toBe(1);
+    fireEvent.press(screen.getByText('完成'));
+    expect(painted()).toBe(1); // The square on the green stone of 黑白棋
+    fireEvent.press(screen.getByLabelText('設定'));
+    fireEvent.press(within(screen.getByLabelText('棋子記號')).getByText('關'));
+    expect(painted()).toBe(0);
   });
 
   it('should turn sound and vibration off, and set how long computers wait', async () => {

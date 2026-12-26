@@ -49,6 +49,16 @@ export const WIDE_SCREEN = 900;
 /** Widest the layout grows on tablets */
 export const MAX_CONTENT_WIDTH = 620;
 
+/**
+ * Pieces that are painted all over and have no word on them. The sides are as far apart in
+ * brightness as in colour, so they stay apart for most people who see colours differently.
+ */
+export const PIECE_PAINT: Record<FactionColor, { face: string; rim: string }> = {
+  green: { face: '#63B97C', rim: '#2F6B44' },
+  red: { face: '#C2352A', rim: '#7E1A13' },
+  black: { face: '#2E2A27', rim: '#0F0D0C' },
+};
+
 /** Ink for each faction. Always shown together with the faction's name, never colour alone. */
 export const FACTION_INK: Record<FactionColor, string> = {
   green: '#1F7A3A',

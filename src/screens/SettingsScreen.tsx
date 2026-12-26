@@ -3,17 +3,21 @@
  */
 
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { version } from '../../version.json';
 import { Button } from '../components/Button';
 import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
 import { NewsDialog } from '../components/NewsDialog';
+import { Stone } from '../games/three-reversi/Stone';
 import { useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
+const SIDES = ['green', 'red', 'black'] as const;
+
 export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const { sounds, setSounds, vibrates, setVibrates, pace, setPace } = useGameStore();
+  const { marksSides, setMarksSides } = useGameStore();
   const [showNews, setShowNews] = useState(false);
 
   return (
@@ -50,6 +54,21 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
           { value: 'fast', label: '快' },
         ]}
       />
+      <ChoiceRow
+        label="棋子記號"
+        value={marksSides ? 'on' : 'off'}
+        onChange={value => setMarksSides(value === 'on')}
+        choices={SWITCH}
+      />
+      <View
+        accessible
+        accessibilityLabel="給不容易分辨顏色的人：每一方的棋子多一個記號"
+        style={styles.sample}
+      >
+        {SIDES.map(color => (
+          <Stone key={color} color={color} size={34} />
+        ))}
+      </View>
       <Button kind="primary" label="完成" onPress={onHome} style={styles.back} />
       <Pressable
         accessibilityRole="button"
@@ -83,6 +102,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: COLORS.text,
   },
+  /** Under the switch, in line with it */
+  sample: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginLeft: 84 },
   back: { marginTop: 10 },
   version: { alignSelf: 'center', padding: 12, borderRadius: 12 },
   pressed: { backgroundColor: COLORS.pressed },

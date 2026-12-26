@@ -145,6 +145,9 @@ interface GameState {
   setSounds: (sounds: boolean) => void;
   vibrates: boolean;
   setVibrates: (vibrates: boolean) => void;
+  /** Marks on the pieces, for people who cannot tell the colours apart */
+  marksSides: boolean;
+  setMarksSides: (marksSides: boolean) => void;
   pace: Pace;
   setPace: (pace: Pace) => void;
   /** Modes whose short introduction has been shown */
@@ -262,7 +265,7 @@ function remember(key: string, value: string | null): void {
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
     const { others, teamsUp, cheats, cheat } = get();
-    const { sounds, vibrates, pace, introducedModeIds } = get();
+    const { sounds, vibrates, marksSides, pace, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
@@ -272,6 +275,7 @@ export const useGameStore = create<GameState>((set, get) => {
         cheat,
         sounds,
         vibrates,
+        marksSides,
         pace,
         introducedModeIds,
       })
@@ -422,6 +426,7 @@ export const useGameStore = create<GameState>((set, get) => {
     cheat: NO_CHEAT,
     sounds: true,
     vibrates: true,
+    marksSides: false,
     pace: 'normal',
     introducedModeIds: [],
     records: {},
@@ -472,6 +477,10 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ pace });
       saveSettings();
     },
+    setMarksSides: marksSides => {
+      set({ marksSides });
+      saveSettings();
+    },
     setVibrates: vibrates => {
       set({ vibrates });
       saveSettings();
@@ -495,6 +504,7 @@ export const useGameStore = create<GameState>((set, get) => {
             cheat: { ...NO_CHEAT, ...saved.cheat },
             sounds: saved.sounds !== false,
             vibrates: saved.vibrates !== false,
+            marksSides: saved.marksSides === true,
             pace: ['slow', 'normal', 'fast'].includes(saved.pace) ? saved.pace : 'normal',
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds

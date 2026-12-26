@@ -1,9 +1,11 @@
 /**
- * Horse - One wooden horse coin, or several on top of each other
+ * Horse - One horse coin, or several on top of each other. With the marks switched on, the green
+ * ones have eight corners.
  */
 
 import React from 'react';
 import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { useSideMarks } from '../../ui/sideMarks';
 import type { SideColor } from '../types';
 
 export const PICTURES: Record<SideColor, ImageSourcePropType> = {
@@ -11,10 +13,18 @@ export const PICTURES: Record<SideColor, ImageSourcePropType> = {
   green: require('./images/horse-green.png'),
   black: require('./images/horse-black.png'),
 };
+export const MARKED_GREEN: ImageSourcePropType = require('./images/horse-green-marked.png');
 
-export const Horse: React.FC<{ color: SideColor; size: number }> = ({ color, size }) => (
-  <Image source={PICTURES[color]} fadeDuration={0} style={{ width: size, height: size }} />
-);
+export const Horse: React.FC<{ color: SideColor; size: number }> = ({ color, size }) => {
+  const isMarked = useSideMarks() && color === 'green';
+  return (
+    <Image
+      source={isMarked ? MARKED_GREEN : PICTURES[color]}
+      fadeDuration={0}
+      style={{ width: size, height: size }}
+    />
+  );
+};
 
 /** How far each horse sticks out above the one below, as a share of its size */
 const STEP = 0.17;

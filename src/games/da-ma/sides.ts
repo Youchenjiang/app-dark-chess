@@ -1,5 +1,5 @@
 /**
- * What the players' sides look like. Shape and brightness differ too, not only the colour.
+ * What the players' sides look like. Brightness differs too, not only the colour.
  */
 
 import type { SideColor } from '../types';

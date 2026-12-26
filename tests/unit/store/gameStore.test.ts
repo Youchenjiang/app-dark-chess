@@ -35,6 +35,7 @@ const relaunch = () =>
     cheat: NO_CHEAT,
     sounds: true,
     vibrates: true,
+    marksSides: false,
     pace: 'normal',
     introducedModeIds: [],
     match: null,
@@ -255,6 +256,8 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   store().setOther(0, 'hard');
   store().setOther(1, 'empty');
   store().setVibrates(false);
+  expect(store().marksSides).toBe(false);
+  store().setMarksSides(true);
   store().markIntroduced('classic');
   store().newMatch();
   store().flipPiece(3);
@@ -265,6 +268,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   await store().restore();
   expect(store().others).toEqual(['hard', 'empty']);
   expect(store().vibrates).toBe(false);
+  expect(store().marksSides).toBe(true);
   expect(store().introducedModeIds).toEqual(['classic']);
   expect(store().seats).toEqual(['you', 'hard']);
   expect(store().match).toEqual(played);

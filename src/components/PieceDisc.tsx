@@ -1,11 +1,13 @@
 /**
- * PieceDisc - One round wooden piece, face up or face down
+ * PieceDisc - One round wooden piece, face up or face down. With the marks switched on, the green
+ * ones are painted.
  */
 
 import React from 'react';
 import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 import { FactionColor, Piece, PieceType } from '../core/types';
 import { getPieceGlyph } from '../core/glyphs';
+import { useSideMarks } from '../ui/sideMarks';
 import { COLORS, FACTION_INK } from '../ui/theme';
 
 const FACE = require('../../assets/game/piece-face.png');
@@ -31,7 +33,9 @@ export const PieceDisc: React.FC<PieceDiscProps> = ({
   faceUp = piece.isRevealed,
   isPeeked = false,
 }) => {
+  const isPainted = useSideMarks() && color === 'green';
   const ink = FACTION_INK[color];
+  const onFace = isPainted ? COLORS.accentText : ink;
   const round = { width: size, height: size, borderRadius: size / 2 };
   const inner = size * 0.8;
   const chip = { width: size * 0.58, height: size * 0.58, borderRadius: size * 0.29 };
@@ -70,14 +74,15 @@ export const PieceDisc: React.FC<PieceDiscProps> = ({
             borderColor: ink,
             borderWidth: hasPicture ? Math.max(1.5, size * 0.035) : 0,
           },
+          isPainted && { backgroundColor: ink, opacity: 1 },
         ]}
       />
       <Text
         allowFontScaling={false}
         style={[
           styles.glyph,
-          hasPicture && styles.carved,
-          { color: ink, fontSize: size * 0.54, lineHeight: size * 0.7, width: size },
+          hasPicture && !isPainted && styles.carved,
+          { color: onFace, fontSize: size * 0.54, lineHeight: size * 0.7, width: size },
         ]}
       >
         {getPieceGlyph(piece)}

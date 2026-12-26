@@ -1,14 +1,15 @@
 /**
- * Marble - One piece. The sides differ in pattern as well as colour: red is plain, green has a
- * stripe and black a dot.
+ * Marble - One piece. With the marks switched on, green has a stripe and black a dot.
  */
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FACTION_INK } from '../../ui/theme';
+import { useSideMarks } from '../../ui/sideMarks';
+import { PIECE_PAINT } from '../../ui/theme';
 import type { SideColor } from '../types';
 
 export const Marble: React.FC<{ color: SideColor; size: number }> = ({ color, size }) => {
+  const isMarked = useSideMarks();
   const oval = (width: number, height: number) => ({
     width: width * size,
     height: height * size,
@@ -20,11 +21,13 @@ export const Marble: React.FC<{ color: SideColor; size: number }> = ({ color, si
       style={[
         styles.marble,
         oval(1, 1),
-        { backgroundColor: FACTION_INK[color], borderWidth: Math.max(1, size * 0.05) },
+        { backgroundColor: PIECE_PAINT[color].face, borderWidth: Math.max(1, size * 0.05) },
       ]}
     >
-      {color === 'green' && <View style={[styles.pattern, styles.slanted, oval(0.24, 0.78)]} />}
-      {color === 'black' && <View style={[styles.pattern, oval(0.28, 0.28)]} />}
+      {isMarked && color === 'green' && (
+        <View style={[styles.pattern, styles.slanted, oval(0.24, 0.78)]} />
+      )}
+      {isMarked && color === 'black' && <View style={[styles.pattern, oval(0.28, 0.28)]} />}
       <View style={[styles.shine, oval(0.26, 0.18), { left: size * 0.14, top: size * 0.12 }]} />
     </View>
   );
