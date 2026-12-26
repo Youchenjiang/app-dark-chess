@@ -176,7 +176,8 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
           piece === NOBODY ? null : (
             <MovingPiece
               key={piece}
-              spot={spots[node]}
+              spots={spots}
+              node={node}
               isPicked={node === selected && !isLookedAt}
               width={pieceWidth}
               height={pieceHeight}
@@ -304,7 +305,9 @@ const Patch: React.FC<PatchProps> = ({ testID, spot, geometry, style }) => {
 };
 
 interface MovingPieceProps {
-  spot: Spot;
+  /** All points; a new list means that the board itself has changed */
+  spots: Spot[];
+  node: number;
   isPicked: boolean;
   width: number;
   height: number;
@@ -312,24 +315,33 @@ interface MovingPieceProps {
 }
 
 /** Slides to its new point, growing or shrinking on the way */
-const MovingPiece: React.FC<MovingPieceProps> = ({ spot, isPicked, width, height, children }) => {
-  const { x, y, scale } = spot;
+const MovingPiece: React.FC<MovingPieceProps> = ({
+  spots,
+  node,
+  isPicked,
+  width,
+  height,
+  children,
+}) => {
+  const { x, y, scale } = spots[node];
   const place = useRef(new Animated.ValueXY({ x, y })).current;
   const size = useRef(new Animated.Value(scale)).current;
-  const drawn = useRef({ x, y, width });
+  const drawn = useRef({ spots, node });
   const [isMoving, setIsMoving] = useState(false);
 
   useEffect(() => {
     const from = drawn.current;
-    drawn.current = { x, y, width };
+    drawn.current = { spots, node };
     const toSize = scale * (isPicked ? 1.1 : 1);
-    if (from.width !== width) {
-      // The board was measured again: stay in place instead of sliding there
+    if (from.spots !== spots) {
+      // The board was measured again or turned: stay in place instead of sliding there
+      place.stopAnimation();
+      size.stopAnimation();
       place.setValue({ x, y });
       size.setValue(toSize);
       return;
     }
-    const hasMoved = from.x !== x || from.y !== y;
+    const hasMoved = from.node !== node;
     const duration = hasMoved ? SLIDE_MS : 120;
     const easing = Easing.inOut(Easing.quad);
     if (hasMoved) setIsMoving(true);
@@ -337,7 +349,7 @@ const MovingPiece: React.FC<MovingPieceProps> = ({ spot, isPicked, width, height
       Animated.timing(place, { toValue: { x, y }, duration, easing, useNativeDriver: true }),
       Animated.timing(size, { toValue: toSize, duration, easing, useNativeDriver: true }),
     ]).start(() => setIsMoving(false));
-  }, [isPicked, place, scale, size, width, x, y]);
+  }, [isPicked, node, place, scale, size, spots, x, y]);
 
   return (
     <Animated.View

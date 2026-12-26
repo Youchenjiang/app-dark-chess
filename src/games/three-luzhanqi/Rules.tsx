@@ -65,20 +65,20 @@ export const Rules: React.FC = () => {
           <Icon name="close" size={14} color={COLORS.capture} />
           <ArmyPiece side={1} kind="1" width={WIDTH} height={HEIGHT} />
         </View>
-        <Line>碰到誰都同歸於盡</Line>
+        <Line>碰到就同歸於盡</Line>
       </View>
       <View style={styles.row}>
         <View style={styles.picture}>
           <View style={styles.camp} />
         </View>
-        <Line>行營：進去不會被吃</Line>
+        <Line>行營：不會被吃</Line>
       </View>
       <View style={styles.row}>
         <View style={styles.picture}>
           <View style={styles.base} />
           <ArmyPiece side={1} kind={FLAG} width={WIDTH} height={HEIGHT} />
         </View>
-        <Line>大本營：進去不能再走</Line>
+        <Line>大本營：不能再走</Line>
       </View>
       <View style={styles.row}>
         <View style={styles.picture}>
@@ -86,7 +86,7 @@ export const Rules: React.FC = () => {
             <View style={styles.railLight} />
           </View>
         </View>
-        <Line>鐵路：直走不限步</Line>
+        <Line>鐵路：不限步</Line>
       </View>
 
       {showsMore ? (
