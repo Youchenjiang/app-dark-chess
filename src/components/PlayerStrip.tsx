@@ -1,6 +1,6 @@
 /**
  * PlayerStrip - Each player's side and pieces left. Only whoever plays now is filled in, and a
- * tap shows which pieces are gone.
+ * tap shows what it took and lost.
  */
 
 import React from 'react';
@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getCaptureLeader } from '../core/GameEngine';
 import { Match } from '../core/types';
 import { countPieces, factionName, getPlayerFaction, isCountNear } from '../ui/labels';
+import { Icon } from './IconButton';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
 interface PlayerStripProps {
@@ -40,6 +41,7 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames, on
             accessibilityLabel={[faction ? factionName(faction.color) : '未定', name, state]
               .filter(Boolean)
               .join('，')}
+            accessibilityHint="看吃了哪些棋"
             accessibilityState={{ selected: isTurn }}
             disabled={!faction}
             onPress={() => faction && onShow(faction.id)}
@@ -83,6 +85,10 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames, on
                   領先
                 </Text>
               )}
+              {faction && (
+                // There is more to see behind the card
+                <Icon name="next" size={14} color={isTurn ? '#FFFFFF' : COLORS.textMuted} />
+              )}
             </View>
           </Pressable>
         );
@@ -102,7 +108,7 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: COLORS.pressed },
   out: { opacity: 0.4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   side: { fontSize: 17, fontWeight: 'bold' },
   name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
   left: { fontSize: 14, color: COLORS.text },

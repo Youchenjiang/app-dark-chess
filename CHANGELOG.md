@@ -29,7 +29,7 @@ Installed and played on an Android phone. Sound and speed there are not confirme
   whose turn it is is filled in, one status line, one short countdown. The board is larger.
 - The menu holds only the mode, the last setup in one line, and the start button. Opponent, level,
   teaming and cheats moved to a setup page.
-- A side's card shows only its pieces left; pressing it lists which are gone. The row of captured
+- A side's card shows only its pieces left; pressing it lists what it took and lost. The row of captured
   pieces is gone, and who leads on captures shows only when they are about to be counted.
 - Marks say what they mean when they show up: the hint names what a rival piece can do, and a press
   on the countdown says what is counted.

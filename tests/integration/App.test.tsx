@@ -199,7 +199,7 @@ describe('Playing', () => {
     expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家二');
   });
 
-  it('should capture, and list the pieces of a side that are gone', async () => {
+  it('should capture, and list what each side took and lost', async () => {
     await openGame(
       midGame(GAME_MODES.classic, {
         0: piece('Rook', 'red'),
@@ -216,10 +216,17 @@ describe('Playing', () => {
     expect(useGameStore.getState().match?.capturedByFaction.red).toHaveLength(1);
 
     fireEvent.press(screen.getByLabelText('黑方，玩家二，剩 1 顆'));
-    expect(within(screen.getByTestId('gone')).getByText('卒')).toBeTruthy();
-    expect(within(screen.getByTestId('still-in')).getByText('將')).toBeTruthy();
+    expect(within(screen.getByTestId('lost')).getByText('卒')).toBeTruthy();
+    expect(within(screen.getByTestId('taken')).getByText('吃了 0')).toBeTruthy();
     fireEvent.press(screen.getByText('知道了'));
-    expect(screen.queryByTestId('gone')).toBeNull();
+    expect(screen.queryByTestId('lost')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('紅方，玩家一，剩 1 顆'));
+    const taken = within(screen.getByTestId('taken'));
+    expect(taken.getByText('吃了 1')).toBeTruthy();
+    // In the colour of the side it was taken from
+    expect(StyleSheet.flatten(taken.getByText('卒').props.style).color).toBe(FACTION_INK.black);
+    fireEvent.press(screen.getByText('知道了'));
   });
 
   it('should explain an illegal capture in plain words', async () => {

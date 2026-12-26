@@ -1,5 +1,5 @@
 /**
- * SidePiecesDialog - Which pieces of one side are gone, and which are still in the game
+ * SidePiecesDialog - What one side has captured, and what it has lost
  */
 
 import React from 'react';
@@ -11,9 +11,8 @@ import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { PieceDisc } from './PieceDisc';
 
-/** Strongest first, which also puts equal pieces next to each other */
+/** Strongest first within a side, which also puts equal pieces next to each other */
 const TYPE_ORDER: PieceType[] = ['King', 'Guard', 'Minister', 'Rook', 'Horse', 'Cannon', 'Pawn'];
-const rank = (piece: Piece) => TYPE_ORDER.indexOf(piece.type);
 
 interface SidePiecesDialogProps {
   match: Match;
@@ -27,11 +26,16 @@ export const SidePiecesDialog: React.FC<SidePiecesDialogProps> = ({
   onClose,
 }) => {
   const { color } = match.factions.find(f => f.id === factionId)!;
-  const isOfSide = (piece: Piece | null): piece is Piece => piece?.factionId === factionId;
+  const colorOf = (piece: Piece) => match.factions.find(f => f.id === piece.factionId)!.color;
+  const order = (piece: Piece) =>
+    match.factions.findIndex(f => f.id === piece.factionId) * 10 + TYPE_ORDER.indexOf(piece.type);
+  const lost = Object.values(match.capturedByFaction)
+    .flat()
+    .filter(piece => piece.factionId === factionId);
   const groups = [
-    { label: '被吃', pieces: Object.values(match.capturedByFaction).flat().filter(isOfSide) },
-    { label: '還在', pieces: match.board.filter(isOfSide) },
-  ].filter(({ pieces }) => pieces.length > 0);
+    { id: 'taken', label: '吃了', pieces: match.capturedByFaction[factionId] },
+    { id: 'lost', label: '被吃', pieces: lost },
+  ];
 
   return (
     <Dialog
@@ -39,16 +43,22 @@ export const SidePiecesDialog: React.FC<SidePiecesDialogProps> = ({
       onClose={onClose}
       footer={<Button kind="primary" label="知道了" onPress={onClose} />}
     >
-      {groups.map(({ label, pieces }) => (
-        <View key={label} testID={label === '被吃' ? 'gone' : 'still-in'} style={styles.group}>
+      {groups.map(({ id, label, pieces }) => (
+        <View key={id} testID={id} style={styles.group}>
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.label}>
             {`${label} ${pieces.length}`}
           </Text>
           <View style={styles.pieces}>
             {[...pieces]
-              .sort((a, b) => rank(a) - rank(b) || (a.glyph ?? '').localeCompare(b.glyph ?? ''))
+              .sort((a, b) => order(a) - order(b) || (a.glyph ?? '').localeCompare(b.glyph ?? ''))
               .map((piece, i) => (
-                <PieceDisc key={`${piece.id}-${i}`} piece={piece} color={color} size={38} faceUp />
+                <PieceDisc
+                  key={`${piece.id}-${i}`}
+                  piece={piece}
+                  color={colorOf(piece)}
+                  size={38}
+                  faceUp
+                />
               ))}
           </View>
         </View>
