@@ -150,9 +150,9 @@ describe('Opening a room', () => {
   it('should let the computer go on for someone who left', async () => {
     await comeIn();
     guest!.leave();
-    await see('對手離開了');
+    await waitFor(() => expect(screen.getAllByText('對手離開了')).toHaveLength(2));
     fireEvent.press(screen.getByText('讓電腦接手'));
-    expect(screen.queryByText('對手離開了')).toBeNull();
+    expect(screen.queryAllByText('對手離開了')).toHaveLength(0);
     expect(game().seats).toEqual(['human', 'computer']);
     flipHere();
     await see('電腦在想…');
@@ -215,7 +215,7 @@ describe('Going into a room', () => {
   it('should say when the connection is gone, and that the room is closed', async () => {
     await goIn();
     host!.close();
-    await see('對手離開了');
+    await waitFor(() => expect(screen.getAllByText('對手離開了')).toHaveLength(2));
     expect(screen.queryByText('讓電腦接手')).toBeNull();
     fireEvent.press(screen.getByText('選單'));
     await see('開始');

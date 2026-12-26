@@ -197,9 +197,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     : isOut
       ? '你出局了'
       : isHeldUp
-        ? online.isCut
-          ? '斷線了，正在連回'
-          : '對手斷線，等他回來'
+        ? online.isOver
+          ? '對手離開了'
+          : online.isCut
+            ? '斷線了，正在連回'
+            : '對手斷線，等對方回來'
         : isOthersTurn
           ? isComputerTurn
             ? '電腦在想…'
