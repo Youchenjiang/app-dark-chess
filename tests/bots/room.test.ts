@@ -135,6 +135,37 @@ it('should leave politely, and notice when the phone does', async () => {
   expect(await seat.wait()).toContain('手機把房間關了');
 });
 
+it('should join a phone with the app of before classic games could end in a draw', async () => {
+  const EDIT = JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 2', 'ROOM_VERSION = 1']);
+  const { host, wire, wirePort } = await openRoom({ SEED: '1', EDIT });
+  const call = connect(wirePort);
+  await host.tell({ do: 'playOn', isOn: true });
+  const { text } = await call('join_room', AT_HOME);
+  expect(text).toContain('能走的');
+  expect(text).not.toContain('連續 60 步');
+  // Also on the way back
+  wire.isBlocked = true;
+  wire.cut();
+  await until(() => host.last!.online.seats.includes('away'));
+  wire.isBlocked = false;
+  await until(() => !host.last!.online.seats.includes('away'));
+  expect(await playToTheEnd(call, host)).toContain('這一局結束');
+});
+
+it('should not bother a phone of today with an older greeting', async () => {
+  const { host, wirePort } = await openRoom();
+  expect((await connect(wirePort)('join_room', AT_HOME)).text).toContain('連續 60 步');
+  expect(host.last!.online).toMatchObject({ metOtherVersion: false });
+});
+
+it('should say so when the phone is newer than this program', async () => {
+  const EDIT = JSON.stringify(['src/net/room.ts', 'ROOM_VERSION = 2', 'ROOM_VERSION = 9']);
+  const { wirePort } = await openRoom({ EDIT });
+  const { text, isError } = await connect(wirePort)('join_room', AT_HOME);
+  expect(isError).toBe(true);
+  expect(text).toContain('版本不合');
+});
+
 it('should say why there is no way in', async () => {
   const port = await freePort();
   const call = connect(port);

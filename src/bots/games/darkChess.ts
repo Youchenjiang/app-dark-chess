@@ -51,7 +51,7 @@ const REASONS: Record<EndReason, string> = {
   elimination: '另外兩方都出局',
   stalemate: '對手沒棋可走',
   'most-captures': '太久沒吃子，吃最多的贏',
-  draw: '太久沒吃子，吃得一樣多',
+  draw: '太久沒吃子',
 };
 
 const HIDDEN: OpenPiece = { owner: null, color: null, kind: '?' };
@@ -69,6 +69,8 @@ const THREE_RULES = [
   '棋被吃光、或輪到時沒有任何事能做，就出局；留在場上的棋還是可以被吃。最後留下的贏。',
   '連續 60 步沒人吃子就結束（翻棋和走棋都算一步）：還在場上的人裡，吃最多的贏，一樣多和棋。countdown 是還剩幾步。',
 ];
+/** Phones with the app of before this rule play without it */
+export const QUIET_RULE = '連續 60 步沒人吃子就和棋（翻棋和走棋都算一步）。countdown 是還剩幾步。';
 const TWO_RULES = [
   '紅黑兩方，棋一開始全部蓋著。第一個翻到的顏色就是翻的人的。',
   '輪到你時做一件事：翻一顆蓋著的棋、走一步、或吃一顆翻開的敵棋。蓋著的棋不能走也不能被吃。',
@@ -78,6 +80,7 @@ const TWO_RULES = [
   '炮包吃子不看大小，但要在同一直線上，中間剛好隔一顆棋（蓋著的也算）。',
   '每方 16 顆：帥 1、仕相俥傌炮各 2、兵 5。',
   '吃光對手，或對手沒棋可走就贏。',
+  QUIET_RULE,
 ];
 
 export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<DarkState, Action> {
@@ -262,5 +265,4 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
 }
 
 export const threeKingdoms = createDarkChess(GAME_MODES.threeKingdoms, 2000);
-/** The rules have no end for two that only walk around */
-export const classic = createDarkChess(GAME_MODES.classic, 400);
+export const classic = createDarkChess(GAME_MODES.classic, 2000);

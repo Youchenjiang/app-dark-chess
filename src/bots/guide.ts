@@ -80,7 +80,7 @@ ${bullets([
   'moves：這一步所有能走的走法，每個都有 id 和 text（文字說明）。',
   'last：從我上一步之後，別人做了什麼。',
   'sides：每個玩家的 color、isOut（出局了沒）、score、pieces。',
-  'countdown：再幾步就要比分數，null 表示沒有這條規則。',
+  'countdown：再幾步就要結算（比分數或和棋，看規則），null 表示沒有這條規則。',
   'map：棋盤的樣子，map.cells[i] 說明第 i 格，整局不變。',
   ...game.fields,
 ])}

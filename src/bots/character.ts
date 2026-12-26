@@ -30,11 +30,13 @@ const TRAITS: Record<string, Trait[]> = {
   'three-checkers': ['rush', 'together'],
   'three-reversi': ['greed', 'care'],
   'three-luzhanqi': ['greed', 'chase'],
+  'three-xiangqi': ['greed', 'care', 'chase'],
 };
 export const traitsOf = (gameId: string): Trait[] => TRAITS[gameId] ?? ['greed', 'care'];
 
 const WORTH: Record<string, Record<string, number>> = {
   'three-kingdoms': { King: 9, Rook: 9, Cannon: 7, Horse: 6, Minister: 4, Guard: 4, Pawn: 3 },
+  'three-xiangqi': { Chariot: 9, Cannon: 5, Horse: 4, Elephant: 2, Guard: 2, Soldier: 1.5 },
   classic: { King: 12, Guard: 9, Minister: 6, Rook: 4, Horse: 3, Cannon: 6, Pawn: 2 },
 };
 const worthOf = (game: string, piece: OpenPiece | undefined) =>

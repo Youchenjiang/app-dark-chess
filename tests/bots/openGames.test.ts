@@ -10,6 +10,7 @@ import { guideFor } from '../../src/bots/guide';
 import threeCheckers from '../../src/games/three-checkers';
 import threeLuzhanqi from '../../src/games/three-luzhanqi';
 import threeReversi from '../../src/games/three-reversi';
+import threeXiangqi from '../../src/games/three-xiangqi';
 import { createRandom } from '../games/checkGame';
 
 const TABLES = OPEN_GAMES.flatMap(game =>
@@ -219,7 +220,7 @@ describe('what stays hidden', () => {
 });
 
 it('should use the colours that the boards use', () => {
-  for (const definition of [threeCheckers, threeLuzhanqi, threeReversi]) {
+  for (const definition of [threeCheckers, threeLuzhanqi, threeReversi, threeXiangqi]) {
     const game = findOpenGame(definition.id)!;
     expect(game.name).toBe(definition.name);
     expect(game.playerCounts).toEqual(definition.playerCounts);

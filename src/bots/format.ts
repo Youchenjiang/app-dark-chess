@@ -76,7 +76,7 @@ export interface OpenTurn {
   moves: OpenMove[];
   /** What the others did since this player's last move, oldest first */
   last: OpenEvent[];
-  /** Quiet moves left until pieces are counted, or null in a game that does not count them */
+  /** Moves left until the game is ended, by counting or as a draw; null without such a rule */
   countdown: number | null;
   /** Pieces nobody has seen yet, in games where pieces lie face down */
   unseen?: (OpenPiece & { count: number })[];

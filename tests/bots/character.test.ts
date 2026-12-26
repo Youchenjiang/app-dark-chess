@@ -39,7 +39,8 @@ async function watch(
 describe('a computer with a character', () => {
   it.each(TABLES)(
     'should play %s with %i by the rules, whatever it is like',
-    async (id, n, game) => {
+    async (id, n, whole) => {
+      const game = { ...whole, mostSteps: 80 }; // Enough to see every kind of move
       const traits = traitsOf(id);
       expect(traits.every(trait => TRAIT_NAMES[trait])).toBe(true);
       const all = (value: number) =>
