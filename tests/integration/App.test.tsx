@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { StyleSheet, Vibration } from 'react-native';
 import { Audio } from 'expo-av';
 import App from '../../App';
+import { HomeScreen } from '../../src/screens/HomeScreen';
 import { FACTION_INK } from '../../src/ui/theme';
 import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
 import { createInitialMatch } from '../../src/core/BoardGenerator';
@@ -42,10 +43,21 @@ const tap = (index: number) => fireEvent.press(screen.getByTestId(`cell-${index}
 const settle = () => act(() => jest.advanceTimersByTime(1000));
 const waitForResult = () => act(() => jest.advanceTimersByTime(2000));
 
+/** From the home screen to the board */
+const startGame = () => {
+  fireEvent.press(screen.getByText('暗棋'));
+  fireEvent.press(screen.getByText('開始'));
+};
+/** Change who sits to the left (0) or right (1) */
+const sit = (index: number, name: string) => {
+  fireEvent.press(within(screen.getByTestId(`seat-${index}`)).getByRole('button'));
+  fireEvent.press(screen.getByRole('radio', { name }));
+};
+
 async function openGame(match?: Match) {
   render(<App />);
   await act(async () => {});
-  fireEvent.press(screen.getByText('開始'));
+  startGame();
   if (match) act(() => useGameStore.setState({ match, error: null }));
   settle();
 }
@@ -53,9 +65,7 @@ async function openGame(match?: Match) {
 beforeEach(() => {
   jest.useFakeTimers();
   useGameStore.setState({
-    currentMode: GAME_MODES.threeKingdoms,
-    opponent: 'people',
-    level: 'normal',
+    others: ['friend', 'friend'],
     teamsUp: false,
     cheats: false,
     cheat: NO_CHEAT,
@@ -72,37 +82,79 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('Home', () => {
-  it('should start the chosen mode', async () => {
+  it('should open the table of a game, and start with whoever sits there', async () => {
+    useGameStore.setState({ others: ['normal', 'normal'] });
     render(<App />);
     await act(async () => {});
-    fireEvent.press(screen.getByText('經典暗棋'));
+    expect(screen.getByLabelText('三人成棋')).toBeTruthy();
+    fireEvent.press(screen.getByText('暗棋'));
+    expect(screen.getByLabelText('左邊：電腦普通')).toBeTruthy();
+    expect(screen.getByLabelText('右邊：電腦普通')).toBeTruthy();
+    fireEvent.press(screen.getByText('開始'));
+    expect(useGameStore.getState().match?.mode.id).toBe('three-kingdoms');
+    expect(useGameStore.getState().seats).toEqual(['you', 'normal', 'normal']);
+  });
+
+  it('should change one seat at a time, and keep somebody to play with', async () => {
+    useGameStore.setState({ others: ['normal', 'normal'] });
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByText('暗棋'));
+    sit(0, '朋友');
+    sit(1, '電腦困難');
+    expect(useGameStore.getState().others).toEqual(['friend', 'hard']);
+    fireEvent.press(screen.getByLabelText('左邊：朋友'));
+    fireEvent.press(screen.getByLabelText('關閉')); // Changes nothing
+    sit(1, '空位');
+    fireEvent.press(screen.getByLabelText('左邊：朋友'));
+    expect(screen.queryByRole('radio', { name: '空位' })).toBeNull();
+    fireEvent.press(screen.getByLabelText('關閉'));
+    expect(screen.queryByText('更多')).toBeNull(); // Nothing to pick without a computer
     fireEvent.press(screen.getByText('開始'));
     expect(useGameStore.getState().match?.mode.id).toBe('classic');
     expect(screen.getByTestId('cell-31')).toBeTruthy();
     expect(screen.queryByTestId('cell-32')).toBeNull();
   });
 
-  it('should sum up the setup in one line, and change it on its own page', async () => {
-    useGameStore.setState({ opponent: 'computer', records: {} });
+  it('should keep rare choices behind one word, and say which are on', async () => {
+    useGameStore.setState({ others: ['normal', 'normal'], records: {} });
     render(<App />);
     await act(async () => {});
-    expect(screen.getByText('電腦・普通')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('setup'));
-    fireEvent.press(screen.getByText('困難'));
-    fireEvent.press(screen.getByText('開')); // Teamed-up computers
-    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByText('更多'));
+    expect(screen.getByText('還沒下過')).toBeTruthy();
+    const [teamsUp, cheats] = screen.getAllByText('開');
+    fireEvent.press(teamsUp);
+    fireEvent.press(cheats);
+    expect(screen.getByText('不計戰績')).toBeTruthy();
     fireEvent.press(screen.getByText('完成'));
-    expect(screen.getByText('電腦・困難・聯手・作弊')).toBeTruthy();
+    expect(screen.getByText('聯手・作弊')).toBeTruthy();
 
-    // Classic has only one computer, so nothing to team up
-    fireEvent.press(screen.getByText('經典暗棋'));
-    expect(screen.getByText('電腦・困難・作弊')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('setup'));
+    // One computer has nobody to team up with
+    sit(0, '朋友');
+    fireEvent.press(screen.getByText('作弊'));
     expect(screen.queryByText('電腦聯手')).toBeNull();
-    fireEvent.press(screen.getByText('朋友'));
-    expect(screen.queryByText('困難')).toBeNull();
-    fireEvent.press(screen.getByText('完成'));
-    expect(screen.getByText('和朋友玩')).toBeTruthy();
+    expect(screen.getByText('你們偷看')).toBeTruthy();
+  });
+
+  it('should list every game it is given', () => {
+    const onOpen = jest.fn();
+    const Emblem = () => null;
+    const games = ['跳棋', '軍棋'].map(name => ({ id: name, name, Emblem }));
+    const ignore = () => {};
+    render(
+      <HomeScreen
+        games={games}
+        onOpen={onOpen}
+        onJoin={ignore}
+        onContinue={ignore}
+        onPastGames={ignore}
+        onSettings={ignore}
+      />
+    );
+    fireEvent.press(screen.getByText('軍棋'));
+    expect(onOpen).toHaveBeenCalledWith('軍棋');
+    expect(screen.queryByText('繼續')).toBeNull();
   });
 
   it('should offer to continue a game left through the menu', async () => {
@@ -120,10 +172,10 @@ describe('Home', () => {
     tap(0);
     const before = useGameStore.getState().match;
     fireEvent.press(screen.getByLabelText('選單'));
-    fireEvent.press(screen.getByText('新的一局'));
+    startGame();
     fireEvent.press(screen.getByText('留著'));
     expect(useGameStore.getState().match).toBe(before);
-    fireEvent.press(screen.getByText('新的一局'));
+    fireEvent.press(screen.getByText('開始'));
     fireEvent.press(screen.getByText('重新開始'));
     expect(useGameStore.getState().match).not.toBe(before);
     expect(screen.getByTestId('cell-0')).toBeTruthy();
@@ -139,7 +191,7 @@ describe('Home', () => {
     fireEvent.press(screen.getByText('勝負和細節'));
     expect(screen.getByText(/連續 60 步/)).toBeTruthy();
     fireEvent.press(screen.getByText('知道了'));
-    fireEvent.press(screen.getByText('經典暗棋'));
+    act(() => useGameStore.getState().setOther(1, 'empty'));
     fireEvent.press(screen.getByLabelText('玩法'));
     expect(screen.getByText('大吃小，一樣大也能吃')).toBeTruthy();
   });
@@ -158,7 +210,8 @@ describe('First game', () => {
     expect(screen.queryByText('開始玩')).toBeNull();
 
     fireEvent.press(screen.getByLabelText('選單'));
-    fireEvent.press(screen.getByText('經典暗棋'));
+    fireEvent.press(screen.getByText('暗棋'));
+    sit(1, '空位');
     fireEvent.press(screen.getByText('開始'));
     fireEvent.press(screen.getByText('玩法'));
     expect(screen.queryByText('開始玩')).toBeNull();
@@ -305,7 +358,7 @@ describe('Restarting', () => {
 
 describe('Against the computer', () => {
   it('should let both computers answer, then give the turn back', async () => {
-    useGameStore.setState({ opponent: 'computer' });
+    useGameStore.setState({ others: ['normal', 'normal'] });
     await openGame();
     expect(screen.getByTestId('turn-text').props.children).toBe('輪到你');
     tap(0);
@@ -331,7 +384,7 @@ describe('Against the computer', () => {
     await openGame();
     act(() =>
       useGameStore.setState({
-        seats: ['human', 'computer', 'computer'],
+        seats: ['you', 'normal', 'normal'],
         match: midGame(
           GAME_MODES.threeKingdoms,
           { 0: piece('Rook', 'team-b'), 4: piece('Rook', 'team-c') },
@@ -348,6 +401,58 @@ describe('Against the computer', () => {
     settle();
     waitForResult();
     expect(screen.getByText('電腦一贏了！')).toBeTruthy();
+  });
+});
+
+describe('A friend and a computer', () => {
+  it('should pass the turn round, take back a move, and stop only once both people are out', async () => {
+    useGameStore.setState({ others: ['friend', 'normal'], records: {} });
+    await openGame(
+      midGame(GAME_MODES.threeKingdoms, {
+        0: piece('King', 'team-a'),
+        22: piece('Pawn', 'team-b'),
+        40: piece('Guard', 'team-c'),
+        44: piece('Guard', 'team-c'),
+      })
+    );
+    const turn = () => useGameStore.getState().match?.currentPlayerIndex;
+    expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家一');
+    tap(0);
+    tap(1);
+    settle();
+    expect(turn()).toBe(1);
+    fireEvent.press(screen.getByRole('button', { name: '提示' }));
+    expect(useGameStore.getState().suggestion).not.toBeNull();
+    const before = useGameStore.getState().match;
+    tap(22);
+    tap(21);
+    expect(screen.getByText('電腦在想…')).toBeTruthy();
+    settle();
+    expect(turn()).toBe(0);
+    fireEvent.press(screen.getByRole('button', { name: '悔棋' }));
+    expect(useGameStore.getState().match).toBe(before); // Back to the friend, past the computer
+
+    // One person out: the other plays on
+    const isOut = (ids: string[]) =>
+      act(() =>
+        useGameStore.setState({
+          match: midGame(
+            GAME_MODES.threeKingdoms,
+            { 0: piece('King', 'team-b'), 4: piece('Rook', 'team-c'), 40: piece('Rook', 'team-c') },
+            { activeFactions: ids, currentPlayerIndex: ids.length, currentFactionIndex: 0 }
+          ),
+        })
+      );
+    isOut(['team-b', 'team-c']);
+    act(() =>
+      useGameStore.setState({
+        match: { ...useGameStore.getState().match!, currentPlayerIndex: 1 },
+      })
+    );
+    settle();
+    expect(turn()).toBe(1);
+    expect(screen.queryByText('看完這局')).toBeNull();
+    expect(useGameStore.getState().records).toEqual({});
   });
 });
 
@@ -376,11 +481,12 @@ describe('Side colours', () => {
 
 describe('Cheat mode', () => {
   it('should start with the picked side and order, and say so', async () => {
-    useGameStore.setState({ opponent: 'computer', introducedModeIds: [], records: {} });
+    useGameStore.setState({ others: ['normal', 'normal'], introducedModeIds: [], records: {} });
     render(<App />);
     await act(async () => {});
-    fireEvent.press(screen.getByTestId('setup'));
-    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByText('更多'));
+    fireEvent.press(screen.getAllByText('開')[1]);
     fireEvent.press(screen.getByText('綠'));
     fireEvent.press(screen.getByText('第三'));
     expect(screen.getByText('不計戰績')).toBeTruthy();
@@ -402,13 +508,13 @@ describe('Cheat mode', () => {
   });
 
   it('should show the face-down pieces only to a person who picked that', async () => {
-    useGameStore.setState({ opponent: 'computer' });
+    useGameStore.setState({ others: ['normal', 'normal'] });
     await openGame();
     expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(0);
     fireEvent.press(screen.getByLabelText('選單'));
 
     act(() => useGameStore.setState({ cheats: true, cheat: { ...NO_CHEAT, computerPeeks: true } }));
-    fireEvent.press(screen.getByText('開始'));
+    startGame();
     settle();
     expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(0);
     tap(0);
@@ -418,10 +524,11 @@ describe('Cheat mode', () => {
     fireEvent.press(screen.getByText('知道了'));
     fireEvent.press(screen.getByLabelText('選單'));
 
-    fireEvent.press(screen.getByTestId('setup'));
-    fireEvent.press(screen.getAllByText('開')[1]); // The first is for teamed-up computers
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getAllByText('開')[2]); // After teamed-up computers and cheating
     fireEvent.press(screen.getByText('完成'));
-    fireEvent.press(screen.getByText('新的一局'));
+    fireEvent.press(screen.getByText('開始'));
     fireEvent.press(screen.getByText('重新開始'));
     settle();
     expect(screen.queryAllByTestId(/^peek-/)).toHaveLength(32);
@@ -432,21 +539,24 @@ describe('Cheat mode', () => {
   });
 
   it('should offer only what the mode has, and nothing between people', async () => {
-    useGameStore.setState({ opponent: 'computer', currentMode: GAME_MODES.classic });
+    useGameStore.setState({ others: ['normal', 'empty'] });
     render(<App />);
     await act(async () => {});
-    fireEvent.press(screen.getByTestId('setup'));
-    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByText('更多'));
+    fireEvent.press(screen.getByText('開'));
+    expect(screen.getByText('紅')).toBeTruthy();
     expect(screen.queryByText('綠')).toBeNull();
     expect(screen.queryByText('第三')).toBeNull();
-    fireEvent.press(screen.getByText('朋友'));
+    fireEvent.press(screen.getByText('完成'));
+    sit(0, '朋友');
     expect(screen.queryByText('作弊')).toBeNull();
   });
 });
 
 describe('Settings', () => {
   it('should turn sound and vibration off, and set how long computers wait', async () => {
-    useGameStore.setState({ opponent: 'computer' });
+    useGameStore.setState({ others: ['normal', 'normal'] });
     render(<App />);
     await act(async () => {});
     fireEvent.press(screen.getByLabelText('設定'));
@@ -457,7 +567,7 @@ describe('Settings', () => {
     expect(useGameStore.getState()).toMatchObject({ sounds: false, vibrates: false, pace: 'fast' });
 
     fireEvent.press(screen.getByText('完成'));
-    fireEvent.press(screen.getByText('開始'));
+    startGame();
     tap(0);
     act(() => jest.advanceTimersByTime(450));
     expect(useGameStore.getState().match?.turnCount).toBe(2);
@@ -476,7 +586,7 @@ describe('Sound', () => {
     loaded.forEach(({ sound }, i) =>
       sound.replayAsync.mockImplementation(async () => heard.push(names[i]))
     );
-    fireEvent.press(screen.getByText('開始'));
+    startGame();
     act(() =>
       useGameStore.setState({
         match: midGame(GAME_MODES.classic, {
@@ -677,12 +787,12 @@ describe('Ending', () => {
   });
 
   it('should start again with the same kind of game, whatever the menu says now', async () => {
-    useGameStore.setState({ currentMode: GAME_MODES.classic });
+    useGameStore.setState({ others: ['friend', 'empty'] });
     await openGame();
     tap(0);
     fireEvent.press(screen.getByLabelText('選單'));
-    fireEvent.press(screen.getByText('三國暗棋'));
-    fireEvent.press(screen.getByText('繼續經典暗棋'));
+    act(() => useGameStore.getState().setOther(1, 'friend'));
+    fireEvent.press(screen.getByText('繼續'));
     fireEvent.press(screen.getByLabelText('重來'));
     fireEvent.press(screen.getByText('重新開始'));
     expect(useGameStore.getState().match?.mode.id).toBe('classic');
@@ -841,7 +951,7 @@ describe('Ending', () => {
 
 describe('Past games', () => {
   it('should list a finished game and play it back from its own page', async () => {
-    useGameStore.setState({ currentMode: GAME_MODES.classic, pastGames: [] });
+    useGameStore.setState({ others: ['friend', 'empty'], pastGames: [] });
     const start = {
       ...midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 1: piece('Pawn', 'black') }),
       turnCount: 0,
@@ -870,6 +980,6 @@ describe('Past games', () => {
     fireEvent.press(screen.getByLabelText('關閉'));
     expect(screen.getByLabelText(/^紅方贏/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText('選單'));
-    expect(screen.getByText('開始')).toBeTruthy();
+    expect(screen.getByText('暗棋')).toBeTruthy();
   });
 });

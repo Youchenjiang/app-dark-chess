@@ -113,7 +113,7 @@ const playOn = () => {
     isDue = false;
     const { match, seats, isAsking } = game();
     if (!isEager || !match || match.status === 'ended' || isAsking || isPaused(online())) return;
-    if (seats[match.currentPlayerIndex] !== 'human') return;
+    if (seats[match.currentPlayerIndex] !== 'you') return;
     play(choose(match));
   });
 };

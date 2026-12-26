@@ -4,9 +4,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Vibration, View } from 'react-native';
-import { Pace, findUndoIndex, isPersonOut, useGameStore } from '../store/gameStore';
+import { Pace, areAllOut, findUndoIndex, useGameStore } from '../store/gameStore';
 import { isPaused, useOnlineStore } from '../store/onlineStore';
-import { ownPlayer } from '../store/seats';
+import { isComputer, playsHere } from '../store/seats';
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
@@ -82,11 +82,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [isReviewing, setIsReviewing] = useState(false);
 
   const isEnded = match?.status === 'ended';
-  const isComputerTurn = !!match && !isEnded && seats[match.currentPlayerIndex] === 'computer';
-  const isOthersTurn = !!match && !isEnded && seats[match.currentPlayerIndex] !== 'human';
+  const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
+  const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
   const isInRoom = isApart && online.stage === 'playing';
   const isHeldUp = isInRoom && !isEnded && (isPaused(online) || online.isOver);
-  const isOut = isPersonOut({ match, seats });
+  const isOut = areAllOut({ match, seats });
   /** Knocked out, and not yet asked whether to watch the rest */
   const isAskingToWatch = isOut && !isEnded && watchedGameId !== gameId;
 
@@ -141,7 +141,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     return () => subscription.remove();
   }, [isApart, goHome]);
 
-  // Heard as the piece lands. A win only sounds for whoever this phone belongs to, if anyone.
+  // Heard as the piece lands. Only a win on this phone is a reason to cheer.
   const heardTurn = useRef(match?.turnCount ?? 0);
   useEffect(() => {
     const turn = match?.turnCount ?? 0;
@@ -155,9 +155,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         landingTime(match.lastAction, match.mode.gridDimensions.cols)
       ),
     ];
-    const own = ownPlayer(seats);
     const isWon =
-      match.winner !== null && (own === null || match.winner === match.playerFactionMap[own]);
+      match.winner !== null &&
+      seats.some(
+        (seat, player) => playsHere(seat) && match.playerFactionMap[player] === match.winner
+      );
     if (isWon) timers.push(setTimeout(() => playSound('win'), WIN_SOUND_DELAY_MS));
     return () => timers.forEach(clearTimeout);
   }, [match, seats, sounds]);
@@ -178,15 +180,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   }
 
   const playerNames = getPlayerNames(seats);
+  const outTitle = playerNames[0] === '你' ? '你出局了' : '玩家都出局了';
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
   // Nothing else blocks undo while the person is still in and has played
-  const hasPlayed = history.some(state => seats[state.currentPlayerIndex] === 'human');
+  const hasPlayed = history.some(state => !isComputer(seats[state.currentPlayerIndex]));
   const isUndoOffAfterFlip = !canUndo && !isEnded && !isOut && hasPlayed;
 
   const sayNotOwn = () =>
     setNotice(match.playerFactionMap[match.currentPlayerIndex] ? '這是對手的棋' : '先翻一顆棋');
 
-  const turnName = playerNames[match.currentPlayerIndex];
   const others =
     (match.turnCount ?? 0) > match.mode.playerCount
       ? describeOthersActions(match, history, playerNames)
@@ -195,7 +197,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const hint = isEnded
     ? '結束'
     : isOut
-      ? '你出局了'
+      ? outTitle
       : isHeldUp
         ? online.isOver
           ? '對手離開了'
@@ -210,6 +212,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
             ? describeSuggestion(match, suggestion)
             : (selection ?? others ?? describeOnlyChoice(match) ?? '');
 
+  const turnName = playerNames[match.currentPlayerIndex];
   const turnFaction = getPlayerFaction(match, match.currentPlayerIndex);
   // In words too wherever there is room; two other players' actions fill the line
   const isWaiting = !isEnded && !isOut && !isOthersTurn && !isHeldUp && !suggestion && !selection;
@@ -310,6 +313,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       {error && <Toast message={errorMessage(error)} onDismiss={clearError} />}
       {isAskingToWatch && (
         <KnockedOutDialog
+          title={outTitle}
           onRematch={rematch}
           onWatch={() => setWatchedGameId(gameId)}
           onHome={onHome}
@@ -318,7 +322,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       {isIntroUp && (
         <IntroDialog
           mode={match.mode}
-          ownSide={matchCheat?.color ? factionName(matchCheat.color) : undefined}
+          note={
+            matchCheat?.color ? `${playerNames[0]}是${factionName(matchCheat.color)}` : undefined
+          }
           onStart={() => markIntroduced(match.mode.id)}
           onRules={() => {
             markIntroduced(match.mode.id);
@@ -362,7 +368,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <RulesDialog
           mode={match.mode}
           showsIcons
-          note={matchCheat ? `作弊：${describeCheat(matchCheat)}` : undefined}
+          note={matchCheat ? `作弊：${describeCheat(matchCheat, seats)}` : undefined}
           onClose={() => setShowRules(false)}
         />
       )}

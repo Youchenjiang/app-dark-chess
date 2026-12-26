@@ -13,13 +13,13 @@ const SIZE = 40;
 
 interface IntroDialogProps {
   mode: { id: string; name: string };
-  /** The person's side, when it was picked instead of left to the first flip */
-  ownSide?: string;
+  /** Whose side was picked, instead of left to the first flip */
+  note?: string;
   onStart: () => void;
   onRules: () => void;
 }
 
-export const IntroDialog: React.FC<IntroDialogProps> = ({ mode, ownSide, onStart, onRules }) => {
+export const IntroDialog: React.FC<IntroDialogProps> = ({ mode, note, onStart, onRules }) => {
   const isThreeKingdoms = mode.id === 'three-kingdoms';
 
   return (
@@ -33,7 +33,7 @@ export const IntroDialog: React.FC<IntroDialogProps> = ({ mode, ownSide, onStart
         </>
       }
     >
-      <Step text={ownSide ? `你是${ownSide}` : '第一顆決定陣營'}>
+      <Step text={note ?? '第一顆決定陣營'}>
         <SampleDisc type="Rook" color="black" size={SIZE} />
         <SampleDisc type="Rook" color="red" glyph="俥" size={SIZE} />
       </Step>

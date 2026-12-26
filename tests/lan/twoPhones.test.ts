@@ -96,7 +96,7 @@ describe('Two phones', () => {
     await guest.tell({ do: 'leave' });
     await until(() => host.last!.online.isOver && !guest.last!.game.isApart);
     await host.tell({ do: 'computer' });
-    await until(() => host.last!.game.seats[1] === 'computer');
+    await until(() => host.last!.game.seats[1] === 'normal');
     await host.tell({ do: 'leave' });
     await until(() => !host.last!.game.isApart && host.last!.online.stage === 'lobby');
 

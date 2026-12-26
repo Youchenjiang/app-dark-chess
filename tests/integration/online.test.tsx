@@ -21,6 +21,10 @@ import { gameToText } from '../../src/store/pastGames';
 
 const network = createNetwork(net as never, async () => '127.0.0.1');
 const game = () => useGameStore.getState();
+const noWifiOnce = () =>
+  jest
+    .requireMock('expo-network')
+    .getIpAddressAsync.mockImplementationOnce(() => Promise.resolve('0.0.0.0'));
 const see = (text: string) => waitFor(() => expect(screen.getByText(text)).toBeTruthy());
 
 let guest: JoinedRoom | null = null;
@@ -35,9 +39,7 @@ jest.spyOn(console, 'error').mockImplementation((...all) => {
 
 beforeEach(() => {
   useGameStore.setState({
-    currentMode: GAME_MODES.classic,
-    opponent: 'online',
-    level: 'normal',
+    others: ['guest', 'empty'],
     teamsUp: false,
     cheats: false,
     cheat: NO_CHEAT,
@@ -67,11 +69,15 @@ async function openApp() {
   await act(async () => {});
 }
 
+async function openRoom() {
+  await openApp();
+  fireEvent.press(screen.getByText('暗棋'));
+  fireEvent.press(screen.getByText('開始'));
+}
+
 /** The app opened a room and this comes in as the other phone */
 async function comeIn() {
-  await openApp();
-  fireEvent.press(screen.getByText('開始'));
-  fireEvent.press(screen.getByText('開房'));
+  await openRoom();
   await see('等對手加入…');
   // The first player is picked by chance; here it is always the person
   jest.spyOn(Math, 'random').mockReturnValue(0.1);
@@ -96,19 +102,35 @@ const flipHere = () => {
 const FLIP_LAST: Action = { type: 'flip', pieceIndex: 31 };
 
 describe('Opening a room', () => {
-  it('should show its number, and close it again', async () => {
+  it('should begin with the choice of a seat', async () => {
+    useGameStore.setState({ others: ['easy', 'hard'] });
     await openApp();
-    expect(screen.getByText('聯機')).toBeTruthy();
-    fireEvent.press(screen.getByText('開始'));
-    expect(screen.getByText('連同一個 Wi-Fi')).toBeTruthy();
-    fireEvent.press(screen.getByText('開房'));
+    fireEvent.press(screen.getByText('暗棋'));
+    fireEvent.press(screen.getByLabelText('左邊：電腦簡單'));
+    fireEvent.press(screen.getByLabelText('別支手機'));
+    expect(game().others).toEqual(['guest', 'empty']);
+    // Two phones only for now: choosing somebody else sends the guest away
+    fireEvent.press(screen.getByLabelText('右邊：空位'));
+    fireEvent.press(screen.getByLabelText('朋友'));
+    expect(game().others).toEqual(['empty', 'friend']);
+  });
+
+  it('should show its number, and close it again', async () => {
+    await openRoom();
     await see('等對手加入…');
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByText('127.0.0.1')).toBeTruthy();
-    fireEvent.press(screen.getByText('取消'));
-    await see('開房');
-    fireEvent.press(screen.getByText('選單'));
-    await see('開始');
+    fireEvent.press(screen.getByLabelText('取消'));
+    expect(screen.getByLabelText('左邊：別支手機')).toBeTruthy();
+    expect(useOnlineStore.getState().stage).toBe('lobby');
+  });
+
+  it('should say what is missing, and try again', async () => {
+    noWifiOnce();
+    await openRoom();
+    await see('先連上 Wi-Fi');
+    fireEvent.press(screen.getByText('再試一次'));
+    await see('等對手加入…');
   });
 
   it('should start by itself, take turns, and leave out what is not for two phones', async () => {
@@ -132,7 +154,7 @@ describe('Opening a room', () => {
 
   it('should ask before leaving, and keep the own game that was not finished', async () => {
     const own = createArrangedMatch(GAME_MODES.classic, { firstPlayer: 0, ownColor: null });
-    useGameStore.setState({ match: own, seats: ['human', 'computer'] });
+    useGameStore.setState({ match: own, seats: ['you', 'normal'] });
     await comeIn();
     fireEvent.press(screen.getByLabelText('選單'));
     fireEvent.press(screen.getByText('留下'));
@@ -142,7 +164,7 @@ describe('Opening a room', () => {
     if (listeners) act(() => listeners());
     else fireEvent.press(screen.getByLabelText('選單'));
     fireEvent.press(screen.getByText('離開'));
-    await see('開始');
+    await see('暗棋');
     expect(game().match).toBe(own);
     await waitFor(() => expect(lost).toHaveBeenCalledWith('closed'));
   });
@@ -153,7 +175,7 @@ describe('Opening a room', () => {
     await waitFor(() => expect(screen.getAllByText('對手離開了')).toHaveLength(2));
     fireEvent.press(screen.getByText('讓電腦接手'));
     expect(screen.queryAllByText('對手離開了')).toHaveLength(0);
-    expect(game().seats).toEqual(['human', 'computer']);
+    expect(game().seats).toEqual(['you', 'normal']);
     flipHere();
     await see('電腦在想…');
     await waitFor(() => expect(game().match!.currentPlayerIndex).toBe(0), { timeout: 4000 });
@@ -190,7 +212,7 @@ describe('Going into a room', () => {
       onLeave: () => received.push('left'),
     });
     await openApp();
-    fireEvent.press(screen.getByText('開始'));
+    fireEvent.press(screen.getByText('加入'));
     fireEvent.changeText(screen.getByLabelText('房號'), '127,0,0,1');
     fireEvent.press(screen.getByText('加入'));
     await waitFor(() => expect(screen.getByTestId('cell-31')).toBeTruthy());
@@ -218,22 +240,22 @@ describe('Going into a room', () => {
     await waitFor(() => expect(screen.getAllByText('對手離開了')).toHaveLength(2));
     expect(screen.queryByText('讓電腦接手')).toBeNull();
     fireEvent.press(screen.getByText('選單'));
-    await see('開始');
+    await see('暗棋');
   });
 
   it('should say in a few words why it did not work', async () => {
     await openApp();
-    fireEvent.press(screen.getByText('開始'));
     fireEvent.press(screen.getByText('加入'));
-    expect(screen.getByText('連同一個 Wi-Fi')).toBeTruthy(); // Nothing typed, nothing tried
+    fireEvent.press(screen.getByText('加入')); // Nothing typed, nothing tried
+    expect(screen.getByText('兩支手機連同一個 Wi-Fi')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('房號'), '1');
     fireEvent.press(screen.getByText('加入'));
     await see('找不到房間');
 
-    jest
-      .requireMock('expo-network')
-      .getIpAddressAsync.mockImplementationOnce(() => Promise.resolve('0.0.0.0'));
-    fireEvent.press(screen.getByText('開房'));
+    noWifiOnce();
+    fireEvent.press(screen.getByText('加入'));
     await see('先連上 Wi-Fi');
+    fireEvent.press(screen.getByLabelText('選單'));
+    expect(screen.getByText('暗棋')).toBeTruthy();
   });
 });

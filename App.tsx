@@ -7,20 +7,24 @@ import {
   StyleSheet,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useGameStore } from './src/store/gameStore';
+import { modeFor, useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
 import { Replay } from './src/components/Replay';
 import type { ReplayGame } from './src/store/pastGames';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { OnlineScreen } from './src/screens/OnlineScreen';
+import { JoinScreen } from './src/screens/JoinScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
-import { SetupScreen } from './src/screens/SetupScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { TableScreen } from './src/screens/TableScreen';
+import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'game' | 'online' | 'setup' | 'past-games' | 'replay' | 'settings';
+type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'replay' | 'settings';
+
+/** Where the way back leads, unless it is home */
+const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: 'table' };
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
@@ -41,20 +45,22 @@ export default function App() {
   useEffect(() => {
     if (isPlayingOnline) setScreen('game');
   }, [isPlayingOnline]);
-
-  const leaveOnline = () => {
+  const openRoom = () => {
+    const { others } = useGameStore.getState();
+    useOnlineStore.getState().open(modeFor(others));
+    setScreen('waiting');
+  };
+  const leaveRoom = (to: Screen) => {
     useOnlineStore.getState().leave();
-    goHome();
+    setScreen(to);
   };
 
   // Android back button: go back one screen first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === 'home') return false;
-      // The game asks first, so that a slip does not end it for the others
-      if (screen === 'game' && useGameStore.getState().isApart) return false;
-      if (screen === 'online') useOnlineStore.getState().leave();
-      setScreen(screen === 'replay' ? 'past-games' : 'home');
+      if (screen === 'waiting' || screen === 'join') useOnlineStore.getState().leave();
+      setScreen(BACK[screen] ?? 'home');
       return true;
     });
     return () => subscription.remove();
@@ -65,10 +71,12 @@ export default function App() {
       <StatusBar style="dark" />
       {!isReady ? null : screen === 'game' ? (
         <GameScreen onHome={goHome} />
-      ) : screen === 'online' ? (
-        <OnlineScreen onHome={leaveOnline} />
-      ) : screen === 'setup' ? (
-        <SetupScreen onHome={goHome} />
+      ) : screen === 'table' ? (
+        <TableScreen onHome={goHome} onPlay={() => setScreen('game')} onWait={openRoom} />
+      ) : screen === 'waiting' ? (
+        <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
+      ) : screen === 'join' ? (
+        <JoinScreen onBack={() => leaveRoom('home')} />
       ) : screen === 'past-games' ? (
         <PastGamesScreen
           onHome={goHome}
@@ -88,9 +96,9 @@ export default function App() {
         <SettingsScreen onHome={goHome} />
       ) : (
         <HomeScreen
-          onPlay={() => setScreen('game')}
-          onOnline={() => setScreen('online')}
-          onSetup={() => setScreen('setup')}
+          onContinue={() => setScreen('game')}
+          onOpen={() => setScreen('table')}
+          onJoin={() => setScreen('join')}
           onPastGames={() => setScreen('past-games')}
           onSettings={() => setScreen('settings')}
         />

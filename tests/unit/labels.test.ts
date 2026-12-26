@@ -52,8 +52,8 @@ describe.each(modes.map((mode, i) => [mode.name, i] as const))('Hints in %s', (_
       return { ...match, lastAction, currentPlayerIndex: 0 };
     };
     const states = Array.from({ length: count - 1 }, (_, n) => played(n + 1));
-    (['human', 'computer'] as const).forEach(seat => {
-      const seats = Array.from({ length: count }, (_, n) => (n === 0 ? 'human' : seat));
+    (['friend', 'normal'] as const).forEach(seat => {
+      const seats = Array.from({ length: count }, (_, n) => (n === 0 ? 'you' : seat));
       const latest = states[states.length - 1];
       const text = describeOthersActions(latest, states.slice(0, -1), getPlayerNames(seats))!;
       expect(text.match(/吃/g)).toHaveLength(count - 1);
@@ -69,5 +69,16 @@ describe.each(modes.map((mode, i) => [mode.name, i] as const))('Hints in %s', (_
       describeSuggestion(match, { type: 'capture', fromIndex: target, toIndex: target }),
       describeSuggestion(empty, { type: 'move', fromIndex: target, toIndex: target + 1 }),
     ].forEach(text => expect(lengthOf(text)).toBeLessThanOrEqual(MAX_HINT_LENGTH));
+  });
+});
+
+describe('Names', () => {
+  it('should tell the person on this phone from everyone else', () => {
+    expect(getPlayerNames(['you', 'guest'])).toEqual(['你', '對手']);
+    expect(getPlayerNames(['guest', 'you'])).toEqual(['對手', '你']);
+    expect(getPlayerNames(['guest', 'you', 'guest'])).toEqual(['對手二', '你', '對手一']);
+    expect(getPlayerNames(['you', 'guest', 'easy'])).toEqual(['你', '對手', '電腦']);
+    expect(getPlayerNames(['you', 'friend'])).toEqual(['玩家一', '玩家二']);
+    expect(getPlayerNames(['you', 'hard', 'easy'])).toEqual(['你', '電腦一', '電腦二']);
   });
 });

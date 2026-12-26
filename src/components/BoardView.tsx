@@ -7,7 +7,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { Seat, useGameStore } from '../store/gameStore';
+import { useGameStore } from '../store/gameStore';
+import { Player, playsHere } from '../store/seats';
 import type { ReplayGame } from '../store/pastGames';
 import { getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
@@ -265,12 +266,12 @@ function describeCell(
  * What to mark as "just happened": the last action, and before it every action by others since
  * a person on this phone last played, so nobody has to catch each one as it happens
  */
-function recentActions(match: Match, history: Match[], seats: Seat[]): LastAction[] {
+function recentActions(match: Match, history: Match[], seats: Player[]): LastAction[] {
   const actions: LastAction[] = [];
   for (const state of [match, ...history.slice(-match.mode.playerCount).reverse()]) {
     const action = state.lastAction;
     if (!action || actions.some(a => a.playerIndex === action.playerIndex)) break;
-    if (actions.length > 0 && seats[action.playerIndex] === 'human') break;
+    if (actions.length > 0 && playsHere(seats[action.playerIndex])) break;
     actions.push(action);
   }
   return actions;

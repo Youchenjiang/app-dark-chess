@@ -15,10 +15,13 @@ import { HostedRoom, JoinedRoom, RoomEnd, SeatState, hostRoom, joinRoom } from '
 import { toAddress } from '../net/roomNumber';
 import { useGameStore } from './gameStore';
 import { gameToText, textToGame } from './pastGames';
-import type { Seat } from './seats';
+import type { Player } from './seats';
 
 /** The seat of the last room, so that someone who closed the app gets it back */
 const TICKET_KEY = '@dark-chess:room-ticket';
+
+/** Whether this phone can connect to others at all; the browser cannot */
+export const canPlayOnline = phoneNetwork !== null;
 
 /** Why there is no room: `no-wifi` and `no-port` are about this phone, the rest about the other */
 export type Problem = 'no-wifi' | 'no-port' | RoomEnd;
@@ -80,8 +83,8 @@ const LOBBY: Situation = {
 export const isPaused = ({ isCut, seats }: Pick<OnlineState, 'isCut' | 'seats'>) =>
   isCut || seats.includes('away');
 
-const seatsAround = (own: number, count: number): Seat[] =>
-  Array.from({ length: count }, (_, seat) => (seat === own ? 'human' : 'friend'));
+const seatsAround = (own: number, count: number): Player[] =>
+  Array.from({ length: count }, (_, seat) => (seat === own ? 'you' : 'guest'));
 
 export const useOnlineStore = create<OnlineState>((set, get) => {
   /** Ends whatever this phone has open */

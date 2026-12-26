@@ -9,7 +9,6 @@ import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerLevel, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
-import { phoneNetwork } from '../net/phoneNetwork';
 import { validateAction, withPlainIds } from '../core/PublicView';
 import {
   PAST_GAMES_LIMIT,
@@ -21,14 +20,32 @@ import {
   textToPastGames,
 } from './pastGames';
 import { deserializeGame, serializeGame } from './savedGame';
-import { Cheat, Seat, ownPlayer } from './seats';
+import {
+  Player,
+  Seat,
+  LEVELS,
+  canTeamUp,
+  computersIn,
+  isComputer,
+  fitOthers,
+  isSolo,
+  readOthers,
+} from './seats';
 
-export type { Cheat, Seat };
-
-/** people: on this phone. online: each on their own phone. */
-export type Opponent = 'computer' | 'people' | 'online';
 /** How long the computers wait before they play */
 export type Pace = 'slow' | 'normal' | 'fast';
+
+/** What a person picks for themselves in cheat mode */
+export interface Cheat {
+  /** Their side, or null to let the first flip decide as usual */
+  color: FactionColor | null;
+  /** 0 to act first, 1 second, 2 third */
+  order: number;
+  /** The person sees what the face-down pieces are */
+  peeks: boolean;
+  /** The computers choose their actions knowing it */
+  computerPeeks: boolean;
+}
 
 export const NO_CHEAT: Cheat = { color: null, order: 0, peeks: false, computerPeeks: false };
 
@@ -57,20 +74,20 @@ export interface GameRecord {
 
 export const NO_GAMES: GameRecord = { wins: 0, losses: 0, draws: 0 };
 
-/** Records are kept apart for every mode and level, and for computers that team up */
-export const recordKey = (modeId: string, level: ComputerLevel, teamsUp = false) =>
-  `${modeId}:${level}${teamsUp ? ':team' : ''}`;
+/** Records are kept apart for every mode and set of levels, and for computers that team up */
+export function recordKey(modeId: string, seats: Seat[], teamsUp = false): string {
+  const computers = computersIn(seats);
+  const levels = LEVELS.filter(level => computers.includes(level)).join('+');
+  return `${modeId}:${levels}${teamsUp ? ':team' : ''}`;
+}
 
-/** Teaming up takes one person and two computers */
-export const canTeamUp = (mode: GameMode, opponent: Opponent) =>
-  opponent === 'computer' && mode.playerCount > 2;
+/** Three play Three Kingdoms, and an empty seat makes it the classic game for two */
+export const modeFor = (others: Seat[]): GameMode =>
+  others.includes('empty') ? GAME_MODES.classic : GAME_MODES.threeKingdoms;
 
-/** Modes that can be played from phone to phone so far */
-export const canPlayOnline = (mode: GameMode) => phoneNetwork !== null && mode.id === 'classic';
-
-/** The same choice in a mode that may not offer it */
-export const fitOpponent = (opponent: Opponent, mode: GameMode): Opponent =>
-  opponent === 'online' && !canPlayOnline(mode) ? 'people' : opponent;
+/** A game that has begun and can be gone on with */
+export const isUnfinished = ({ match }: Pick<GameState, 'match'>): boolean =>
+  match !== null && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
 const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
@@ -85,12 +102,9 @@ const THINKING_LIMIT_MS = 400;
 
 interface GameState {
   // Choices for the next game
-  currentMode: GameMode;
-  opponent: Opponent;
-  level: ComputerLevel;
-  setMode: (mode: GameMode) => void;
-  setOpponent: (opponent: Opponent) => void;
-  setLevel: (level: ComputerLevel) => void;
+  /** The seats to the left and right of the person, who play second and third */
+  others: Seat[];
+  setOther: (index: number, seat: Seat) => void;
   /** Two computers go for the person first; only used where `canTeamUp` */
   teamsUp: boolean;
   setTeamsUp: (teamsUp: boolean) => void;
@@ -122,8 +136,8 @@ interface GameState {
   /** Changes with every new game. Pieces keep their ids, so this is what tells games apart. */
   gameId: number;
   match: Match | null;
-  seats: Seat[];
-  matchLevel: ComputerLevel;
+  /** The players in the order they act; the person holding the phone is player 0 */
+  seats: Player[];
   matchTeamsUp: boolean;
   /** What was picked for this game; null in normal mode. Such games stay off the record. */
   matchCheat: Cheat | null;
@@ -143,7 +157,7 @@ interface GameState {
   isAsking: boolean;
 
   /** Start a game with other phones that this phone runs. This phone is player 0. */
-  startApart: (mode: GameMode, seats: Seat[], firstPlayer: number) => void;
+  startApart: (mode: GameMode, seats: Player[], firstPlayer: number) => void;
   /** Follow a match that another phone runs, from the beginning of a game or from any later point */
   follow: (game: FollowedGame) => void;
   /** Play for someone on another phone; false when it is not their turn or not a legal action */
@@ -168,7 +182,7 @@ interface GameState {
 
 /** What a phone that does not run the match itself is told about it */
 export interface FollowedGame extends Pick<ReplayGame, 'match' | 'history'> {
-  seats: Seat[];
+  seats: Player[];
   /** The first position of a new game, rather than the course of the one being played */
   isNew: boolean;
   askHost: (action: Action, turn: number) => void;
@@ -180,26 +194,22 @@ export interface FollowedGame extends Pick<ReplayGame, 'match' | 'history'> {
  * because nobody can forget what they saw.
  */
 export function findUndoIndex({ history, match, seats }: UndoState): number {
-  if (isPersonOut({ match, seats })) return -1; // Their game is already counted as lost
+  if (areAllOut({ match, seats })) return -1; // The game is already counted as lost
   let index = history.length - 1;
-  while (index >= 0 && seats[history[index].currentPlayerIndex] === 'computer') index--;
+  while (index >= 0 && isComputer(seats[history[index].currentPlayerIndex])) index--;
   if (index < 0) return -1;
   const after = history[index + 1] ?? match;
   return after?.lastAction?.type === 'flip' ? -1 : index;
 }
 type UndoState = Pick<GameState, 'history' | 'match' | 'seats'>;
 
-/** Has the person this phone belongs to been knocked out? */
-export function isPersonOut({ match, seats }: Pick<GameState, 'match' | 'seats'>): boolean {
-  const own = ownPlayer(seats);
-  const ownFactionId = own === null ? null : match?.playerFactionMap[own];
-  return !!ownFactionId && !match!.activeFactions.includes(ownFactionId);
-}
-
-function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
-  return Array.from({ length: mode.playerCount }, (_, player) =>
-    opponent === 'computer' && player > 0 ? 'computer' : 'human'
-  );
+/** Has everyone who faces the computers been knocked out? */
+export function areAllOut({ match, seats }: Pick<GameState, 'match' | 'seats'>): boolean {
+  if (!match || !seats.some(isComputer)) return false;
+  return seats.every((seat, player) => {
+    const factionId = match.playerFactionMap[player];
+    return isComputer(seat) || (!!factionId && !match.activeFactions.includes(factionId));
+  });
 }
 
 function think(
@@ -224,14 +234,12 @@ function remember(key: string, value: string | null): void {
 
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
-    const { currentMode, opponent, level, teamsUp, cheats, cheat } = get();
+    const { others, teamsUp, cheats, cheat } = get();
     const { sounds, vibrates, pace, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
-        modeId: currentMode.id,
-        opponent,
-        level,
+        others,
         teamsUp,
         cheats,
         cheat,
@@ -246,19 +254,18 @@ export const useGameStore = create<GameState>((set, get) => {
   /** This phone's own game, while it is away in one with other phones */
   let ownGame: Pick<
     GameState,
-    'match' | 'history' | 'seats' | 'matchLevel' | 'matchTeamsUp' | 'matchCheat'
+    'match' | 'history' | 'seats' | 'matchTeamsUp' | 'matchCheat'
   > | null = null;
 
   /** Put the own game aside, unless that has been done */
   const stepAside = () => {
     if (get().isApart) return;
-    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat } = get();
-    ownGame = { match, history, seats, matchLevel, matchTeamsUp, matchCheat };
+    const { match, history, seats, matchTeamsUp, matchCheat } = get();
+    ownGame = { match, history, seats, matchTeamsUp, matchCheat };
   };
   const APART = {
     isApart: true,
     isAsking: false,
-    matchLevel: 'normal',
     matchTeamsUp: false,
     matchCheat: null,
     suggestion: null,
@@ -267,27 +274,23 @@ export const useGameStore = create<GameState>((set, get) => {
 
   const saveGame = () => {
     if (get().isApart) return;
-    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat } = get();
+    const { match, history, seats, matchTeamsUp, matchCheat } = get();
     const isWorthKeeping = match !== null && match.status !== 'ended';
     remember(
       SAVED_GAME_KEY,
-      isWorthKeeping
-        ? serializeGame({ match, history, seats, matchLevel, matchTeamsUp, matchCheat })
-        : null
+      isWorthKeeping ? serializeGame({ match, history, seats, matchTeamsUp, matchCheat }) : null
     );
   };
 
   /** Add the game being played to the past games, in place of the oldest */
   const keepGame = () => {
-    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat, pastGames, gameId } =
-      get();
+    const { match, history, seats, matchTeamsUp, matchCheat, pastGames, gameId } = get();
     if (!match) return;
     const endedAt = Date.now();
     const game = summarizeGame(match, {
       id: `${endedAt}-${gameId}`,
       endedAt,
       seats,
-      level: matchLevel,
       teamsUp: matchTeamsUp,
       cheat: matchCheat,
     });
@@ -306,13 +309,12 @@ export const useGameStore = create<GameState>((set, get) => {
 
   const start = (
     mode: GameMode,
-    seats: Seat[],
-    matchLevel: ComputerLevel,
+    seats: Player[],
     matchTeamsUp: boolean,
     matchCheat: Cheat | null
   ) => {
-    // Decided for the person who was knocked out and did not watch the rest
-    if (get().match?.status !== 'ended' && isPersonOut(get())) keepGame();
+    // Decided for whoever was knocked out and did not watch the rest
+    if (get().match?.status !== 'ended' && areAllOut(get())) keepGame();
 
     const { color, order } = matchCheat ?? NO_CHEAT;
     set({
@@ -323,7 +325,6 @@ export const useGameStore = create<GameState>((set, get) => {
         ownColor: color,
       }),
       seats,
-      matchLevel,
       matchTeamsUp,
       matchCheat,
       history: [],
@@ -334,21 +335,20 @@ export const useGameStore = create<GameState>((set, get) => {
   };
 
   /**
-   * Count a normal game against the computer once it is decided for the person, who is
-   * always player 0: when they are knocked out, or when the game ends with them still in it
+   * Count a normal game of one person against computers once it is decided for them:
+   * when they are knocked out, or when the game ends with them still in it
    */
   const recordResult = () => {
-    const { match, seats, matchLevel, matchTeamsUp, matchCheat, records } = get();
-    if (get().isApart) return;
+    const { match, seats, matchTeamsUp, matchCheat, records } = get();
     const ownFactionId = match?.playerFactionMap[0];
-    if (!match || !ownFactionId || !seats.includes('computer') || matchCheat) return;
+    if (get().isApart || !match || !ownFactionId || !isSolo(seats) || matchCheat) return;
 
     const isOutNow = match.lastAction?.eliminatedFactionIds.includes(ownFactionId);
     const isEndedWithPerson =
       match.status === 'ended' && match.activeFactions.includes(ownFactionId);
     if (!isOutNow && !isEndedWithPerson) return;
 
-    const key = recordKey(match.mode.id, matchLevel, matchTeamsUp);
+    const key = recordKey(match.mode.id, seats, matchTeamsUp);
     const record = { ...(records[key] ?? NO_GAMES) };
     if (isOutNow) record.losses += 1;
     else if (match.winner === null) record.draws += 1;
@@ -389,9 +389,7 @@ export const useGameStore = create<GameState>((set, get) => {
   };
 
   return {
-    currentMode: GAME_MODES.threeKingdoms,
-    opponent: 'computer',
-    level: 'normal',
+    others: ['normal', 'normal'],
     teamsUp: false,
     cheats: false,
     cheat: NO_CHEAT,
@@ -414,19 +412,15 @@ export const useGameStore = create<GameState>((set, get) => {
       return null;
     },
 
-    setMode: currentMode => {
-      set({ currentMode });
+    setOther: (index, seat) => {
+      const others = fitOthers(
+        get().others.map((other, i) => (i === index ? seat : other)),
+        index
+      );
+      if (others.every(other => other === 'empty')) return; // Nobody to play with
+      set({ others });
       saveSettings();
     },
-    setOpponent: opponent => {
-      set({ opponent });
-      saveSettings();
-    },
-    setLevel: level => {
-      set({ level });
-      saveSettings();
-    },
-
     setTeamsUp: teamsUp => {
       set({ teamsUp });
       saveSettings();
@@ -467,10 +461,8 @@ export const useGameStore = create<GameState>((set, get) => {
         set({ pastGames: textToPastGames(pastGamesText) });
         if (settingsText) {
           const saved = JSON.parse(settingsText);
-          const mode = Object.values(GAME_MODES).find(m => m.id === saved.modeId);
           set({
-            currentMode: mode ?? get().currentMode,
-            opponent: ['people', 'online'].includes(saved.opponent) ? saved.opponent : 'computer',
+            others: readOthers(saved),
             teamsUp: saved.teamsUp === true,
             cheats: saved.cheats === true,
             cheat: { ...NO_CHEAT, ...saved.cheat },
@@ -480,7 +472,6 @@ export const useGameStore = create<GameState>((set, get) => {
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds
               : [],
-            level: ['easy', 'normal', 'hard'].includes(saved.level) ? saved.level : 'normal',
           });
         }
         if (recordsText) {
@@ -498,7 +489,6 @@ export const useGameStore = create<GameState>((set, get) => {
     gameId: 0,
     match: null,
     seats: [],
-    matchLevel: 'normal',
     matchTeamsUp: false,
     matchCheat: null,
     history: [],
@@ -537,7 +527,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     replaceWithComputer: player =>
-      set({ seats: get().seats.map((seat, i) => (i === player ? 'computer' : seat)) }),
+      set({ seats: get().seats.map((seat, i) => (i === player ? 'normal' : seat)) }),
 
     endApart: () => {
       if (!get().isApart) return;
@@ -554,16 +544,16 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     newMatch: () => {
-      const { currentMode, level, teamsUp, cheats, cheat } = get();
-      const opponent = fitOpponent(get().opponent, currentMode);
-      const isTeam = teamsUp && canTeamUp(currentMode, opponent);
-      const picked = cheats && opponent === 'computer' ? fitCheat(cheat, currentMode) : null;
-      start(currentMode, seatsFor(currentMode, opponent), level, isTeam, picked);
+      const { others, teamsUp, cheats, cheat } = get();
+      const mode = modeFor(others);
+      const picked = cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null;
+      const players = others.filter((seat): seat is Player => seat !== 'empty');
+      start(mode, ['you', ...players], teamsUp && canTeamUp(others), picked);
     },
 
     rematch: () => {
-      const { match, seats, matchLevel, matchTeamsUp, matchCheat } = get();
-      if (match) start(match.mode, seats, matchLevel, matchTeamsUp, matchCheat);
+      const { match, seats, matchTeamsUp, matchCheat } = get();
+      if (match) start(match.mode, seats, matchTeamsUp, matchCheat);
     },
 
     flipPiece: pieceIndex => play({ type: 'flip', pieceIndex }),
@@ -571,12 +561,13 @@ export const useGameStore = create<GameState>((set, get) => {
     capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
     playComputerTurn: () => {
-      const { match, seats, matchLevel, matchTeamsUp, matchCheat, history } = get();
+      const { match, seats, matchTeamsUp, matchCheat, history } = get();
       if (!match || match.status === 'ended') return;
-      if (seats[match.currentPlayerIndex] !== 'computer') return;
+      const level = seats[match.currentPlayerIndex];
+      if (!isComputer(level)) return;
 
-      // The person is always player 0
-      const action = think(match, history, matchLevel, {
+      // Computers team up only against one person, who is player 0
+      const action = think(match, history, level, {
         targetFactionId: matchTeamsUp ? match.playerFactionMap[0] : null,
         peeks: matchCheat?.computerPeeks,
       });
@@ -586,7 +577,7 @@ export const useGameStore = create<GameState>((set, get) => {
     suggest: () => {
       const { match, seats, matchCheat, history } = get();
       if (!match || match.status === 'ended') return;
-      if (seats[match.currentPlayerIndex] === 'computer') return;
+      if (isComputer(seats[match.currentPlayerIndex])) return;
       set({ suggestion: think(match, history, 'hard', { peeks: matchCheat?.peeks }) });
     },
 

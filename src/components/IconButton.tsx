@@ -21,6 +21,10 @@ export const ICONS = {
   next: require('../../assets/icons/next.png'),
   play: require('../../assets/icons/play.png'),
   pause: require('../../assets/icons/pause.png'),
+  person: require('../../assets/icons/person.png'),
+  robot: require('../../assets/icons/robot.png'),
+  plus: require('../../assets/icons/plus.png'),
+  down: require('../../assets/icons/down.png'),
 };
 export type IconName = keyof typeof ICONS;
 

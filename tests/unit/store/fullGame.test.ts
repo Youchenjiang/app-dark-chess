@@ -32,7 +32,9 @@ function expectConsistent(match: Match): void {
 }
 
 function playRandomGame(mode: GameMode, random: () => number, maxTurns: number): Match {
-  useGameStore.setState({ currentMode: mode });
+  useGameStore.setState({
+    others: mode.playerCount === 2 ? ['friend', 'empty'] : ['friend', 'friend'],
+  });
   useGameStore.getState().newMatch();
 
   for (let turn = 0; turn < maxTurns; turn++) {

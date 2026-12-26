@@ -5,12 +5,12 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as engine from '../../../src/core/GameEngine';
+import { Player } from '../../../src/store/seats';
 import { GAME_MODES } from '../../../src/core/GameModes';
 import { Match } from '../../../src/core/types';
 import { NO_CHEAT, useGameStore } from '../../../src/store/gameStore';
 import {
   PAST_GAMES_LIMIT,
-  PastGame,
   gameToText,
   textToGame,
   textToPastGames,
@@ -28,9 +28,7 @@ beforeEach(() => {
   (AsyncStorage.setItem as jest.Mock).mockImplementation(async (k, v) => void storage.set(k, v));
   (AsyncStorage.removeItem as jest.Mock).mockImplementation(async k => void storage.delete(k));
   useGameStore.setState({
-    currentMode: GAME_MODES.threeKingdoms,
-    opponent: 'people',
-    level: 'easy',
+    others: ['friend', 'friend'],
     teamsUp: false,
     cheats: false,
     cheat: NO_CHEAT,
@@ -71,7 +69,9 @@ describe.each(Object.values(GAME_MODES).map(mode => [mode.name, mode] as const))
   (_name, mode) => {
     it('should come back position by position, without asking the rules', () => {
       for (let game = 0; game < 8; game++) {
-        useGameStore.setState({ currentMode: mode });
+        useGameStore.setState({
+          others: mode.playerCount === 2 ? ['friend', 'empty'] : ['friend', 'friend'],
+        });
         playGame();
         const { match, history } = store();
         const text = gameToText({ match: match!, history });
@@ -95,7 +95,7 @@ describe.each(Object.values(GAME_MODES).map(mode => [mode.name, mode] as const))
 
 describe('The list', () => {
   it('should keep the latest games, drop the oldest, and survive a relaunch', async () => {
-    useGameStore.setState({ currentMode: GAME_MODES.classic });
+    useGameStore.setState({ others: ['friend', 'empty'] });
     for (let game = 0; game < PAST_GAMES_LIMIT + 2; game++) {
       playGame();
     }
@@ -109,11 +109,11 @@ describe('The list', () => {
     await store().restore();
     expect(store().pastGames).toEqual(kept);
     const newest = await store().openPastGame(kept[0].id);
-    expect(newest).toMatchObject({ match, history, seats: ['human', 'human'], matchCheat: null });
+    expect(newest).toMatchObject({ match, history, seats: ['you', 'friend'], matchCheat: null });
   });
 
   it('should say how each game went', () => {
-    useGameStore.setState({ currentMode: GAME_MODES.classic });
+    useGameStore.setState({ others: ['friend', 'empty'] });
     playGame();
     const [game] = store().pastGames;
     expect(describeOutcome(game)).toMatch(/^([紅黑]方贏|和)$/);
@@ -121,13 +121,15 @@ describe('The list', () => {
 
     const own = {
       ...game,
-      seats: ['human', 'computer', 'computer'] as PastGame['seats'],
       ownColor: 'red' as const,
-      level: 'hard' as const,
+      seats: ['you', 'hard', 'hard'] as Player[],
       cheat: NO_CHEAT,
     };
     expect(describePastSetup({ ...own, modeId: 'three-kingdoms', teamsUp: true })).toBe(
       '三國・困難・聯手・作弊'
+    );
+    expect(describePastSetup({ ...game, seats: ['you', 'friend', 'easy'] })).toBe(
+      '經典・朋友・簡單'
     );
     expect(describeOutcome({ ...own, outcome: 'win' })).toBe('贏');
     expect(describeOutcome({ ...own, outcome: 'loss' })).toBe('輸');
@@ -140,7 +142,7 @@ describe('The list', () => {
   });
 
   it('should keep a game the person was knocked out of, but not one left before it was decided', () => {
-    useGameStore.setState({ opponent: 'computer' });
+    useGameStore.setState({ others: ['easy', 'easy'] });
     const isOut = () =>
       !store().match!.activeFactions.includes(store().match!.playerFactionMap[0]!);
     const isDecided = () => store().match!.status === 'in-progress' && isOut();
@@ -169,7 +171,7 @@ describe('The list', () => {
 
 describe('Damaged storage', () => {
   it('should leave out a game that cannot be read, without a fuss', async () => {
-    useGameStore.setState({ currentMode: GAME_MODES.classic });
+    useGameStore.setState({ others: ['friend', 'empty'] });
     playGame();
     await flush();
     const [{ id }] = store().pastGames;
@@ -212,5 +214,10 @@ describe('Damaged storage', () => {
     expect(textToPastGames('{}')).toEqual([]);
     const lines = [null, 3, { ...game, modeId: 'chess' }, { ...game, endedAt: 'today' }, game];
     expect(textToPastGames(JSON.stringify(lines))).toEqual([game]);
+
+    // Written before every seat had its own level
+    const old = { ...game, seats: ['human', 'computer'], level: 'hard' };
+    const [read] = textToPastGames(JSON.stringify([old, { ...game, seats: ['nobody'] }]));
+    expect(read).toEqual({ ...game, seats: ['you', 'hard'] });
   });
 });
