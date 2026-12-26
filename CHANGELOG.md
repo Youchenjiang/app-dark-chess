@@ -5,13 +5,18 @@
 ## 1.3.0 - 2026-12-26
 
 - 六種棋都能聯機，最多三支手機一起玩
-- 跳棋換成小一點的棋盤，「更多」裡有四種可以選
+- 跳棋有四種棋盤可以選
+- 玩法圖卡會動了，三方棋子形狀一樣
+
+Checkers now begin on a smaller board. Phones with an older version cannot join these rooms.
 
 ## 1.2.0 - 2026-12-26
 
 - 玩法圖卡會動了，棋子走給你看
 - 換了對手，「新的一局」就變成大按鈕
 - 三方棋子形狀一樣，記號可在設定打開
+
+Never published: all of it came with 1.3.0.
 
 ## 1.1.0 - 2026-12-26
 
