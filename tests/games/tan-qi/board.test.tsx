@@ -1,17 +1,20 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/tan-qi';
-import { Action, State, isLiningUp } from '../../../src/games/tan-qi/engine';
-import { layoutFor } from '../../../src/games/tan-qi/layout';
+import { Action, State } from '../../../src/games/tan-qi/engine';
+import { layoutFor, layoutOfOwnPart } from '../../../src/games/tan-qi/layout';
 import { Shot, Spot } from '../../../src/games/tan-qi/physics';
-import { LINE_UPS } from '../../../src/games/tan-qi/places';
+import { CIRCLES, TEAMS } from '../../../src/games/tan-qi/places';
 
 const { Board, Emblem, engine } = game;
 const SIZE = { width: 340, height: 560 };
 const start = engine.start(3, () => 0);
+/** Everybody has 將, 騎, 象, 車 and 卒, in this order */
+const ORDER = [9, 4, 1, 5, 3];
+const TEAM = ORDER.map((circle, kind): [number, number] => [circle, kind]);
 const ready = [0, 1, 2].reduce(
-  (state, player) =>
-    engine.apply(state, player, { places: LINE_UPS[0].map(([x, y]): Spot => [x, y]) }),
+  (state, player) => engine.apply(state, player, { team: TEAM }),
   start
 );
 
@@ -37,11 +40,32 @@ const finger = (name: string, id: string, [x, y]: Spot) =>
     nativeEvent: { locationX: x, locationY: y, pageX: x, pageY: y },
   });
 /** Down on a place of the arena, and from there so far, in dp */
-function drag(id: string, from: Spot, [dx, dy]: Spot, viewer = 0) {
+function drag(from: Spot, [dx, dy]: Spot, viewer = 0) {
   const [x, y] = layoutFor(SIZE.width, SIZE.height, 3, viewer).toScreen(from);
-  finger('responderGrant', id, [x, y]);
-  finger('responderMove', id, [x + dx, y + dy]);
-  return () => finger('responderRelease', id, [x + dx, y + dy]);
+  finger('responderGrant', 'arena-board', [x, y]);
+  finger('responderMove', 'arena-board', [x + dx, y + dy]);
+  return () => finger('responderRelease', 'arena-board', [x + dx, y + dy]);
+}
+
+/** Where a circle is while the team is chosen */
+function circleAt(circle: number): Spot {
+  const { height } = StyleSheet.flatten(screen.getByTestId('line-up').props.style);
+  return layoutOfOwnPart(SIZE.width, height).toScreen(CIRCLES[circle]);
+}
+/** From one circle to another, or a tap on one */
+function carry(from: number, to: number) {
+  finger('responderGrant', 'line-up', circleAt(from));
+  finger('responderMove', 'line-up', circleAt(to));
+  finger('responderRelease', 'line-up', circleAt(to));
+}
+const tap = (circle: number) => carry(circle, circle);
+const pressKind = (kind: number) => fireEvent.press(screen.getByTestId(`kind-${kind}`));
+/** What is brought when one begins now, by circle */
+function broughtNow() {
+  fireEvent.press(screen.getByText('開戰'));
+  const action = onAction.mock.calls[onAction.mock.calls.length - 1][0];
+  expect(engine.isAllowed!(start, 0, action)).toBe(true);
+  return Object.fromEntries(action.team);
 }
 
 beforeEach(() => {
@@ -50,63 +74,99 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-describe('Putting pieces in place', () => {
-  it('should move a piece, put it back where there is no room, and begin', () => {
+describe('Choosing the pieces', () => {
+  const OFFERED = Object.fromEntries(TEAMS[0]);
+  // What was brought last is offered again, so every test begins with the first
+  beforeEach(() => {
+    const suggestion = engine.legalActions(start, 0)[0];
+    render(board({ state: start, suggestion }));
+    onHint.mockClear();
+  });
+
+  it('should begin at once with what is offered', () => {
+    expect(broughtNow()).toEqual(OFFERED);
+  });
+
+  it('should swap the piece that was tapped for another kind, two of a kind at most', () => {
+    tap(3); // 卒
+    expect(onHint).toHaveBeenLastCalledWith('卒：個子小，不容易被撞到');
+    pressKind(1);
+    expect(onHint).toHaveBeenLastCalledWith('騎：衝得最快最遠');
+    tap(9); // 將
+    pressKind(1);
+    expect(onHint).toHaveBeenLastCalledWith('騎最多帶 2 顆');
+    pressKind(0); // What it is already
+    pressKind(4);
+    expect(onHint).toHaveBeenLastCalledWith('先點沙場上的棋子');
+    expect(broughtNow()).toEqual({ ...OFFERED, 3: 1 });
+  });
+
+  it('should carry a piece to another circle, or change places with who stands there', () => {
+    carry(9, 0);
+    carry(1, 3);
+    const { 9: general, 1: elephant, 3: soldier, ...others } = OFFERED;
+    expect(broughtNow()).toEqual({ ...others, 0: general, 3: elephant, 1: soldier });
+  });
+
+  it('should move the piece that was tapped to the circle that is tapped next', () => {
+    tap(9);
+    tap(11);
+    tap(6); // Nobody is chosen any more
+    const { 9: general, ...others } = OFFERED;
+    expect(broughtNow()).toEqual({ ...others, 11: general });
+  });
+
+  it('should leave a piece that is let go beside the circles', () => {
+    finger('responderGrant', 'line-up', circleAt(9));
+    finger('responderMove', 'line-up', [5, 5]);
+    finger('responderRelease', 'line-up', [5, 5]);
+    finger('responderGrant', 'line-up', circleAt(9));
+    finger('responderMove', 'line-up', circleAt(0));
+    finger('responderTerminate', 'line-up', circleAt(0));
+    finger('responderRelease', 'line-up', circleAt(0));
+    expect(broughtNow()).toEqual(OFFERED);
+  });
+
+  it('should offer other teams, and remember the one that was brought', () => {
+    fireEvent.press(screen.getByText('換一組'));
+    const brought = broughtNow();
+    expect(brought).toEqual(Object.fromEntries(TEAMS[1]));
+    screen.unmount();
     render(board({ state: start }));
-    const isAt = () => screen.getByTestId('place-0').props.style;
-    const before = isAt();
-    const letGo = drag('line-up', [0, 800], [0, -400]);
-    expect(onHint).toHaveBeenLastCalledWith('這裡放不下');
-    letGo();
-    expect(isAt()).toEqual(before);
-    drag('line-up', [0, 800], [4, -30])();
-    expect(isAt()).not.toEqual(before);
-    drag('line-up', [0, -600], [0, 60])(); // Nobody there
-    fireEvent.press(screen.getByText('開戰'));
-    const { places } = onAction.mock.calls[0][0];
-    expect(places.slice(1)).toEqual(LINE_UPS[0].slice(1));
-    expect(engine.isAllowed!(start, 0, { places })).toBe(true);
+    expect(broughtNow()).toEqual(brought);
   });
 
-  it('should offer other ways, and take the one that is suggested', () => {
-    render(board({ state: start, player: 1, viewer: 1 }));
-    fireEvent.press(screen.getByText('換排法'));
-    fireEvent.press(screen.getByText('開戰'));
-    const [first] = onAction.mock.calls[0];
-    expect(isLiningUp(first)).toBe(true);
-    const suggestion = engine.legalActions(start, 1)[3];
-    screen.rerender(board({ state: start, player: 1, viewer: 1, suggestion }));
-    fireEvent.press(screen.getByText('開戰'));
-    expect(onAction).toHaveBeenLastCalledWith(suggestion);
-  });
-
-  it('should wait for the others without buttons', () => {
+  it('should show the own pieces while the others choose, without buttons', () => {
     const placed = engine.apply(start, 1, engine.legalActions(start, 1)[2]);
-    render(board({ state: placed, player: null, viewer: 1 }));
+    screen.rerender(board({ state: placed, player: null, viewer: 1 }));
     expect(onHint).toHaveBeenLastCalledWith('等別人排好');
     expect(screen.queryByText('開戰')).toBeNull();
+    expect(screen.getAllByLabelText('象')).toHaveLength(2);
   });
 });
 
 describe('Shooting', () => {
+  /** Where our 將 stands */
+  const OWN = ready.spots[0]!;
+
   it('should shoot the way opposite to the pull, and say what the piece can do', () => {
     render(board({}));
     expect(onHint).toHaveBeenLastCalledWith('按住棋子往後拉');
-    const letGo = drag('arena-board', [0, 800], [0, 60]);
-    expect(screen.getByTestId('sling')).toBeTruthy();
+    const letGo = drag(OWN, [0, 60]);
+    expect(screen.getByTestId('aim')).toBeTruthy();
     expect(onHint).toHaveBeenLastCalledWith('撞出別人，再彈一次');
     letGo();
     const shot: Shot = onAction.mock.calls[0][0];
     expect([shot.piece, shot.dx]).toEqual([0, 0]);
     expect(shot.dy).toBeLessThan(-80);
-    expect(shot.dy).toBeGreaterThan(-130);
-    expect(screen.queryByTestId('sling')).toBeNull();
+    expect(shot.dy).toBeGreaterThan(-160);
+    expect(screen.queryByTestId('aim')).toBeNull();
   });
 
   it('should pull no further than a full pull, and turn with the viewer', () => {
     const state: State = { ...ready, turn: 1 };
     render(board({ state, player: 1, viewer: 1 }));
-    drag('arena-board', state.spots[5]!, [0, 900], 1)();
+    drag(state.spots[5]!, [0, 900], 1)();
     const shot = onAction.mock.calls[0][0];
     expect(shot.piece).toBe(5);
     expect(engine.isAllowed!(state, 1, shot)).toBe(true);
@@ -115,12 +175,12 @@ describe('Shooting', () => {
 
   it('should not shoot after a short pull, from an empty place, or with a rival’s piece', () => {
     render(board({}));
-    const letGo = drag('arena-board', [0, 800], [2, 3]);
+    const letGo = drag(OWN, [2, 3]);
     expect(onHint).toHaveBeenLastCalledWith('往後拉，再放開');
     letGo();
-    drag('arena-board', [0, 0], [0, 80])();
-    drag('arena-board', ready.spots[5]!, [0, 80])();
-    drag('arena-board', [0, 800], [0, 80]);
+    drag([0, -300], [0, 80])();
+    drag(ready.spots[5]!, [0, 80])();
+    drag(OWN, [0, 80]);
     finger('responderTerminate', 'arena-board', [0, 0]);
     finger('responderRelease', 'arena-board', [0, 0]);
     expect(onAction).not.toHaveBeenCalled();
@@ -128,7 +188,7 @@ describe('Shooting', () => {
 
   it('should leave the pieces alone while it is not their turn', () => {
     render(board({ player: null }));
-    drag('arena-board', [0, 800], [0, 80])();
+    drag(OWN, [0, 80])();
     expect(onAction).not.toHaveBeenCalled();
   });
 
@@ -169,8 +229,8 @@ describe('How an action is told', () => {
       sound: 'capture',
     });
     expect(tell({ 0: [800, 0], 5: [0, 0] }, shot).text).toBe('自己掉了');
-    expect(tell({ 0: [0, 0], 7: [500, 0] }, { ...shot, dx: 90 }).text).toBe('將撞一下');
-    expect(tell({ 0: [0, 0], 7: [0, 500] }, { ...shot, dx: 90 }).text).toBe('將沒撞到');
+    expect(tell({ 0: [0, 0], 7: [500, 0] }, { ...shot, dx: 130 }).text).toBe('將撞一下');
+    expect(tell({ 0: [0, 0], 7: [0, 500] }, { ...shot, dx: 130 }).text).toBe('將沒撞到');
   });
 
   it('should be heard when it hits, and take less time after a pull by hand', () => {

@@ -15,8 +15,9 @@ import {
   isPreparing,
   playerCountOf,
 } from './engine';
-import { FULL_PULL, Shot, Spot, simulate } from './physics';
-import { CATAPULT, SIZE, UNITS, kindOf, ownerOf, unitOf } from './units';
+import { FLIGHT_LENGTH, FRICTION, FULL_PULL, Shot, Spot, simulate } from './physics';
+import { BEST_TEAMS, CIRCLES, TEAMS, Team, countKind } from './places';
+import { CATAPULT, MOST_OF_A_KIND, SIZE, UNITS, ownerOf } from './units';
 
 interface Skill {
   /** Shots it thinks through */
@@ -35,8 +36,6 @@ const RETRY_SHOTS = 4;
 
 /** What a piece is worth to its side */
 const WORTH = [1.35, 1.1, 1.2, 1.3, 0.8];
-/** How far a stone flies at a full pull */
-const FLIGHT_LENGTH = 1500;
 
 /** Around 0, mostly within -1 to 1 */
 const shake = (random: () => number) => (random() + random() + random() - 1.5) * 1.4;
@@ -57,8 +56,9 @@ function shaken({ piece, dx, dy }: Shot, amount: number, random: () => number): 
 /** Shots worth a thought: at every rival from several sides, and back towards the middle */
 function findShots(state: State, player: number): Shot[] {
   const shots: Shot[] = [];
-  UNITS.forEach((unit, kind) => {
-    const piece = player * SIZE + kind;
+  Array.from({ length: SIZE }, (_, i) => player * SIZE + i).forEach(piece => {
+    const kind = state.kinds[piece];
+    const unit = UNITS[kind];
     const spot = state.spots[piece];
     if (!spot) return;
     const [x, y] = spot;
@@ -82,7 +82,7 @@ function findShots(state: State, player: number): Shot[] {
         });
         return;
       }
-      const reach = unit.radius + unitOf(other).radius;
+      const reach = unit.radius + UNITS[state.kinds[other]].radius;
       const [sx, sy] = [-(ty - y) / length, (tx - x) / length];
       [0, -0.35, 0.35, -0.7, 0.7].forEach(side => {
         [1, 0.75, 0.5].forEach(strength =>
@@ -94,7 +94,8 @@ function findShots(state: State, player: number): Shot[] {
     const away = Math.sqrt(x * x + y * y);
     if (away > 350) {
       const way = away * 0.7;
-      const part = kind === CATAPULT ? way / FLIGHT_LENGTH : Math.sqrt(way * 2 * 1900) / unit.speed;
+      const part =
+        kind === CATAPULT ? way / FLIGHT_LENGTH : Math.sqrt(way * 2 * FRICTION) / unit.speed;
       aim(0, 0, FULL_PULL * Math.min(1, part));
     }
   });
@@ -119,7 +120,7 @@ function judge(state: State, player: number, spots: (Spot | null)[]): number {
   spots.forEach((spot, piece) => {
     if (!state.spots[piece]) return;
     const side = ownerOf(piece);
-    const worth = WORTH[kindOf(piece)];
+    const worth = WORTH[state.kinds[piece]];
     if (spot) left[side] += 1;
     const value = spot ? worth * (1 - 0.42 * danger(spot, radius)) : 0;
     // Whoever is ahead is everybody's rival
@@ -134,6 +135,25 @@ function judge(state: State, player: number, spots: (Spot | null)[]): number {
   return score;
 }
 
+/** Anything that is allowed, wherever there is a circle */
+function anyTeam(random: () => number): Team {
+  const free = CIRCLES.map((_, circle) => circle);
+  const team: Team = [];
+  while (team.length < SIZE) {
+    const kind = Math.floor(random() * UNITS.length);
+    if (countKind(team, kind) === MOST_OF_A_KIND) continue;
+    team.push([free.splice(Math.floor(random() * free.length), 1)[0], kind]);
+  }
+  return team;
+}
+
+/** The easy one takes what comes, the others know what goes well together */
+function chooseTeam(level: Level, random: () => number): Team {
+  if (level === 'easy') return anyTeam(random);
+  const known = level === 'hard' ? BEST_TEAMS : TEAMS;
+  return known[Math.floor(random() * known.length)].map(([circle, kind]) => [circle, kind]);
+}
+
 export function chooseAction(
   view: State,
   player: number,
@@ -141,14 +161,15 @@ export function chooseAction(
   { random, isPastDeadline }: ThinkingOptions
 ): Action {
   if (isPreparing(view)) {
-    const offers = engine.legalActions(view, player);
-    return offers[Math.floor(random() * offers.length)];
+    return { team: chooseTeam(level, random) };
   }
   const { tries, shake: amount, retries } = SKILLS[level];
   const ground = { radius: view.radius, isFenced: isFenced(view) };
-  const valueOf = (shot: Shot) => judge(view, player, simulate(view.spots, shot, ground).spots);
+  const valueOf = (shot: Shot) =>
+    judge(view, player, simulate(view.spots, view.kinds, shot, ground).spots);
 
-  const shots = findShots(view, player);
+  const found = findShots(view, player);
+  const shots = found.length > 0 ? found : (engine.legalActions(view, player) as Shot[]);
   for (let i = shots.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [shots[i], shots[j]] = [shots[j], shots[i]];

@@ -3,56 +3,78 @@
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../../ui/theme';
 import type { GameRules, PictureProps, RuleCard, SideColor } from '../types';
 import { FENCED_SHOTS, FIRST_SMALLER_ROUND, LAST_ROUND } from './engine';
-import { Piece } from './Piece';
+import { Ground, circle } from './Ground';
+import { TILT } from './layout';
+import { Piece, boxOf } from './Piece';
 import { sidesOf } from './sides';
-import { UNITS } from './units';
+import { MOST_OF_A_KIND, UNITS } from './units';
+
+const ARROW = require('./images/arrow.png');
+
+/** Whoever goes with an elephant, a soldier, and so on */
+const [GENERAL, , ELEPHANT, , SOLDIER] = [0, 1, 2, 3, 4];
 
 /** The arena behind a scene, or as much of it as there is room for */
 const Sand: React.FC<{ x: number; y: number; radius: number }> = ({ x, y, radius }) => (
-  <>
-    {[radius + 9, radius].map((half, i) => (
-      <View
-        key={half}
-        style={[
-          i === 0 ? styles.drop : styles.sand,
-          { left: x - half, top: y - half, width: half * 2, height: half * 2, borderRadius: half },
-        ]}
-      />
-    ))}
-  </>
+  <Ground at={[x, y]} reach={radius * 1.1}>
+    <View style={[circle(radius * 1.1, radius * 1.08), styles.bank]} />
+    <View style={[circle(radius * 1.1, radius), styles.sand]} />
+  </Ground>
 );
 
 const Finger: React.FC = () => <View style={styles.finger} />;
 
+interface FigureProps {
+  /** As in Actor; the spot is the one it stands on */
+  at: React.ComponentProps<typeof Actor>['at'];
+  kind: number;
+  color: SideColor;
+  unit: number;
+  isFacingLeft?: boolean;
+}
+const Figure: React.FC<
+  FigureProps & Pick<React.ComponentProps<typeof Actor>, 'fades' | 'goes' | 'grows'>
+> = ({ at, unit, goes, fades, grows, ...look }) => {
+  const { width, height } = boxOf(unit);
+  return (
+    <Actor at={at} size={width} height={height} {...{ goes, fades, grows }}>
+      <Piece {...look} unit={unit} />
+    </Actor>
+  );
+};
+
 /** Back with a finger, and off it goes */
 const PullBack = ({ width, height, isPlaying }: PictureProps) => {
-  const size = Math.min(50, height * 0.21);
   const x = width / 2;
   // All of the sand, with room below it to pull
-  const radius = Math.min(width * 0.44, height * 0.36);
-  const middle = radius + 10;
-  const home: Spot = [x, middle + radius * 0.5];
-  const back: Spot = [x, height - size / 2 - 5];
-  const away: Spot = [x, middle - radius * 0.55];
+  const radius = Math.min(width * 0.46, height * 0.46);
+  const unit = Math.min(0.24, height / 900);
+  const middle = height * 0.08 + radius * TILT;
+  const home: Spot = [x, middle + radius * 0.4 * TILT];
+  const back: Spot = [x, height - 20];
+  const away: Spot = [x, middle - radius * 0.35 * TILT];
   return (
     <View style={[styles.scene, { width, height }]}>
       <Sand x={x} y={middle} radius={radius} />
       <Stage {...{ width, height, isPlaying }} moments={3} still={1} style={styles.over}>
-        {[0, 1, 2, 3].map(i => (
-          <Actor key={i} at={[x, home[1] - size * 0.72 - i * 13]} size={8} comes={1}>
+        <Figure at={[home, home, away]} kind={GENERAL} color="red" unit={unit} />
+        {[1, 2, 3, 4].map(i => (
+          <Actor
+            key={i}
+            at={[x, home[1] + ((back[1] - home[1]) * i) / 5.4]}
+            size={6}
+            {...(isPlaying ? { goes: 2 } : { comes: 1 })}
+          >
             <View style={styles.dot} />
           </Actor>
         ))}
-        <Actor at={home} size={size}>
-          <View style={[styles.place, { width: size, height: size, borderRadius: size / 2 }]} />
-        </Actor>
-        <Actor at={[home, back, away]} size={size}>
-          <Piece word="將" color="red" size={size} />
+        <Actor at={[x, home[1] - 170 * unit]} size={30} goes={2}>
+          <Image source={ARROW} fadeDuration={0} resizeMode="stretch" style={styles.arrow} />
         </Actor>
         <Actor at={[home, back, back]} size={30} goes={2}>
           <Finger />
@@ -64,28 +86,33 @@ const PullBack = ({ width, height, isPlaying }: PictureProps) => {
 
 /** Whoever is pushed over the edge is gone */
 const KnockOff = ({ width, height, isPlaying }: PictureProps) => {
-  const size = Math.min(50, height * 0.22);
-  const radius = Math.min(width * 0.36, height / 2 - 10);
-  const [x, y] = [width / 2 - size * 0.6, height / 2];
+  const unit = Math.min(0.24, height / 900);
+  const radius = Math.min(width * 0.36, height * 0.56);
+  const [x, y] = [width / 2 - 100 * unit, height * 0.56];
   const edge = x + radius;
-  const target: Spot = [edge - size * 0.75, y];
+  const target: Spot = [edge - 100 * unit, y];
   return (
     <View style={[styles.scene, { width, height }]}>
       <Sand x={x} y={y} radius={radius} />
       <Stage {...{ width, height, isPlaying }} moments={3} still={1} style={styles.over}>
-        <Actor at={[target, target, [edge + size * 0.8, y]]} size={size} fades={2}>
-          <Piece word="卒" color="black" size={size} />
-        </Actor>
-        <Actor
+        <Figure
+          at={[target, target, [edge + 170 * unit, y]]}
+          kind={SOLDIER}
+          color="black"
+          unit={unit}
+          isFacingLeft
+          fades={2}
+        />
+        <Figure
           at={[
-            [x - size * 0.4, y],
-            [target[0] - size, y],
-            [target[0] - size * 0.7, y],
+            [x - radius * 0.5, y],
+            [target[0] - 175 * unit, y],
+            [target[0] - 110 * unit, y],
           ]}
-          size={size}
-        >
-          <Piece word="將" color="red" size={size} />
-        </Actor>
+          kind={ELEPHANT}
+          color="red"
+          unit={unit}
+        />
       </Stage>
     </View>
   );
@@ -94,26 +121,31 @@ const KnockOff = ({ width, height, isPlaying }: PictureProps) => {
 /** Every kind, with what it is good at */
 const Kinds = ({ width, height, isPlaying }: PictureProps) => {
   const row = height / UNITS.length;
-  const size = Math.min(42, row - 5);
-  const text = Math.min(190, width - size - 14);
-  const left = (width - size - 12 - text) / 2;
+  const unit = Math.min(0.17, row / 370);
+  const size = 330 * unit;
+  const text = Math.min(230, width - size - 10);
+  const left = (width - size - 8 - text) / 2;
   return (
     <Stage {...{ width, height, isPlaying }} moments={UNITS.length + 1} still={0}>
-      {UNITS.map(({ word, skill, radius }, i) => {
+      {UNITS.map(({ word, skill }, i) => {
         const y = (i + 0.5) * row;
-        const across = Math.min(size, (size * radius) / 105);
         return (
           <React.Fragment key={word}>
-            <Actor at={[left + size / 2, y]} size={across} grows={[i + 1]}>
-              <Piece word={word} color="red" size={across} />
-            </Actor>
-            <Actor at={[left + size + 12 + text / 2, y]} size={text} height={row}>
+            <Figure
+              at={[left + size / 2, y + 95 * unit]}
+              kind={i}
+              color="red"
+              unit={unit}
+              grows={[i + 1]}
+            />
+            <Actor at={[left + size + 8 + text / 2, y]} size={text} height={row}>
               <Text
                 {...ONE_LINE}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 style={[styles.skill, { width: text }]}
               >
-                {skill}
+                <Text style={styles.word}>{word}</Text>
+                {`　${skill}`}
               </Text>
             </Actor>
           </React.Fragment>
@@ -126,9 +158,9 @@ const Kinds = ({ width, height, isPlaying }: PictureProps) => {
 /** One after the other goes, until one colour is left */
 const lastOneOf = (sides: readonly SideColor[]) => {
   const LastOne: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
-    const radius = Math.min(width, height) / 2 - 10;
-    const size = radius * 0.46;
-    const [x, y] = [width / 2, height / 2];
+    const radius = Math.min(width * 0.42, height * 0.58);
+    const unit = Math.min(0.24, height / 900);
+    const [x, y] = [width / 2, height * 0.56];
     const rivals = sides.slice(1);
     return (
       <View style={[styles.scene, { width, height }]}>
@@ -141,24 +173,29 @@ const lastOneOf = (sides: readonly SideColor[]) => {
         >
           {rivals.map((color, i) => {
             const side = i === 0 ? -1 : 1;
-            const from: Spot = [x + side * radius * 0.52, y - radius * 0.35];
+            const from: Spot = [x + side * radius * 0.55, y - radius * 0.25 * TILT];
             return (
-              <Actor
+              <Figure
                 key={color}
                 at={[
                   ...Array.from({ length: i + 1 }, () => from),
-                  [x + side * radius * 1.3, y - radius * 0.75],
+                  [x + side * radius * 1.25, y - radius * 0.45 * TILT],
                 ]}
-                size={size}
+                kind={SOLDIER}
+                color={color}
+                unit={unit}
+                isFacingLeft={side === 1}
                 goes={i + 1}
-              >
-                <Piece word="卒" color={color} size={size} />
-              </Actor>
+              />
             );
           })}
-          <Actor at={[x, y + radius * 0.3]} size={size * 1.25} grows={[rivals.length + 1]}>
-            <Piece word="將" color={sides[0]} size={size * 1.25} />
-          </Actor>
+          <Figure
+            at={[x, y + radius * 0.4 * TILT]}
+            kind={GENERAL}
+            color={sides[0]}
+            unit={unit * 1.15}
+            grows={[rivals.length + 1]}
+          />
         </Stage>
       </View>
     );
@@ -167,7 +204,8 @@ const lastOneOf = (sides: readonly SideColor[]) => {
 };
 
 const DETAILS = [
-  '開局先在自己那區排棋子',
+  '開局先選五顆，站到圈圈裡',
+  `同一種最多帶 ${MOST_OF_A_KIND} 顆`,
   '大家都排好才看得到別人的',
   '拉得越遠，彈得越用力',
   `前 ${FENCED_SHOTS} 次出手有圍欄，不會掉`,
@@ -181,7 +219,7 @@ const DETAILS = [
 export const rules = (playerCount: number): GameRules => {
   const cards: RuleCard[] = [
     { line: '往後拉，放開就彈出去', spoken: '手指按住紅棋往後拉，放開後往前衝', Picture: PullBack },
-    { line: '撞出沙場就沒了', spoken: '紅棋把黑棋撞出沙場', Picture: KnockOff },
+    { line: '撞出沙場就沒了', spoken: '紅象把黑卒撞出沙場', Picture: KnockOff },
     {
       line: '五種棋子各有本事',
       spoken: UNITS.map(({ word, skill }) => `${word}：${skill}`).join('。'),
@@ -199,10 +237,10 @@ export const rules = (playerCount: number): GameRules => {
 const styles = StyleSheet.create({
   scene: { overflow: 'hidden' },
   over: { position: 'absolute', left: 0, top: 0 },
-  drop: { position: 'absolute', backgroundColor: '#B98A55' },
-  sand: { position: 'absolute', backgroundColor: '#EDD3A0' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.boardFrame },
-  place: { backgroundColor: 'rgba(90, 55, 20, 0.25)' },
+  bank: { backgroundColor: '#B98A55' },
+  sand: { backgroundColor: '#EDD3A0' },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.boardFrame },
+  arrow: { width: 34, height: 24, transform: [{ rotate: '-90deg' }] },
   finger: {
     width: 30,
     height: 30,
@@ -211,5 +249,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accentText,
     backgroundColor: 'rgba(59, 42, 26, 0.45)',
   },
-  skill: { fontSize: 18, color: COLORS.text },
+  skill: { fontSize: 17, color: COLORS.text },
+  word: { fontWeight: 'bold' },
 });

@@ -1,46 +1,34 @@
 /**
- * ShootingBoard - The arena while everybody shoots. Pull one of your pieces back with a finger and let go.
+ * ShootingBoard - The arena while everybody shoots. Pull back from one of your pieces and let go.
  *
  * A shot is played as a film: worked out at once, then shown by the phone's own animations, so it
  * runs smoothly even while the app thinks about something else.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, GestureResponderEvent, StyleSheet, View } from 'react-native';
+import { Animated, Easing, GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
 import type { BoardProps } from '../types';
-import { Arena } from './Arena';
-import { LEAST_PULL, LastShot, State, isFenced, playerCountOf, radiusIn } from './engine';
-import { FALL_MS, FLIGHT_MS, Film, SNAP_MS, WIND_UP_MS, filmOf, leadOf } from './film';
-import { NO_SCROLLING, layoutFor } from './layout';
-import { BLAST_RADIUS, FULL_PULL, Shot, Spot } from './physics';
-import { Piece } from './Piece';
+import { Aim } from './Aim';
+import { Arena, Fence } from './Arena';
+import { LEAST_PULL, State, isFenced, playerCountOf, radiusIn } from './engine';
+import { WIND_UP_MS, filmOf, leadOf } from './film';
+import { NO_SCROLLING, TALLEST, TILT, isFacingLeft, layoutFor } from './layout';
+import { Clouds, Moving, Rings, Showing } from './Moving';
+import { FULL_PULL, Shot, Spot } from './physics';
+import { Below, Piece, placeOf } from './Piece';
 import { sidesOf } from './sides';
-import { Sling } from './Sling';
-import { CATAPULT, kindOf, ownerOf, unitOf } from './units';
+import { UNITS, ownerOf } from './units';
 
-/** A finger this near to a piece means that piece, in dp */
+/** A finger this near to a figure means that piece, in dp */
 const NEAR = 34;
-/** The line in front of a piece at a full pull, as a part of the arena's radius */
-const AIM = 0.75;
-const RING_MS = 320;
-const HIGHEST = 1.7;
 
 interface Pull {
   piece: number;
   /** Where the finger came down */
   finger: Spot;
-  /** From there, in dp on the screen, at most a full pull */
+  /** From there, in dp along the ground, at most a full pull */
   way: Spot;
-}
-
-/** What is being shown: the film, its clock, and where it was pulled to by hand, if it was */
-interface Showing {
-  film: Film;
-  shot: LastShot;
-  time: Animated.Value;
-  lead: number;
-  isByHand: boolean;
 }
 
 export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
@@ -53,13 +41,14 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
   onAction,
   onHint,
 }) => {
-  const { spots, count, last, round, radius } = state;
+  const { spots, kinds, count, last, round, radius } = state;
   const playerCount = playerCountOf(state);
+  const seat = viewer ?? 0;
   const layout = useMemo(
-    () => layoutFor(width, height, playerCount, viewer ?? 0),
-    [width, height, playerCount, viewer]
+    () => layoutFor(width, height, playerCount, seat),
+    [width, height, playerCount, seat]
   );
-  const { unit, fullPull, toScreen, turn, turnBack } = layout;
+  const { unit, middle, fullPull, toScreen, turn, turnBack } = layout;
   const sides = sidesOf(playerCount);
 
   // Only what was just played is shown, not what an undo or a review brings back
@@ -69,13 +58,11 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
     const isNew = last !== null && count === seenCount.current + 1;
     seenCount.current = count;
     if (!isNew) return null;
-    const isByHand = letGoAt.current === count;
     return {
-      film: filmOf(last),
+      film: filmOf(last, kinds),
       shot: last,
       time: new Animated.Value(0),
-      lead: leadOf(isByHand),
-      isByHand,
+      lead: leadOf(letGoAt.current === count),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -114,7 +101,7 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
   };
   const hint = pull
     ? strengthOf(pull.way) > 0
-      ? unitOf(pull.piece).skill
+      ? UNITS[kinds[pull.piece]].skill
       : '往後拉，再放開'
     : canPull && !suggestion && count < playerCount
       ? '按住棋子往後拉'
@@ -128,10 +115,11 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
     let nearest: { piece: number; distance: number } | null = null;
     spots.forEach((spot, piece) => {
       if (!spot || ownerOf(piece) !== player) return;
-      const [x, y] = toScreen(spot);
+      const [x, foot] = toScreen(spot);
+      // People touch the figure rather than its base
+      const y = foot - TALLEST * 0.35 * unit;
       const distance = Math.sqrt((x - locationX) ** 2 + (y - locationY) ** 2);
-      const limit = Math.max(NEAR, unitOf(piece).radius * unit + 10);
-      if (distance <= limit && (!nearest || distance < nearest.distance)) {
+      if (distance <= NEAR && (!nearest || distance < nearest.distance)) {
         nearest = { piece, distance };
       }
     });
@@ -141,7 +129,7 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
   const move = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
     const now = held.current;
     if (!now) return;
-    const [dx, dy] = [pageX - now.finger[0], pageY - now.finger[1]];
+    const [dx, dy] = [pageX - now.finger[0], (pageY - now.finger[1]) / TILT];
     const length = Math.sqrt(dx * dx + dy * dy);
     const part = length > fullPull ? fullPull / length : 1;
     hold({ ...now, way: [dx * part, dy * part] });
@@ -159,22 +147,61 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
     onAction({ piece: now.piece, dx: whole(dx), dy: whole(dy) });
   };
 
-  /** From where it stands to where it was pulled for a shot, in dp */
-  const pullOf = ({ dx, dy }: Shot): Spot => {
-    const [x, y] = turn([dx, dy]);
-    return [(-x * fullPull) / FULL_PULL, (-y * fullPull) / FULL_PULL];
-  };
-
   const film = isOver ? null : showing;
   const sand = film ? film.shot : { radius, isFenced: isFenced(state) };
   const nextRadius = radiusIn(round + 1);
   const shown = film ? film.shot.spots : spots;
-  // The one that flies is above the others, and so is the one that is pulled
-  const top = film ? film.shot.piece : (pull?.piece ?? suggestion?.piece ?? null);
-  const order = shown
-    .map((_, piece) => piece)
-    .sort((a, b) => Number(a === top) - Number(b === top));
   const lastPiece = !film && last && spots[last.piece] ? last.piece : null;
+
+  /** Whoever is nearer to us stands before the others: where they end up, while they move */
+  const order = shown
+    .flatMap((spot, piece) => {
+      if (!spot) return [];
+      const track = film?.film.tracks[piece];
+      const end = track ? track.spots[track.spots.length - 1] : spot;
+      return [{ piece, y: toScreen(end)[1] }];
+    })
+    .sort((a, b) => a.y - b.y);
+
+  /** What the pull looks like: ours, the one that is suggested, or the one that is shown */
+  const aim = (layer: 'ring' | 'arrow') => {
+    const look = { layer, fullPull, unit };
+    if (pull) {
+      return (
+        <Aim
+          {...look}
+          testID="aim"
+          from={toScreen(spots[pull.piece]!)}
+          kind={kinds[pull.piece]}
+          pull={pull.way}
+          strength={strengthOf(pull.way)}
+          isHeld
+        />
+      );
+    }
+    const shot = film ? (film.lead > 0 ? film.shot : null) : suggestion;
+    const from = shot && shown[shot.piece];
+    if (!shot || !from) return null;
+    const { piece, dx, dy } = shot;
+    const [x, y] = turn([dx, dy]);
+    const known = (
+      <Aim
+        {...look}
+        testID={film ? undefined : `suggested-${piece}`}
+        from={toScreen(from)}
+        kind={kinds[piece]}
+        pull={[(-x * fullPull) / FULL_PULL, (-y * fullPull) / FULL_PULL]}
+        strength={Math.sqrt(dx * dx + dy * dy) / FULL_PULL}
+      />
+    );
+    if (!film) return known;
+    const opacity = film.time.interpolate({
+      inputRange: [0, WIND_UP_MS * 0.3, WIND_UP_MS, WIND_UP_MS + 80],
+      outputRange: [0, 1, 1, 0],
+      extrapolate: 'clamp',
+    });
+    return <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>{known}</Animated.View>;
+  };
 
   return (
     <View
@@ -188,252 +215,67 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
       onResponderRelease={letGo}
       onResponderTerminate={() => hold(null)}
     >
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.whole]}>
         <Arena
-          middle={layout.middle}
-          unit={unit}
+          {...{ width, height, middle, unit }}
           radius={sand.radius}
-          isFenced={sand.isFenced}
           nextRadius={nextRadius < sand.radius ? nextRadius : null}
         />
+        <Text allowFontScaling={false} style={styles.round}>
+          {`第 ${round} 輪`}
+        </Text>
+        {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear={false} />}
 
-        {film && !film.isByHand && (
-          <WindUp showing={film}>
-            <Sling
-              from={toScreen(film.shot.spots[film.shot.piece]!)}
-              pull={pullOf(film.shot)}
-              strength={Math.sqrt(film.shot.dx ** 2 + film.shot.dy ** 2) / FULL_PULL}
-              size={unitOf(film.shot.piece).radius * 2 * unit}
-              reach={1000 * unit * AIM}
-            />
-          </WindUp>
-        )}
-        {pull && (
-          <Sling
-            testID="sling"
-            from={toScreen(spots[pull.piece]!)}
-            pull={pull.way}
-            strength={strengthOf(pull.way)}
-            size={unitOf(pull.piece).radius * 2 * unit}
-            reach={1000 * unit * AIM}
-          />
-        )}
-        {!pull && !film && suggestion && spots[suggestion.piece] && (
-          <Sling
-            testID={`suggested-${suggestion.piece}`}
-            from={toScreen(spots[suggestion.piece]!)}
-            pull={pullOf(suggestion)}
-            strength={Math.sqrt(suggestion.dx ** 2 + suggestion.dy ** 2) / FULL_PULL}
-            size={unitOf(suggestion.piece).radius * 2 * unit}
-            reach={1000 * unit * AIM}
-          />
-        )}
-
-        {order.map(piece => {
-          const spot = shown[piece];
-          if (!spot) return null;
-          const size = unitOf(piece).radius * 2 * unit;
-          const [x, y] = toScreen(spot);
-          const isOwn = canPull && ownerOf(piece) === player;
-          const [ox, oy] =
-            pull?.piece === piece
-              ? pull.way
-              : !pull && !film && suggestion?.piece === piece
-                ? pullOf(suggestion)
-                : [0, 0];
-          const picture = (
-            <>
-              <View
-                style={[styles.shadow, { width: size, height: size, borderRadius: size / 2 }]}
+        {aim('ring')}
+        {film && <Clouds showing={film} unit={unit} toScreen={toScreen} />}
+        {order.map(({ piece }) => {
+          const look = { kind: kinds[piece], color: sides[ownerOf(piece)], unit };
+          const isLeft = isFacingLeft(piece, seat, playerCount);
+          if (film) {
+            return (
+              <Moving
+                key={piece}
+                {...look}
+                showing={film}
+                piece={piece}
+                isFacingLeft={isLeft}
+                toScreen={toScreen}
               />
-              {(isOwn || piece === lastPiece) && (
-                <View
-                  style={[
-                    isOwn ? styles.own : styles.last,
-                    { width: size + 8, height: size + 8, borderRadius: size / 2 + 4 },
-                  ]}
-                />
-              )}
-              <Piece word={unitOf(piece).word} color={sides[ownerOf(piece)]} size={size} />
-            </>
-          );
-          const place = { left: x - size / 2, top: y - size / 2, width: size, height: size };
-          return film ? (
-            <Moving
-              key={piece}
-              showing={film}
-              piece={piece}
-              place={place}
-              toScreen={toScreen}
-              pulled={pullOf(film.shot)}
-            >
-              {picture}
-            </Moving>
-          ) : (
+            );
+          }
+          const isOwn = canPull && ownerOf(piece) === player;
+          return (
             <View
               key={piece}
               testID={`piece-${piece}`}
-              accessibilityLabel={unitOf(piece).word}
-              style={[styles.piece, place, { transform: [{ translateX: ox }, { translateY: oy }] }]}
+              accessibilityLabel={UNITS[kinds[piece]].word}
+              style={[styles.piece, placeOf(toScreen(shown[piece]!), unit)]}
             >
-              {picture}
+              <Below {...look} ring={isOwn ? 'own' : piece === lastPiece ? 'last' : null} />
+              <Piece {...look} isFacingLeft={isLeft} />
             </View>
           );
         })}
-
-        {film?.film.rings.map(({ at, spot, force, isBlast }, i) => {
-          const size = (isBlast ? BLAST_RADIUS + 90 : 60 + force * 130) * 2 * unit;
-          const [x, y] = toScreen(spot);
-          const from = film.lead + at;
-          return (
-            <Animated.View
-              key={i}
-              style={[
-                styles.ring,
-                { left: x - size / 2, top: y - size / 2, width: size, height: size },
-                { borderRadius: size / 2, borderWidth: isBlast ? 5 : 3 },
-                {
-                  opacity: film.time.interpolate({
-                    inputRange: [from - 1, from, from + RING_MS],
-                    outputRange: [0, isBlast ? 0.95 : 0.35 + force * 0.6, 0],
-                    extrapolate: 'clamp',
-                  }),
-                  transform: [
-                    {
-                      scale: film.time.interpolate({
-                        inputRange: [from, from + RING_MS],
-                        outputRange: [0.25, 1],
-                        extrapolate: 'clamp',
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-          );
-        })}
+        {/* Above the figures, which would hide an arrow that points away from us */}
+        {aim('arrow')}
+        {film && <Rings showing={film} unit={unit} toScreen={toScreen} />}
+        {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear />}
       </View>
     </View>
   );
 };
 
-/** The bands of somebody else's shot, there until it is let go */
-const WindUp: React.FC<{ showing: Showing; children: React.ReactNode }> = ({
-  showing: { time },
-  children,
-}) => (
-  <Animated.View
-    style={[
-      StyleSheet.absoluteFill,
-      {
-        opacity: time.interpolate({
-          inputRange: [WIND_UP_MS * 0.4, WIND_UP_MS * 0.7, WIND_UP_MS, WIND_UP_MS + SNAP_MS],
-          outputRange: [0, 1, 1, 0],
-          extrapolate: 'clamp',
-        }),
-      },
-    ]}
-  >
-    {children}
-  </Animated.View>
-);
-
-interface MovingProps {
-  showing: Showing;
-  piece: number;
-  place: { left: number; top: number; width: number; height: number };
-  toScreen: (spot: Spot) => Spot;
-  /** Where the one that shoots is pulled to, in dp from its place */
-  pulled: Spot;
-  children: React.ReactNode;
-}
-
-/** A piece that goes the way the film says */
-const Moving: React.FC<MovingProps> = ({ showing, piece, place, toScreen, pulled, children }) => {
-  const { film, shot, time, lead, isByHand } = showing;
-  const track = film.tracks[piece]!;
-  const isShot = piece === shot.piece;
-  if (!isShot && track.at.length === 1)
-    return <View style={[styles.piece, place]}>{children}</View>;
-
-  const [homeX, homeY] = [place.left + place.width / 2, place.top + place.height / 2];
-  const way = track.spots.map((spot): Spot => {
-    const [x, y] = toScreen(spot);
-    return [x - homeX, y - homeY];
-  });
-  const at = track.at.map(ms => ms + lead);
-  if (isShot) {
-    way.unshift(pulled);
-    at.unshift(lead - SNAP_MS);
-    if (!isByHand) {
-      way.unshift([0, 0], pulled);
-      at.unshift(0, WIND_UP_MS * 0.7);
-    }
-  } else {
-    at.unshift(0);
-    way.unshift([0, 0]);
-  }
-  const along = (axis: 0 | 1) =>
-    time.interpolate({
-      inputRange: at,
-      outputRange: way.map(spot => spot[axis]),
-      extrapolate: 'clamp',
-    });
-
-  const falls = track.falls === null ? null : track.falls + lead;
-  const isThrown = isShot && kindOf(piece) === CATAPULT;
-  const height = isThrown
-    ? time.interpolate({
-        inputRange: [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1].map(part => lead + part * FLIGHT_MS),
-        outputRange: [0, 0.51, 0.84, 1, 0.84, 0.51, 0].map(up => 1 + up * (HIGHEST - 1)),
-        extrapolate: 'clamp',
-      })
-    : 1;
-  const sinks =
-    falls === null
-      ? 1
-      : time.interpolate({
-          inputRange: [falls, falls + FALL_MS],
-          outputRange: [1, 0.45],
-          extrapolate: 'clamp',
-        });
-  return (
-    <Animated.View
-      style={[
-        styles.piece,
-        place,
-        {
-          opacity:
-            falls === null
-              ? 1
-              : time.interpolate({
-                  inputRange: [falls + FALL_MS * 0.35, falls + FALL_MS],
-                  outputRange: [1, 0],
-                  extrapolate: 'clamp',
-                }),
-          transform: [
-            { translateX: along(0) },
-            { translateY: along(1) },
-            { scale: height },
-            { scale: sinks },
-          ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
-};
-
 const styles = StyleSheet.create({
-  piece: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  shadow: {
+  whole: { overflow: 'hidden', borderRadius: 14 },
+  piece: { position: 'absolute' },
+  round: {
     position: 'absolute',
-    top: 3,
-    left: 2,
-    backgroundColor: 'rgba(70, 40, 10, 0.28)',
+    top: 8,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: COLORS.text,
   },
-  own: { position: 'absolute', borderWidth: 2.5, borderColor: COLORS.select },
-  last: { position: 'absolute', borderWidth: 2, borderColor: 'rgba(255, 246, 230, 0.85)' },
-  ring: { position: 'absolute', borderColor: '#FFF6E6' },
 });
