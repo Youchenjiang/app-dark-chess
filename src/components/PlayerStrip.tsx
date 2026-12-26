@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
 import { countPieces, factionName, getPlayerFaction } from '../ui/labels';
-import { COLORS, FACTION_INK, MAX_FONT_SCALE } from '../ui/theme';
+import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
 interface PlayerStripProps {
   match: Match;
@@ -37,16 +37,16 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({ match, playerNames }) 
           <View style={styles.who}>
             <Text
               maxFontSizeMultiplier={MAX_FONT_SCALE}
-              numberOfLines={1}
+              {...ONE_LINE}
               style={[styles.side, { color: ink }]}
             >
               {faction ? factionName(faction.color) : '未定'}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.name}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.name}>
               {name}
             </Text>
           </View>
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.detail}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.detail}>
             {!faction
               ? '還沒翻到'
               : `吃 ${match.capturedByFaction[faction.id].length}・${
@@ -73,8 +73,8 @@ const styles = StyleSheet.create({
   },
   out: { opacity: 0.45 },
   turnBar: { height: 5, alignSelf: 'stretch', marginBottom: 3 },
-  side: { fontSize: 18, fontWeight: 'bold' },
-  who: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  name: { flexShrink: 1, fontSize: 13, color: COLORS.text },
+  side: { fontSize: 17, fontWeight: 'bold' },
+  who: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
   detail: { fontSize: 13, color: COLORS.text },
 });

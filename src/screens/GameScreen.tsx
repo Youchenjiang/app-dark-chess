@@ -170,6 +170,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isReviewing = isEnded && reviewStep !== null;
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
 
+  const sayNotOwn = () =>
+    setNotice(
+      match.playerFactionMap[match.currentPlayerIndex]
+        ? '這是對手的棋，不能走'
+        : '先翻一顆棋子，才知道哪些是你的'
+    );
+
   const stepTo = (step: number) => {
     setIsPlayingBack(false);
     setReviewStep(step);
@@ -250,6 +257,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           height={area.height}
           reviewStep={isReviewing ? reviewStep : undefined}
           onSelect={setSelectedPiece}
+          onNotOwn={sayNotOwn}
           locked={isComputerTurn}
         />
       </View>
@@ -318,7 +326,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 7,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   spacer: { flex: 1 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

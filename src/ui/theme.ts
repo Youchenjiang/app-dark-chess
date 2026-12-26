@@ -25,11 +25,18 @@ export const COLORS = {
   move: '#2F7D5B',
   capture: '#D23B2E',
   suggest: '#1F6FB5',
-  inspect: '#7A5C99',
+  /** Marks that only show something, on pieces that cannot be played */
+  inspect: '#3B2A1A',
 };
 
 /** Largest system text size followed next to the board, where space is fixed */
 export const MAX_FONT_SCALE = 1.25;
+/** Text that has to stay on one line: with an unusually wide font it shrinks, never cut off */
+export const ONE_LINE = {
+  numberOfLines: 1,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.7,
+} as const;
 /** Largest system text size followed in the menu and dialogs, which scroll */
 export const MAX_READING_SCALE = 1.5;
 /** Below this height, decoration gives way to what people came for */

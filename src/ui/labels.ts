@@ -7,6 +7,12 @@ import { getPieceGlyph } from '../core/glyphs';
 import type { Cheat } from '../store/gameStore';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
+/**
+ * Longest text for the hint line, counted in full-width characters. That is what a 320 dp wide
+ * phone shows on one line at the largest text size used there, with some room for wide fonts.
+ */
+export const MAX_HINT_LENGTH = 15;
+
 const FACTION_NAMES: Record<FactionColor, string> = {
   green: '綠方',
   red: '紅方',
@@ -47,31 +53,32 @@ export function countPieces(match: Match, factionId: string): number {
 }
 
 const THREE_KINGDOMS_MOVES: Record<PieceType, string> = {
-  King: '直線走多遠都行，走得到就能吃',
-  Rook: '直線走多遠都行，走得到就能吃',
-  Cannon: '直線走多遠都行，隔一顆棋才能吃',
-  Horse: '走日字，旁邊有棋也不會擋',
-  Minister: '斜走兩步，中間有棋也不會擋',
+  King: '直線走多遠都行',
+  Rook: '直線走多遠都行',
+  Cannon: '直線走，隔一顆才能吃',
+  Horse: '走日字，不怕被擋',
+  Minister: '斜走兩步，不怕被擋',
   Guard: '斜走一步',
-  Pawn: '前後左右走一步，什麼都能吃',
+  Pawn: '前後左右走一步',
 };
 
 const CLASSIC_MOVES: Record<PieceType, string> = {
-  King: '走一格，兵卒以外都能吃',
-  Guard: '走一格，帥將以外都能吃',
-  Minister: '走一格，能吃相象和更小的棋',
-  Rook: '走一格，能吃俥車和更小的棋',
-  Horse: '走一格，能吃傌馬、炮包、兵卒',
-  Cannon: '走一格，隔一顆棋才能吃',
-  Pawn: '走一格，能吃帥將和兵卒',
+  King: '走一格，不能吃兵卒',
+  Guard: '走一格，不能吃帥將',
+  Minister: '走一格，吃相象以下',
+  Rook: '走一格，吃俥車以下',
+  Horse: '走一格，吃傌馬以下',
+  Cannon: '走一格，隔一顆才能吃',
+  Pawn: '走一格，能吃帥將兵卒',
 };
 
-/** One line on how the picked-up piece moves and captures, and whose it is if not one's own */
+/** One line on how a piece moves and captures. If it is not one's own, that comes first. */
 export function describeSelection(match: Match, piece: Piece): string {
   const moves = match.mode.id === 'classic' ? CLASSIC_MOVES : THREE_KINGDOMS_MOVES;
-  const isOwn = match.playerFactionMap[match.currentPlayerIndex] === piece.factionId;
+  const own = getPlayerFaction(match, match.currentPlayerIndex);
   const side = match.factions.find(f => f.id === piece.factionId)!;
-  return `${isOwn ? '' : factionName(side.color)}${getPieceGlyph(piece)}：${moves[piece.type]}`;
+  const owner = !own ? `${factionName(side.color)}的` : own.id === side.id ? '' : '對手的';
+  return `${owner}${getPieceGlyph(piece)}：${moves[piece.type]}`;
 }
 
 /** What just happened, for example 「電腦一：俥吃包」 */

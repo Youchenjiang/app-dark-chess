@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Not yet run on a physical phone.
+Installed and played on an Android phone. Sound and speed there are not confirmed yet.
 
 ### Fixed
 
@@ -16,6 +16,12 @@ Not yet run on a physical phone.
 - A side that was out for having no move was knocked out, and counted as lost, a second time
   when its last piece was captured
 - Notices came back after undo or after leaving the menu
+- The hint wrapped to a second line on phones with a wide font. It now has the full width, shorter
+  texts and a fixed height, so the board stays put
+- Another side's piece looked picked up when tapped. It now stays down, with corner marks and
+  hollow dots of its own, and the hint starts with 「對手的」
+- The buttons above the board ran off narrow screens at the largest text size
+- A stray light line along the top edge of the board
 
 ### Added
 

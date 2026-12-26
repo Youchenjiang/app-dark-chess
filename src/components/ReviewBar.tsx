@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Match } from '../core/types';
 import { describeLastAction } from '../ui/labels';
-import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
 
 interface ReviewBarProps {
@@ -30,12 +30,12 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
       <Text
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="review-step"
-        numberOfLines={1}
+        {...ONE_LINE}
         style={styles.title}
       >
-        {`第 ${step} 步，共 ${stepCount} 步`}
+        {`第 ${step}／${stepCount} 步`}
       </Text>
-      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={styles.detail}>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.detail}>
         {describeLastAction(match, playerNames)}
       </Text>
     </View>

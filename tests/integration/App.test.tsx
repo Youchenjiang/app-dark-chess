@@ -247,16 +247,22 @@ describe('Playing', () => {
     );
     const before = useGameStore.getState().match;
     tap(2);
-    expect(screen.getByText('紅方傌：走日字，旁邊有棋也不會擋')).toBeTruthy();
+    expect(screen.getByText('對手的傌：走日字，不怕被擋')).toBeTruthy();
     expect(screen.getByTestId('target-11')).toBeTruthy(); // It threatens the pawn
     expect(screen.getByTestId('target-13')).toBeTruthy();
+    // Looked at, not picked up
+    expect(screen.getByTestId('looked-at')).toBeTruthy();
+    expect(screen.queryByTestId('picked-up')).toBeNull();
     tap(13);
+    expect(screen.getByText('這是對手的棋，不能走')).toBeTruthy();
     expect(screen.queryByTestId('target-11')).toBeNull();
     expect(useGameStore.getState().match).toBe(before);
 
     // From looking at an enemy straight to one's own piece, or to a flip
     tap(2);
     tap(0);
+    expect(screen.getByTestId('picked-up')).toBeTruthy();
+    expect(screen.queryByTestId('looked-at')).toBeNull();
     expect(screen.getByTestId('target-1')).toBeTruthy();
     tap(0);
     tap(2);
@@ -550,9 +556,9 @@ describe('Help while playing', () => {
       })
     );
     tap(22);
-    expect(screen.getByText('馬：走日字，旁邊有棋也不會擋')).toBeTruthy();
+    expect(screen.getByText('馬：走日字，不怕被擋')).toBeTruthy();
     tap(22);
-    expect(screen.queryByText('馬：走日字，旁邊有棋也不會擋')).toBeNull();
+    expect(screen.queryByText('馬：走日字，不怕被擋')).toBeNull();
   });
 
   it('should suggest an action and drop the suggestion once something is played', async () => {
@@ -696,7 +702,7 @@ describe('Ending', () => {
     tap(2);
     waitForResult();
     fireEvent.press(screen.getByText('回顧這一局'));
-    expect(screen.getByText('第 3 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 3／3 步')).toBeTruthy();
     expect(screen.getByText('玩家一：俥吃卒')).toBeTruthy();
 
     fireEvent.press(screen.getByText('上一步'));
@@ -707,7 +713,7 @@ describe('Ending', () => {
     fireEvent.press(screen.getByText('上一步'));
     expect(screen.getByLabelText('第1排第1個，紅方俥')).toBeTruthy();
     fireEvent.press(screen.getByText('上一步')); // Already at the start
-    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 0／3 步')).toBeTruthy();
 
     const ended = useGameStore.getState().match;
     tap(0);
@@ -740,25 +746,25 @@ describe('Ending', () => {
     };
 
     fireEvent.press(screen.getByText('播放')); // From the end, so it starts over
-    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 0／3 步')).toBeTruthy();
     playFor(1);
-    expect(screen.getByText('第 1 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 1／3 步')).toBeTruthy();
     fireEvent.press(screen.getByText('暫停'));
     playFor(3);
-    expect(screen.getByText('第 1 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 1／3 步')).toBeTruthy();
 
     fireEvent.press(screen.getByText('播放')); // Goes on from here
     playFor(4);
-    expect(screen.getByText('第 3 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 3／3 步')).toBeTruthy();
     expect(screen.getByText('播放')).toBeTruthy();
 
     fireEvent.press(screen.getByText('播放'));
     playFor(1);
     fireEvent.press(screen.getByText('下一步')); // Stepping by hand stops it
     playFor(3);
-    expect(screen.getByText('第 2 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 2／3 步')).toBeTruthy();
     fireEvent.press(screen.getByText('從頭'));
-    expect(screen.getByText('第 0 步，共 3 步')).toBeTruthy();
+    expect(screen.getByText('第 0／3 步')).toBeTruthy();
   });
 
   it('should let players look at the final board, which no longer reacts', async () => {

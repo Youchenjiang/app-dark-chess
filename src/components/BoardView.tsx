@@ -27,6 +27,8 @@ interface BoardViewProps {
   reviewStep?: number;
   /** Told which piece is picked up, or null */
   onSelect?: (piece: Piece | null) => void;
+  /** Told when someone tries to move a piece that is not theirs */
+  onNotOwn?: () => void;
   /** Ignore taps, for example while the computer plays */
   locked?: boolean;
 }
@@ -36,6 +38,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   height,
   reviewStep,
   onSelect,
+  onNotOwn,
   locked = false,
 }) => {
   const { seats, matchCheat, suggestion, flipPiece, movePiece, capturePiece, ...game } =
@@ -87,7 +90,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
   const isPeeking = matchCheat?.peeks ?? false;
   const ownFactionId = match.playerFactionMap[match.currentPlayerIndex] ?? null;
-  // Other sides' pieces can be picked up too, only to see where they could go
+  // Other sides' pieces can be looked at, to see where they could go. They stay on the board and
+  // get marks of their own shape, so it never looks like picking up a piece to play.
   const isInspecting = selectedPiece !== null && selectedPiece.factionId !== ownFactionId;
 
   const handleTap = (index: number) => {
@@ -102,6 +106,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
       setSelectedIndex(index);
     } else if (selectedIndex === null || isInspecting) {
       if (piece === null) {
+        if (targets.has(index)) onNotOwn?.();
         setSelectedIndex(null);
       } else if (piece.isRevealed) {
         setSelectedIndex(index);
@@ -140,12 +145,13 @@ export const BoardView: React.FC<BoardViewProps> = ({
             />
           </React.Fragment>
         ))}
-        {selectedIndex !== null && (
+        {selectedIndex !== null && !isInspecting && (
           <Marker
+            testID="picked-up"
             index={selectedIndex}
             cols={cols}
             cell={cell}
-            style={[styles.picked, isInspecting ? styles.inspected : styles.selected]}
+            style={styles.selected}
           />
         )}
 
@@ -168,7 +174,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
                 color={colorOf(piece)}
                 size={pieceSize}
                 isOnTop={index === last?.toIndex || index === selectedIndex}
-                isSelected={index === selectedIndex}
+                isSelected={index === selectedIndex && !isInspecting}
                 isPeeked={isPeeking}
                 isWinner={match.status === 'ended' && piece.factionId === match.winner}
                 {...place(index)}
@@ -198,16 +204,21 @@ export const BoardView: React.FC<BoardViewProps> = ({
               {isSuggested(suggestion, index) && (
                 <View testID={`suggested-${index}`} style={[styles.suggested, dot(cell)]} />
               )}
+              {isInspecting && index === selectedIndex && <Viewfinder cell={cell} />}
               {target === 'move' && (
                 <View
                   testID={`target-${index}`}
-                  style={[styles.moveDot, dot(cell * 0.3), isInspecting && styles.inspectDot]}
+                  style={
+                    isInspecting
+                      ? [styles.inspectDot, dot(cell * 0.2)]
+                      : [styles.moveDot, dot(cell * 0.3)]
+                  }
                 />
               )}
               {target === 'capture' && (
                 <View
                   testID={`target-${index}`}
-                  style={[styles.captureRing, dot(cell * 0.98), isInspecting && styles.inspectRing]}
+                  style={[isInspecting ? styles.inspectRing : styles.captureRing, dot(cell * 0.98)]}
                 />
               )}
             </Pressable>
@@ -285,6 +296,18 @@ const Marker: React.FC<MarkerProps> = ({ testID, index, cols, cell, style }) => 
   />
 );
 
+/** Four corners around a piece that is only looked at */
+const Viewfinder: React.FC<{ cell: number }> = ({ cell }) => {
+  const arm = Math.round(cell * 0.24);
+  return (
+    <View testID="looked-at" style={styles.viewfinder}>
+      {[styles.topLeft, styles.topRight, styles.bottomLeft, styles.bottomRight].map((corner, i) => (
+        <View key={i} style={[styles.corner, { width: arm, height: arm }, corner]} />
+      ))}
+    </View>
+  );
+};
+
 const GridLines: React.FC<{ match: Match; cell: number }> = ({ match, cell }) => {
   const { rows, cols } = match.mode.gridDimensions;
   // Crossings: lines run through the middle of the tap areas. Cells: lines run between them.
@@ -324,9 +347,7 @@ const styles = StyleSheet.create({
     padding: FRAME,
     borderRadius: 12,
     backgroundColor: COLORS.boardFrame,
-    // A thin light edge and a shadow lift the board off the table
-    borderTopWidth: 1,
-    borderTopColor: '#A9713C',
+    // A shadow lifts the board off the table
     elevation: 6,
     shadowColor: '#2B1808',
     shadowOffset: { width: 0, height: 4 },
@@ -349,17 +370,25 @@ const styles = StyleSheet.create({
   lastFrom: { backgroundColor: 'rgba(255, 246, 214, 0.55)' },
   lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.95)' },
   /** Wider than the lifted piece, so the ring stays in view */
-  picked: { transform: [{ scale: 1.1 }] },
-  selected: { backgroundColor: COLORS.select },
-  inspected: { backgroundColor: COLORS.inspect },
+  selected: { backgroundColor: COLORS.select, transform: [{ scale: 1.1 }] },
   tapArea: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
   moveDot: {
     backgroundColor: COLORS.move,
     borderWidth: 2,
     borderColor: COLORS.pieceFace,
   },
-  inspectDot: { backgroundColor: COLORS.inspect },
-  inspectRing: { borderColor: COLORS.inspect },
+  inspectDot: {
+    backgroundColor: COLORS.pieceFace,
+    borderWidth: 2,
+    borderColor: COLORS.inspect,
+  },
+  inspectRing: { borderWidth: 3, borderStyle: 'dashed', borderColor: COLORS.inspect },
+  viewfinder: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
+  corner: { position: 'absolute', borderColor: COLORS.inspect },
+  topLeft: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3 },
+  topRight: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3 },
+  bottomLeft: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3 },
+  bottomRight: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3 },
   suggested: { position: 'absolute', borderWidth: 4, borderColor: COLORS.suggest },
   captureRing: { borderWidth: 4, borderColor: COLORS.capture },
 });
