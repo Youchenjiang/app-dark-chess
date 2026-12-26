@@ -10,6 +10,7 @@ import { Match } from '../../../src/core/types';
 import { NO_CHEAT, useGameStore } from '../../../src/store/gameStore';
 import {
   PAST_GAMES_LIMIT,
+  PastGame,
   gameToText,
   textToGame,
   textToPastGames,
@@ -118,7 +119,13 @@ describe('The list', () => {
     expect(describeOutcome(game)).toMatch(/^([紅黑]方贏|和)$/);
     expect(describePastSetup(game)).toBe('經典・朋友');
 
-    const own = { ...game, ownColor: 'red' as const, level: 'hard' as const, cheat: NO_CHEAT };
+    const own = {
+      ...game,
+      seats: ['human', 'computer', 'computer'] as PastGame['seats'],
+      ownColor: 'red' as const,
+      level: 'hard' as const,
+      cheat: NO_CHEAT,
+    };
     expect(describePastSetup({ ...own, modeId: 'three-kingdoms', teamsUp: true })).toBe(
       '三國・困難・聯手・作弊'
     );

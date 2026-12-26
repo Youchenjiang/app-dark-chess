@@ -201,7 +201,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           ? '斷線了，正在連回'
           : '對手斷線，等他回來'
         : isOthersTurn
-          ? `${turnName}在想…`
+          ? isComputerTurn
+            ? '電腦在想…'
+            : '對手在想…'
           : suggestion
             ? describeSuggestion(match, suggestion)
             : (selection ?? others ?? describeOnlyChoice(match) ?? '');
