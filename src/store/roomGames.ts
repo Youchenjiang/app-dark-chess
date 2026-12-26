@@ -7,7 +7,7 @@ import { GAME_MODES } from '../core/GameModes';
 import { readAction, toPublicPositions } from '../core/PublicView';
 import { AnyGame, BOARD_GAMES, DARK_CHESS } from '../games';
 import { useBoardGames } from './boardGames';
-import { modeFor, useGameStore } from './gameStore';
+import { useGameStore } from './gameStore';
 import { gameToText, textToGame } from './pastGames';
 import { playToText, showPlayTo, textToPlay } from './play';
 import type { Player } from './seats';
@@ -52,13 +52,17 @@ export interface RoomGame {
   leave: () => void;
 }
 
+/** Two play the classic game */
+const modeForPlayers = ({ length }: Player[]) =>
+  length === 2 ? GAME_MODES.classic : GAME_MODES.threeKingdoms;
+
 const darkChess: RoomGame = {
   id: DARK_CHESS,
   version: 1,
 
   startsWithFirst: false,
   start: (players, firstPlayer) =>
-    useGameStore.getState().startApart(modeFor(players), players, firstPlayer),
+    useGameStore.getState().startApart(modeForPlayers(players), players, firstPlayer),
   watch: onChange =>
     useGameStore.subscribe((state, before) => {
       if (!state.isApart || !state.match) return;
