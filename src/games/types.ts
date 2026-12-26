@@ -113,6 +113,7 @@ export interface GameDefinition<S = unknown, A = unknown> {
   chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
 
   describePlayer(state: S, player: number): PlayerCard;
+  /** `before` is what the viewer could see, so a hidden piece cannot give its name away */
   describeAction(before: S, player: number, action: A): ActionNote;
 
   /** Picture for the menu, readable at 56 dp */

@@ -110,20 +110,40 @@ export const LEVEL_NAMES: Record<ComputerLevel, string> = {
   hard: '困難',
 };
 
+interface GameCounts {
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export const describeRecord = ({ wins, losses, draws }: GameCounts): string =>
+  wins + losses + draws === 0 ? '還沒下過' : `${wins} 勝 ${losses} 敗 ${draws} 和`;
+
 /** How a past game went: 贏, 輸 or 和 for one person, and who won when several played */
-export function describeOutcome({ ownColor, outcome, winnerColor }: PastGame): string {
+type Outcome = Pick<PastGame, 'ownColor' | 'outcome' | 'winnerColor'>;
+export function describeOutcome({ ownColor, outcome, winnerColor }: Outcome): string {
   if (outcome === 'draw') return '和';
   if (ownColor) return outcome === 'win' ? '贏' : '輸';
   return winnerColor ? `${factionName(winnerColor)}贏` : '贏';
 }
 
-/** What a past game was played with, for example 「三國・困難・聯手」 or 「三國・朋友・普通」 */
-export function describePastSetup({ modeId, seats, teamsUp, cheat }: PastGame): string {
+function describePlayers(seats: Player[]): string[] {
   const computers = computersIn(seats);
   return [
-    modeId === 'classic' ? '經典' : '三國',
-    seats.length - computers.length > 1 && '朋友',
+    ...(seats.length - computers.length > 1 ? ['朋友'] : []),
     ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
+  ];
+}
+
+/** The same for a game that plugs in, for example 「跳棋・普通」 */
+export const describePastPlay = (gameName: string, seats: Player[]): string =>
+  [gameName, ...describePlayers(seats)].join('・');
+
+/** What a past game was played with, for example 「暗棋・困難・聯手」 or 「暗棋・朋友・普通」 */
+export function describePastSetup({ modeId, seats, teamsUp, cheat }: PastGame): string {
+  return [
+    modeId === 'classic' ? '經典暗棋' : '暗棋',
+    ...describePlayers(seats),
     teamsUp && '聯手',
     cheat && '作弊',
   ]

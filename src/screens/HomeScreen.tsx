@@ -4,17 +4,21 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { findGame } from '../games';
+import { isPlayUnfinished, useBoardGames } from '../store/boardGames';
 import { isUnfinished, modeFor, useGameStore } from '../store/gameStore';
+import { fitOthers } from '../store/play';
 import { AppTitle } from '../components/AppTitle';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
+import { GameRulesDialog } from '../components/GameRulesDialog';
 import { RulesDialog } from '../components/RulesDialog';
-import { GAMES, HomeGame } from '../ui/games';
+import { DARK_CHESS, GAMES, HomeGame } from '../ui/games';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE, SHORT_SCREEN } from '../ui/theme';
 
 interface HomeScreenProps {
   games?: HomeGame[];
-  onContinue: () => void;
+  onContinue: (gameId: string) => void;
   onOpen: (gameId: string) => void;
   onPastGames: () => void;
   onSettings: () => void;
@@ -30,6 +34,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const { others, match } = useGameStore();
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
+  const { plays, lastGameId, others: othersByGame } = useBoardGames();
+  // The one on the screen last comes first; what is left of the others is at their own tables
+  const unfinished = [...games]
+    .sort((a, b) => Number(b.id === lastGameId) - Number(a.id === lastGameId))
+    .find(({ id }) => (id === DARK_CHESS ? isUnfinished({ match }) : isPlayUnfinished(plays[id])));
+  /** Whose rules the question mark shows; none is dark chess */
+  const lastGame = lastGameId === null ? undefined : findGame(lastGameId);
   const isOnly = games.length === 1;
   const emblemSize = isOnly ? 156 : isShort ? 66 : 104;
 
@@ -69,10 +80,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </Pressable>
           ))}
         </View>
-        {isUnfinished({ match }) && <Button kind="primary" label="繼續" onPress={onContinue} />}
+        {unfinished && (
+          <Button
+            kind="primary"
+            label={isOnly ? '繼續' : `繼續${unfinished.name}`}
+            onPress={() => onContinue(unfinished.id)}
+          />
+        )}
       </ScrollView>
 
-      {showRules && <RulesDialog mode={modeFor(others)} onClose={() => setShowRules(false)} />}
+      {showRules && !lastGame && (
+        <RulesDialog mode={modeFor(others)} onClose={() => setShowRules(false)} />
+      )}
+      {showRules && lastGame && (
+        <GameRulesDialog
+          game={lastGame}
+          playerCount={fitOthers(lastGame, othersByGame[lastGame.id]).includes('empty') ? 2 : 3}
+          onClose={() => setShowRules(false)}
+        />
+      )}
     </View>
   );
 };

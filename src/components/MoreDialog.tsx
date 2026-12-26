@@ -6,7 +6,6 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { FactionColor } from '../core/types';
 import {
-  GameRecord,
   NO_GAMES,
   SIDE_COLORS,
   fitCheat,
@@ -15,15 +14,11 @@ import {
   useGameStore,
 } from '../store/gameStore';
 import { canTeamUp, isSolo } from '../store/seats';
-import { ORDER_NAMES, factionName } from '../ui/labels';
+import { ORDER_NAMES, describeRecord, factionName } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { ChoiceRow, SWITCH } from './ChoiceRow';
 import { Dialog } from './Dialog';
-
-function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string {
-  return wins + losses + draws === 0 ? '還沒下過' : `${wins} 勝 ${losses} 敗 ${draws} 和`;
-}
 
 export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { others, teamsUp, setTeamsUp, records } = useGameStore();
@@ -96,7 +91,9 @@ export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         )}
         <Text maxFontSizeMultiplier={MAX_READING_SCALE} testID="record" style={styles.note}>
           {isCounted
-            ? describeRecord(records[recordKey(mode.id, others, hasTeamChoice && teamsUp)])
+            ? describeRecord(
+                records[recordKey(mode.id, others, hasTeamChoice && teamsUp)] ?? NO_GAMES
+              )
             : '不計戰績'}
         </Text>
       </View>

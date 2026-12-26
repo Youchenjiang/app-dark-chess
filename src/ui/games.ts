@@ -3,6 +3,7 @@
  */
 
 import type { ComponentType } from 'react';
+import { BOARD_GAMES } from '../games';
 import { DarkChessEmblem } from '../components/DarkChessEmblem';
 
 export interface HomeGame {
@@ -11,4 +12,10 @@ export interface HomeGame {
   Emblem: ComponentType<{ size: number }>;
 }
 
-export const GAMES: HomeGame[] = [{ id: 'dark-chess', name: '暗棋', Emblem: DarkChessEmblem }];
+/** Dark chess is not one of the games that plug in */
+export const DARK_CHESS = 'dark-chess';
+
+export const GAMES: HomeGame[] = [
+  { id: DARK_CHESS, name: '暗棋', Emblem: DarkChessEmblem },
+  ...BOARD_GAMES,
+];

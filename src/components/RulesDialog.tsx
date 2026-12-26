@@ -4,10 +4,11 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
+import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { Icon, IconName } from './IconButton';
+import { Icon } from './IconButton';
+import { IconLegend } from './IconLegend';
 import { Move, MoveDiagram } from './MoveDiagram';
 import { SampleDisc } from './PieceDisc';
 
@@ -125,13 +126,6 @@ const RULES: Record<string, Rules> = {
   },
 };
 
-const ICON_NAMES: [IconName, string][] = [
-  ['home', '選單'],
-  ['restart', '重來'],
-  ['undo', '悔棋'],
-  ['bulb', '提示'],
-];
-
 interface RulesDialogProps {
   mode: { id: string; name: string };
   /** What is different in this game, shown before the rules */
@@ -190,18 +184,7 @@ export const RulesDialog: React.FC<RulesDialogProps> = ({
             {line}
           </Text>
         ))}
-        {showsIcons && (
-          <View style={styles.icons}>
-            {ICON_NAMES.map(([icon, name]) => (
-              <View key={icon} style={styles.icon}>
-                <Icon name={icon} size={22} />
-                <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.iconName}>
-                  {name}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
+        {showsIcons && <IconLegend />}
         {showsMore ? (
           <View>
             {more.map(line => (
@@ -230,8 +213,5 @@ const styles = StyleSheet.create({
   },
   ranks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1 },
   short: { fontSize: 17, fontWeight: 'bold', textAlign: 'center', color: COLORS.text },
-  icons: { flexDirection: 'row' },
-  icon: { flex: 1, alignItems: 'center', gap: 2 },
-  iconName: { fontSize: 13, color: COLORS.textMuted },
   more: { fontSize: 16, lineHeight: 26, color: COLORS.text },
 });
