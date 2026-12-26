@@ -12,6 +12,7 @@ import { guideFor } from '../guide';
 import { playGame, seatOf } from '../series';
 import { createCommandPlayer } from './commandPlayer';
 import { McpServer } from './mcp';
+import { RoomSeat } from './room';
 
 const LEVELS: Level[] = ['easy', 'normal', 'hard'];
 const print = (text: string) => process.stdout.write(`${text}\n`);
@@ -25,16 +26,20 @@ const HELP = `用法：
       --level    easy、normal、hard（不填就三種都打）
       --games    每種程度打幾局（不填是 30）
       --limit    每步最多幾秒（不填是 10）
+  node tricrown.mjs join 房號 -- 你的程式
+      加入手機開的房間，讓你的程式跟手機上的人下經典暗棋
   node tricrown.mjs guide [--game …] [--players …]
       印出規則和資料格式`;
 
 function serve(): void {
   const server = new McpServer();
-  createInterface({ input: process.stdin }).on('line', line => {
+  const lines = createInterface({ input: process.stdin });
+  lines.on('line', async line => {
     if (line.trim() === '') return;
-    const reply = server.receive(line);
-    if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`);
+    const reply = await server.receive(line);
+    if (reply) print(JSON.stringify(reply));
   });
+  lines.on('close', () => server.close());
 }
 
 function readOptions(words: string[]): Record<string, string> {
@@ -84,9 +89,46 @@ async function match(words: string[]): Promise<void> {
   player.close();
 }
 
+/** A program of one's own against the person who opened the room */
+async function join(words: string[]): Promise<void> {
+  const split = words.indexOf('--');
+  const [typed] = words;
+  const [command, ...args] = split < 0 ? [] : words.slice(split + 1);
+  if (split !== 1 || !command) throw new Error(HELP);
+  const seat = await RoomSeat.join(typed);
+  const player = createCommandPlayer(command, args, 60000);
+  const leave = () => {
+    player.close();
+    seat.leave();
+  };
+  process.on('SIGINT', leave);
+  print('進房間了，按 Ctrl+C 離開');
+  let isBegun = false;
+  while (seat.problem === null) {
+    await seat.wait();
+    if (seat.isOurTurn) {
+      const turn = seat.turn();
+      if (!isBegun) player.begin?.(seat.game, seat.players, turn.you);
+      isBegun = true;
+      await seat.play(await player.answer(turn, null));
+    } else if (seat.isOver) {
+      const { result, you } = seat.turn();
+      const { winner, reason } = result!;
+      const outcome = winner === null ? 'draw' : winner === you ? 'win' : 'loss';
+      player.end({ seat: you, outcome, winner, reason, steps: seat.turn().step });
+      print({ win: '程式贏了', draw: '和棋', loss: '程式輸了' }[outcome]);
+      isBegun = false;
+      while (seat.isOver && seat.problem === null) await seat.again();
+    }
+  }
+  print(seat.problem);
+  leave();
+}
+
 async function main([command, ...words]: string[]): Promise<void> {
   if (command === undefined || command === 'mcp') return serve();
   if (command === 'match') return match(words);
+  if (command === 'join') return join(words);
   if (command !== 'guide') throw new Error(HELP);
   const { game, players } = readTable(readOptions(words));
   print(guideFor(game, players));

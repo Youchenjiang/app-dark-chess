@@ -10,13 +10,15 @@ import type { Level } from '../../games/types';
 import { OPEN_GAMES, findOpenGame } from '../games';
 import { rulesOf } from '../guide';
 import { Foul } from '../referee';
-import { Table } from './table';
+import { RoomSeat } from './room';
+import { Seat, Table } from './table';
 
 const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER = { name: 'tricrown', version: '1.0.0' };
 const INSTRUCTIONS =
-  '跟「三人成棋」裡的電腦下棋。先用 new_game 開一局，再用 play 一步一步走，直到結束。';
+  '下「三人成棋」的棋。跟電腦下：用 new_game 開一局，再用 play 一步一步走，直到結束。' +
+  '跟手機上的人下：請對方在手機開房間，拿到房號後用 join_room。';
 
 const LEVELS: Level[] = ['easy', 'normal', 'hard'];
 /** Games that are kept; the oldest goes first */
@@ -72,6 +74,33 @@ export const TOOLS = [
     },
   },
   {
+    name: 'join_room',
+    description:
+      '加入同一個 Wi-Fi 裡手機開的房間，跟手機上的人下經典暗棋。之後一樣用 play 走棋。房號要由人告訴你。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        room: { type: 'string', description: '手機上顯示的房號，例如 23，或完整位址' },
+      },
+      required: ['room'],
+    },
+  },
+  {
+    name: 'wait',
+    description: '在房間裡等對方走棋。對方還在想的時候，可以一直重複用。',
+    inputSchema: { type: 'object', properties: { table: TABLE } },
+  },
+  {
+    name: 'play_again',
+    description: '在房間裡下完一局後，再下一局。要兩邊都說好才會開始。',
+    inputSchema: { type: 'object', properties: { table: TABLE } },
+  },
+  {
+    name: 'leave_room',
+    description: '離開房間。還沒下完就離開，那一局就結束了。',
+    inputSchema: { type: 'object', properties: { table: TABLE } },
+  },
+  {
     name: 'rules',
     description: '看一種棋的規則。',
     inputSchema: {
@@ -90,13 +119,16 @@ interface Request {
 export type Reply = Record<string, unknown> | null;
 
 export class McpServer {
-  private readonly tables: Table[] = [];
+  private readonly tables: Seat[] = [];
   private closed = 0;
 
-  constructor(private readonly random: () => number = Math.random) {}
+  constructor(
+    private readonly random: () => number = Math.random,
+    private readonly roomOptions: Parameters<typeof RoomSeat.join>[1] = {}
+  ) {}
 
   /** The answer to a line, or null when it needs none */
-  receive(line: string): Reply {
+  async receive(line: string): Promise<Reply> {
     let request: Request;
     try {
       request = JSON.parse(line);
@@ -116,7 +148,7 @@ export class McpServer {
       const error = { code: -32022, message: 'Unsupported protocol version', data };
       return { jsonrpc: '2.0', id, error };
     }
-    const answer = this.answer(method, params);
+    const answer = await this.answer(method, params);
     if (!answer) {
       const error = { code: -32601, message: `Method not found: ${method}` };
       return { jsonrpc: '2.0', id, error };
@@ -127,7 +159,10 @@ export class McpServer {
     return { jsonrpc: '2.0', id, result: { resultType: 'complete', ...answer, _meta } };
   }
 
-  private answer(method: string, params: Record<string, any>): Record<string, unknown> | null {
+  private async answer(
+    method: string,
+    params: Record<string, any>
+  ): Promise<Record<string, unknown> | null> {
     const cached = { ttlMs: 3600000, cacheScope: 'public' };
     const capabilities = { tools: {} };
     switch (method) {
@@ -150,7 +185,7 @@ export class McpServer {
       case 'tools/call': {
         const args = params.arguments ?? {};
         try {
-          const text = this.call(params.name, args);
+          const text = await this.call(params.name, args);
           if (text === null) {
             return { error: { code: -32602, message: `Unknown tool: ${params.name}` } };
           }
@@ -165,7 +200,7 @@ export class McpServer {
     }
   }
 
-  private call(name: unknown, args: Record<string, any>): string | null {
+  private async call(name: unknown, args: Record<string, any>): Promise<string | null> {
     switch (name) {
       case 'new_game':
         return this.open(args);
@@ -177,6 +212,18 @@ export class McpServer {
         const { move, layout } = args;
         return this.find(args.table).play(layout === undefined ? move : { layout });
       }
+      case 'join_room': {
+        const seat = await RoomSeat.join(String(args.room ?? ''), this.roomOptions);
+        const number = this.seat(seat);
+        return `第 ${number} 桌\n\n規則：\n${rulesOf(seat.game, seat.players)}\n\n${await seat.wait()}`;
+      }
+      case 'wait':
+        return this.findRoom(args.table).wait();
+      case 'play_again':
+        return this.findRoom(args.table).again();
+      case 'leave_room':
+        this.findRoom(args.table).leave();
+        return '離開房間了。';
       case 'rules': {
         const { game, players } = readGame(args);
         return rulesOf(game, players);
@@ -194,17 +241,34 @@ export class McpServer {
       throw new Foul(`seat 只能是 0 到 ${players - 1}`);
     }
     const table = new Table(game, players, level, seat, this.random);
-    this.tables.push(table);
-    if (this.tables.length > MOST_TABLES) {
-      this.tables.shift();
-      this.closed++;
-    }
-    const number = this.closed + this.tables.length;
+    const number = this.seat(table);
     return `第 ${number} 桌\n\n規則：\n${rulesOf(game, players)}\n\n${table.look()}`;
   }
 
-  private find(number: unknown): Table {
-    if (this.tables.length === 0) throw new Foul('還沒有開局，先用 new_game');
+  /** The number of its table */
+  private seat(seat: Seat): number {
+    this.tables.push(seat);
+    if (this.tables.length > MOST_TABLES) {
+      const first = this.tables.shift();
+      if (first instanceof RoomSeat) first.leave();
+      this.closed++;
+    }
+    return this.closed + this.tables.length;
+  }
+
+  /** Whoever talked to us is gone, so nobody will play on */
+  close(): void {
+    this.tables.forEach(seat => seat instanceof RoomSeat && seat.leave());
+  }
+
+  private findRoom(number: unknown): RoomSeat {
+    const seat = this.find(number);
+    if (!(seat instanceof RoomSeat)) throw new Foul('這一桌是跟電腦下，不是在房間裡');
+    return seat;
+  }
+
+  private find(number: unknown): Seat {
+    if (this.tables.length === 0) throw new Foul('還沒有開局，先用 new_game 或 join_room');
     if (number === undefined) return this.tables[this.tables.length - 1];
     const table = this.tables[Number(number) - 1 - this.closed];
     if (!table) throw new Foul(`沒有第 ${String(number).slice(0, 10)} 桌`);

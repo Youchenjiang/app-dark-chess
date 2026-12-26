@@ -2,7 +2,7 @@
  * Runs inside the frame: starts the workers, and ends them
  */
 
-import { cleanCode, toOwnLine, toWorkerText } from './lines';
+import { cleanCode, countLinesBefore, toOwnLine, toWorkerText } from './lines';
 import type { FromFrame, FromReferee, SeriesRequest, ToFrame, ToReferee } from './messages';
 
 /** Put there by whoever made the frame */
@@ -68,7 +68,11 @@ function start(request: SeriesRequest): void {
         const message = String(event.message ?? '程式讀不進來')
           .replace(/^Uncaught /, '')
           .slice(0, 300);
-        const broken: ToReferee = { type: 'broken', message, line: toOwnLine(event.lineno) };
+        const broken: ToReferee = {
+          type: 'broken',
+          message,
+          line: toOwnLine(event.lineno, countLinesBefore(__PROGRAM__)),
+        };
         referee.worker.postMessage(broken);
       };
       const { port1, port2 } = new MessageChannel();

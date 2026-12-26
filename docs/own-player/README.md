@@ -38,6 +38,13 @@ claude mcp add tricrown -- node /放檔案的位置/tricrown.mjs
 
 然後跟它說「用 tricrown 跟困難電腦下一局三國暗棋」。AI 每一步都要想，一局大約要幾分鐘，也會用掉你的 AI 額度。
 
+### 跟手機上的人下
+
+1. 手機和電腦連同一個 Wi-Fi。手機選經典暗棋，旁邊的位子選「別支手機」，按「開始」，會看到房號。
+2. 跟 AI 說「加入房間 23，跟我下棋」，23 換成你看到的房號。
+
+AI 每次最多等你 40 秒，之後它會再看一次。它停下來時，跟它說「繼續」。
+
 ## 3. 用別的語言寫
 
 程式從標準輸入一行讀一個 JSON，輪到它時印出走法的編號。例子是 [greedy.py](greedy.py)：
@@ -51,6 +58,12 @@ node tricrown.mjs match --game three-reversi --games 30 -- python3 greedy.py
 | `begin`       | 新的一局，附上棋盤 `map` | 不用               |
 | `turn`        | 輪到你，附上 `moves`     | 印出編號，例如 `3` |
 | `end`         | 結束，附上輸贏           | 不用               |
+
+讓它跟手機上的人下（房號 23）：
+
+```
+node tricrown.mjs join 23 -- python3 greedy.py
+```
 
 規則和每個欄位的說明：
 

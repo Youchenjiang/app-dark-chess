@@ -2,7 +2,13 @@ import { EXAMPLES } from '../../src/bots/examples';
 import type { OpenTurn } from '../../src/bots/format';
 import { OPEN_GAMES, findOpenGame } from '../../src/bots/games';
 import { createLookingTurn } from '../../src/bots/referee';
-import { cleanCode, findLine, toOwnLine, toWorkerText } from '../../src/bots/sandbox/lines';
+import {
+  cleanCode,
+  countLinesBefore,
+  findLine,
+  toOwnLine,
+  toWorkerText,
+} from '../../src/bots/sandbox/lines';
 import { GameReport, playGame, seatOf } from '../../src/bots/series';
 import { createRandom } from '../games/checkGame';
 
@@ -86,15 +92,15 @@ describe('pasted text', () => {
   });
 
   it('should keep its own line numbers', () => {
-    const text = toWorkerText('before', 'one\ntwo');
-    expect(text.split('\n')[1]).toBe('one');
-    expect(findLine('Error: x\n    at play (blob:null/ab-1:4:7)\n    at blob:null/ab-1:1:99')).toBe(
-      3
-    );
-    expect(findLine('at blob:null/ab-1:1:99')).toBeNull();
-    expect(findLine(undefined)).toBeNull();
-    expect(toOwnLine(2)).toBe(1);
-    expect(toOwnLine(1)).toBeNull();
-    expect(toOwnLine(undefined)).toBeNull();
+    const before = 'first\nsecond';
+    const linesBefore = countLinesBefore(before);
+    expect(toWorkerText(before, 'one\ntwo').split('\n')[linesBefore]).toBe('one');
+    const stack = 'Error: x\n    at play (blob:null/ab-1:4:7)\n    at blob:null/ab-1:1:99';
+    expect(findLine(stack, linesBefore)).toBe(2);
+    expect(findLine('at blob:null/ab-1:2:99', linesBefore)).toBeNull();
+    expect(findLine(undefined, linesBefore)).toBeNull();
+    expect(toOwnLine(3, linesBefore)).toBe(1);
+    expect(toOwnLine(2, linesBefore)).toBeNull();
+    expect(toOwnLine(undefined, linesBefore)).toBeNull();
   });
 });

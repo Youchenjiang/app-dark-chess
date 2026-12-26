@@ -1,6 +1,5 @@
 /**
- * Stands in front of a pasted program in its worker, on one single line, so that the lines of
- * the program are easily counted. The program could change anything in here; nothing that
+ * Stands in front of a pasted program in its worker. The program could change anything in here; nothing that
  * matters relies on this file.
  */
 
@@ -13,6 +12,7 @@ import type { FromProgram, ToProgram } from './messages';
 type Play = (turn: unknown) => unknown;
 
 const scope = globalThis as unknown as {
+  __linesBefore: number;
   __seat: (play: Play | null) => void;
   onmessage: ((event: MessageEvent) => void) | null;
 };
@@ -48,7 +48,7 @@ scope.__seat = play => {
         const answer = await play(createProgramTurn(turn, view));
         send({ type: 'answer', number, answer: simplify(answer) });
       } catch (error) {
-        const line = error instanceof Error ? findLine(error.stack) : null;
+        const line = error instanceof Error ? findLine(error.stack, scope.__linesBefore) : null;
         send({ type: 'error', number, message: toMessage(error), line });
       }
     };

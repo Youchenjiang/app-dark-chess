@@ -9,92 +9,99 @@ const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
 function connect() {
   const server = new McpServer(createRandom(3));
   let id = 0;
-  const ask = (method: string, params: object = {}): any =>
+  const ask = (method: string, params: object = {}): Promise<any> =>
     server.receive(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }));
-  const call = (name: string, args: object = {}) => {
-    const { result } = ask('tools/call', { name, arguments: args });
+  const call = async (name: string, args: object = {}) => {
+    const { result } = await ask('tools/call', { name, arguments: args });
     return { text: result.content[0].text as string, isError: result.isError === true };
   };
   return { server, ask, call };
 }
 
 describe('MCP server', () => {
-  it('should greet clients that begin with initialize', () => {
+  it('should greet clients that begin with initialize', async () => {
     const { server, ask } = connect();
-    const { result } = ask('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
+    const { result } = await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
     expect(result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
-    expect(ask('initialize', { protocolVersion: '1999' }).result.protocolVersion).toBe(
+    expect((await ask('initialize', { protocolVersion: '1999' })).result.protocolVersion).toBe(
       '2025-11-25'
     );
-    expect(server.receive('{"jsonrpc":"2.0","method":"notifications/initialized"}')).toBeNull();
-    expect(ask('ping').result).toEqual({});
-    expect(ask('tools/list').result.tools).toEqual(TOOLS);
+    expect(
+      await server.receive('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+    ).toBeNull();
+    expect((await ask('ping')).result).toEqual({});
+    expect((await ask('tools/list')).result.tools).toEqual(TOOLS);
   });
 
-  it('should greet clients that say everything in each request', () => {
+  it('should greet clients that say everything in each request', async () => {
     const { ask } = connect();
     const _meta = { [VERSION_KEY]: '2026-07-28' };
-    const { result } = ask('server/discover', { _meta });
+    const { result } = await ask('server/discover', { _meta });
     expect(result).toMatchObject({ resultType: 'complete', cacheScope: 'public' });
     expect(result.supportedVersions).toContain('2026-07-28');
-    expect(ask('tools/list', { _meta }).result.resultType).toBe('complete');
-    const wrong = ask('tools/list', { _meta: { [VERSION_KEY]: '1900-01-01' } });
+    expect((await ask('tools/list', { _meta })).result.resultType).toBe('complete');
+    const wrong = await ask('tools/list', { _meta: { [VERSION_KEY]: '1900-01-01' } });
     expect(wrong.error).toMatchObject({ code: -32022, data: { requested: '1900-01-01' } });
   });
 
-  it('should answer nonsense with an error', () => {
+  it('should answer nonsense with an error', async () => {
     const { server, ask } = connect();
-    expect(server.receive('{')).toMatchObject({ error: { code: -32700 } });
-    expect(server.receive('3')).toMatchObject({ error: { code: -32600 } });
-    expect(server.receive('{"id":1,"result":{}}')).toBeNull();
-    expect(ask('resources/list').error.code).toBe(-32601);
-    expect(ask('tools/call', { name: 'cheat' }).error.code).toBe(-32602);
+    expect(await server.receive('{')).toMatchObject({ error: { code: -32700 } });
+    expect(await server.receive('3')).toMatchObject({ error: { code: -32600 } });
+    expect(await server.receive('{"id":1,"result":{}}')).toBeNull();
+    expect((await ask('resources/list')).error.code).toBe(-32601);
+    expect((await ask('tools/call', { name: 'cheat' })).error.code).toBe(-32602);
   });
 
-  it('should explain what is wrong and let the game go on', () => {
+  it('should explain what is wrong and let the game go on', async () => {
     const { call } = connect();
-    expect(call('look')).toEqual({ text: '還沒有開局，先用 new_game', isError: true });
-    expect(call('new_game', { game: 'go' }).isError).toBe(true);
-    expect(call('new_game', { game: 'classic', players: 3 }).text).toBe('經典暗棋只能 2 人玩');
-    expect(call('new_game', { game: 'classic', seat: 2 }).isError).toBe(true);
-    expect(call('new_game', { game: 'classic', level: 'god' }).isError).toBe(true);
-    expect(call('new_game', { game: 'classic' }).text).toContain('第 1 桌');
-    const before = call('look').text;
-    expect(call('play', { move: 99 }).isError).toBe(true);
-    expect(call('play').isError).toBe(true);
-    expect(call('look').text).toBe(before);
-    expect(call('look', { table: 2 }).text).toBe('沒有第 2 桌');
+    expect(await call('look')).toEqual({
+      text: '還沒有開局，先用 new_game 或 join_room',
+      isError: true,
+    });
+    expect((await call('new_game', { game: 'go' })).isError).toBe(true);
+    expect((await call('new_game', { game: 'classic', players: 3 })).text).toBe(
+      '經典暗棋只能 2 人玩'
+    );
+    expect((await call('new_game', { game: 'classic', seat: 2 })).isError).toBe(true);
+    expect((await call('new_game', { game: 'classic', level: 'god' })).isError).toBe(true);
+    expect((await call('new_game', { game: 'classic' })).text).toContain('第 1 桌');
+    const before = (await call('look')).text;
+    expect((await call('play', { move: 99 })).isError).toBe(true);
+    expect((await call('play')).isError).toBe(true);
+    expect((await call('look')).text).toBe(before);
+    expect((await call('look', { table: 2 })).text).toBe('沒有第 2 桌');
   });
 
-  it('should keep several tables apart', () => {
+  it('should keep several tables apart', async () => {
     const { call } = connect();
-    call('new_game', { game: 'three-reversi' });
-    call('new_game', { game: 'three-checkers' });
-    expect(call('look').text).toContain('跳棋');
-    expect(call('look', { table: 1 }).text).toContain('黑白棋');
-    for (let i = 0; i < 20; i++) call('new_game', { game: 'three-reversi' });
-    expect(call('look', { table: 2 }).isError).toBe(true);
-    expect(call('look', { table: 22 }).isError).toBe(false);
+    await call('new_game', { game: 'three-reversi' });
+    await call('new_game', { game: 'three-checkers' });
+    expect((await call('look')).text).toContain('跳棋');
+    expect((await call('look', { table: 1 })).text).toContain('黑白棋');
+    for (let i = 0; i < 20; i++) await call('new_game', { game: 'three-reversi' });
+    expect((await call('look', { table: 2 })).isError).toBe(true);
+    expect((await call('look', { table: 22 })).isError).toBe(false);
   });
 
-  it('should play a whole game', () => {
+  it('should play a whole game', async () => {
     const { call } = connect();
-    let { text } = call('new_game', { game: 'three-reversi', level: 'easy', seat: 1 });
+    let { text } = await call('new_game', { game: 'three-reversi', level: 'easy', seat: 1 });
     for (let i = 0; i < 40 && !text.includes('這一局結束'); i++) {
-      const turn = JSON.parse(call('look', { json: true }).text);
+      const turn = JSON.parse((await call('look', { json: true })).text);
       expect(turn.you).toBe(1);
-      ({ text } = call('play', { move: turn.moves.length - 1 }));
+      ({ text } = await call('play', { move: turn.moves.length - 1 }));
     }
     expect(text).toMatch(/這一局結束：(你贏了|和棋|\d 號贏了)/);
-    expect(call('play', { move: 0 }).text).toBe('這一局已經結束');
+    expect((await call('play', { move: 0 })).text).toBe('這一局已經結束');
   });
 
-  it.each(OPEN_GAMES.map(({ id }) => id))('should show %s in words', game => {
+  it.each(OPEN_GAMES.map(({ id }) => id))('should show %s in words', async game => {
     const { call } = connect();
-    const { text } = call('new_game', { game, level: 'easy' });
+    const { text } = await call('new_game', { game, level: 'easy' });
     expect(text).not.toMatch(/undefined|NaN|\[object/);
-    expect(call('play', { move: 0 }).isError).toBe(false);
-    expect(call('rules', { game }).text.length).toBeGreaterThan(50);
+    expect((await call('play', { move: 0 })).isError).toBe(false);
+    expect((await call('rules', { game })).text.length).toBeGreaterThan(50);
   });
 });
 

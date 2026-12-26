@@ -8,7 +8,8 @@ import { chooseComputerAction } from '../../core/ComputerPlayer';
 import { executeAction, getLegalMoves, getPieceReach } from '../../core/GameEngine';
 import { GAME_MODES } from '../../core/GameModes';
 import { getPieceGlyph } from '../../core/glyphs';
-import type { Action, EndReason, GameMode, Match, Piece } from '../../core/types';
+import { PIECE_COUNTS } from '../../core/rules';
+import type { Action, EndReason, GameMode, Match, Piece, PieceType } from '../../core/types';
 import type { OpenPiece } from '../format';
 import { COLOR_NAMES, OpenGame, drawGrid, gridMap } from '../openGame';
 
@@ -19,6 +20,30 @@ function toState(match: Match): DarkState {
   const state: Partial<Match> = { ...match };
   delete state.mode;
   return state as DarkState;
+}
+
+/**
+ * A match of two as another phone sends it, which leaves out what lies face down. Everybody can
+ * work out what that must be: all there is, less what has been seen. Where it lies stays unknown,
+ * so the order in which it is filled in means nothing.
+ */
+export function fromPublic(match: Match): DarkState {
+  const seen = [
+    ...match.board.filter((piece): piece is Piece => piece !== null && piece.isRevealed),
+    ...Object.values(match.capturedByFaction).flat(),
+  ];
+  const hidden = match.factions.flatMap(({ id: factionId }) =>
+    (Object.keys(PIECE_COUNTS) as PieceType[]).flatMap(type => {
+      const known = seen.filter(p => p.factionId === factionId && p.type === type).length;
+      return Array.from({ length: PIECE_COUNTS[type] - known }, () => ({ factionId, type }));
+    })
+  );
+  return toState({
+    ...match,
+    board: match.board.map(piece =>
+      piece && !piece.isRevealed ? { ...piece, ...hidden.shift()! } : piece
+    ),
+  });
 }
 
 const REASONS: Record<EndReason, string> = {
