@@ -39,10 +39,16 @@ const MODES: { mode: GameMode; spoken: string; pieces: [FactionColor, string][] 
 interface HomeScreenProps {
   onPlay: () => void;
   onSetup: () => void;
+  onPastGames: () => void;
   onSettings: () => void;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onPlay, onSetup, onSettings }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  onPlay,
+  onSetup,
+  onPastGames,
+  onSettings,
+}) => {
   const { currentMode, setMode, newMatch, match } = useGameStore();
   const { opponent, level, teamsUp, cheats } = useGameStore();
   const isShort = useWindowDimensions().height < SHORT_SCREEN;
@@ -64,6 +70,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onPlay, onSetup, onSetti
   return (
     <View style={styles.screen}>
       <View style={styles.corner}>
+        <IconButton icon="history" label="歷史對局" onPress={onPastGames} />
         <IconButton icon="help" label="玩法" onPress={() => setShowRules(true)} />
         <IconButton icon="gear" label="設定" onPress={onSettings} />
       </View>

@@ -9,6 +9,15 @@ import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerLevel, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
+import {
+  PAST_GAMES_LIMIT,
+  PastGame,
+  ReplayGame,
+  gameToText,
+  summarizeGame,
+  textToGame,
+  textToPastGames,
+} from './pastGames';
 import { deserializeGame, serializeGame } from './savedGame';
 
 export type Opponent = 'computer' | 'people';
@@ -66,6 +75,9 @@ export const canTeamUp = (mode: GameMode, opponent: Opponent) =>
 const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
 const SAVED_GAME_KEY = '@dark-chess:saved-game';
+const PAST_GAMES_KEY = '@dark-chess:past-games';
+/** Each game has its own key, so the list opens without reading them all */
+const pastGameKey = (id: string) => `@dark-chess:past-game:${id}`;
 /** Turns the computer remembers, to avoid repeating positions */
 const RECENT_TURNS = 12;
 /** Longest the computer may think, so slow phones stay responsive */
@@ -101,6 +113,10 @@ interface GameState {
   restore: () => Promise<void>;
 
   records: Record<string, GameRecord>;
+  /** The latest decided games, newest first */
+  pastGames: PastGame[];
+  /** Read one of them back; a game that cannot be read leaves the list, and the answer is null */
+  openPastGame: (id: string) => Promise<ReplayGame | null>;
 
   // The game being played
   /** Changes with every new game. Pieces keep their ids, so this is what tells games apart. */
@@ -211,6 +227,33 @@ export const useGameStore = create<GameState>((set, get) => {
     );
   };
 
+  /** Add the game being played to the past games, in place of the oldest */
+  const keepGame = () => {
+    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat, pastGames, gameId } =
+      get();
+    if (!match) return;
+    const endedAt = Date.now();
+    const game = summarizeGame(match, {
+      id: `${endedAt}-${gameId}`,
+      endedAt,
+      seats,
+      level: matchLevel,
+      teamsUp: matchTeamsUp,
+      cheat: matchCheat,
+    });
+    let text: string;
+    try {
+      text = gameToText({ match, history });
+    } catch (error) {
+      console.warn('Could not keep the game', error); // The game itself goes on
+      return;
+    }
+    remember(pastGameKey(game.id), text);
+    pastGames.slice(PAST_GAMES_LIMIT - 1).forEach(({ id }) => remember(pastGameKey(id), null));
+    set({ pastGames: [game, ...pastGames].slice(0, PAST_GAMES_LIMIT) });
+    remember(PAST_GAMES_KEY, JSON.stringify(get().pastGames));
+  };
+
   const start = (
     mode: GameMode,
     seats: Seat[],
@@ -218,6 +261,9 @@ export const useGameStore = create<GameState>((set, get) => {
     matchTeamsUp: boolean,
     matchCheat: Cheat | null
   ) => {
+    // Decided for the person who was knocked out and did not watch the rest
+    if (get().match?.status !== 'ended' && isPersonOut(get())) keepGame();
+
     const { color, order } = matchCheat ?? NO_CHEAT;
     set({
       gameId: get().gameId + 1,
@@ -280,6 +326,7 @@ export const useGameStore = create<GameState>((set, get) => {
     }
     set({ match: next, history: [...history, match], suggestion: null, error: null });
     recordResult();
+    if (next.status === 'ended') keepGame();
     saveGame();
   };
 
@@ -295,6 +342,19 @@ export const useGameStore = create<GameState>((set, get) => {
     pace: 'normal',
     introducedModeIds: [],
     records: {},
+    pastGames: [],
+
+    openPastGame: async id => {
+      const summary = get().pastGames.find(game => game.id === id);
+      const text = await AsyncStorage.getItem(pastGameKey(id)).catch(() => null);
+      const game = textToGame(text);
+      if (summary && game) return { ...game, seats: summary.seats, matchCheat: summary.cheat };
+
+      set({ pastGames: get().pastGames.filter(past => past.id !== id) });
+      remember(PAST_GAMES_KEY, JSON.stringify(get().pastGames));
+      remember(pastGameKey(id), null);
+      return null;
+    },
 
     setMode: currentMode => {
       set({ currentMode });
@@ -340,11 +400,13 @@ export const useGameStore = create<GameState>((set, get) => {
 
     restore: async () => {
       try {
-        const [settingsText, gameText, recordsText] = await Promise.all([
+        const [settingsText, gameText, recordsText, pastGamesText] = await Promise.all([
           AsyncStorage.getItem(SETTINGS_KEY),
           AsyncStorage.getItem(SAVED_GAME_KEY),
           AsyncStorage.getItem(RECORDS_KEY),
+          AsyncStorage.getItem(PAST_GAMES_KEY),
         ]);
+        set({ pastGames: textToPastGames(pastGamesText) });
         if (settingsText) {
           const saved = JSON.parse(settingsText);
           const mode = Object.values(GAME_MODES).find(m => m.id === saved.modeId);

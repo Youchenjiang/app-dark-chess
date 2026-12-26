@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, Vibration } from 'react-native';
 import { Audio } from 'expo-av';
@@ -835,5 +836,40 @@ describe('Ending', () => {
     waitForResult();
     expect(screen.getByText('玩家二贏了！')).toBeTruthy();
     expect(screen.getByText('60 步沒人吃子，吃最多的贏')).toBeTruthy();
+  });
+});
+
+describe('Past games', () => {
+  it('should list a finished game and play it back from its own page', async () => {
+    useGameStore.setState({ currentMode: GAME_MODES.classic, pastGames: [] });
+    const start = {
+      ...midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 1: piece('Pawn', 'black') }),
+      turnCount: 0,
+    };
+    await openGame(start);
+    tap(0);
+    tap(1);
+    waitForResult();
+    // Kept as text, so it has to be found again where it was written
+    const [, text] = (AsyncStorage.setItem as jest.Mock).mock.calls
+      .filter(([key]) => key.startsWith('@dark-chess:past-game:'))
+      .pop();
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(text);
+    fireEvent.press(screen.getByText('選單'));
+
+    fireEvent.press(screen.getByLabelText('歷史對局'));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(/^紅方贏，經典・朋友，今天/));
+    });
+    expect(screen.getByText(/^0／1 步/)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(900)); // Plays by itself
+    expect(screen.getByText('1／1 步　玩家一俥吃卒')).toBeTruthy();
+    tap(1);
+    expect(screen.queryByTestId('picked-up')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('關閉'));
+    expect(screen.getByLabelText(/^紅方贏/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('選單'));
+    expect(screen.getByText('開始')).toBeTruthy();
   });
 });

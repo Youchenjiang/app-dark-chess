@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Seat, useGameStore } from '../store/gameStore';
+import type { ReplayGame } from '../store/pastGames';
 import { getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
 import { Action, LastAction, Match, Piece } from '../core/types';
@@ -23,8 +24,8 @@ interface BoardViewProps {
   /** Space the board may use, frame included */
   width: number;
   height: number;
-  /** Show this earlier position of a finished game instead of the current one */
-  reviewStep?: number;
+  /** Show this position instead of the game being played; nothing can be played on it */
+  replay?: ReplayGame;
   /** Told which piece is picked up, or null */
   onSelect?: (piece: Piece | null) => void;
   /** Told when someone tries to move a piece that is not theirs */
@@ -36,16 +37,14 @@ interface BoardViewProps {
 export const BoardView: React.FC<BoardViewProps> = ({
   width,
   height,
-  reviewStep,
+  replay,
   onSelect,
   onNotOwn,
   locked = false,
 }) => {
-  const { seats, matchCheat, suggestion, flipPiece, movePiece, capturePiece, ...game } =
-    useGameStore();
-  const isReviewing = reviewStep !== undefined && reviewStep < game.history.length;
-  const match = isReviewing ? game.history[reviewStep] : game.match;
-  const history = isReviewing ? game.history.slice(0, reviewStep) : game.history;
+  const { flipPiece, movePiece, capturePiece, ...game } = useGameStore();
+  const { match, history, seats, matchCheat } = replay ?? game;
+  const suggestion = replay ? null : game.suggestion;
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   // A selection never outlives the turn it was made in
@@ -95,7 +94,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const isInspecting = selectedPiece !== null && selectedPiece.factionId !== ownFactionId;
 
   const handleTap = (index: number) => {
-    if (locked || isReviewing || match.status === 'ended') return;
+    if (locked || replay || match.status === 'ended') return;
 
     const piece = match.board[index];
     const isOwn = piece !== null && piece.isRevealed && piece.factionId === ownFactionId;

@@ -37,6 +37,8 @@ Installed and played on an Android phone. Sound and speed there are not confirme
 
 ### Added
 
+- Past games: the latest 20 decided games, played back from the menu. They are stored position by
+  position, so a later rule change cannot alter how an old game ended
 - Computer opponents for both modes, at three levels
 - Three Kingdoms: a switch that has the two computers go for you first (off by default)
 - Suggested action, legal targets, and one line on how the selected piece moves

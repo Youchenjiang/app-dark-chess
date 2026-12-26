@@ -5,6 +5,7 @@
 import { getCaptureLeader, getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
 import type { Cheat, Opponent } from '../store/gameStore';
+import type { PastGame } from '../store/pastGames';
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
@@ -115,6 +116,36 @@ export function describeSetup({ opponent, level, teamsUp, cheats }: Setup): stri
   return ['電腦', LEVEL_NAMES[level], teamsUp && '聯手', cheats && '作弊']
     .filter(Boolean)
     .join('・');
+}
+
+/** How a past game went: 贏, 輸 or 和 against computers, and who won between people */
+export function describeOutcome({ ownColor, outcome, winnerColor }: PastGame): string {
+  if (outcome === 'draw') return '和';
+  if (ownColor) return outcome === 'win' ? '贏' : '輸';
+  return winnerColor ? `${factionName(winnerColor)}贏` : '贏';
+}
+
+/** What a past game was played with, for example 「三國・困難・聯手」 */
+export function describePastSetup({ modeId, ownColor, level, teamsUp, cheat }: PastGame): string {
+  return [
+    modeId === 'classic' ? '經典' : '三國',
+    ownColor ? LEVEL_NAMES[level] : '朋友',
+    teamsUp && '聯手',
+    cheat && '作弊',
+  ]
+    .filter(Boolean)
+    .join('・');
+}
+
+/** 「今天 15:47」, 「昨天 15:47」 or 「12/20」 */
+export function describeWhen(time: number, now: number): string {
+  const date = new Date(time);
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const clock = `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+  if (date.toDateString() === today.toDateString()) return `今天 ${clock}`;
+  if (date.toDateString() === yesterday.toDateString()) return `昨天 ${clock}`;
+  return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
 /** Said only while flipping is all there is to do */

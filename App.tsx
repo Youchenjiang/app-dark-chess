@@ -8,17 +8,24 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useGameStore } from './src/store/gameStore';
+import { Replay } from './src/components/Replay';
+import type { ReplayGame } from './src/store/pastGames';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { PastGamesScreen } from './src/screens/PastGamesScreen';
 import { SetupScreen } from './src/screens/SetupScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
 
+type Screen = 'home' | 'game' | 'setup' | 'past-games' | 'replay' | 'settings';
+
 export default function App() {
   const restore = useGameStore(state => state.restore);
   const [isReady, setIsReady] = useState(false);
-  const [screen, setScreen] = useState<'home' | 'game' | 'setup' | 'settings'>('home');
+  const [screen, setScreen] = useState<Screen>('home');
+  /** Past game being played back */
+  const [replayed, setReplayed] = useState<ReplayGame | null>(null);
   const goHome = () => setScreen('home');
 
   useEffect(() => {
@@ -27,11 +34,11 @@ export default function App() {
     prepareSounds();
   }, [restore]);
 
-  // Android back button: go back to the menu first, then leave the app
+  // Android back button: go back one screen first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === 'home') return false;
-      setScreen('home');
+      setScreen(screen === 'replay' ? 'past-games' : 'home');
       return true;
     });
     return () => subscription.remove();
@@ -44,12 +51,28 @@ export default function App() {
         <GameScreen onHome={goHome} />
       ) : screen === 'setup' ? (
         <SetupScreen onHome={goHome} />
+      ) : screen === 'past-games' ? (
+        <PastGamesScreen
+          onHome={goHome}
+          onOpen={game => {
+            setReplayed(game);
+            setScreen('replay');
+          }}
+        />
+      ) : screen === 'replay' && replayed ? (
+        <Replay
+          game={replayed}
+          firstStep={0}
+          autoPlays
+          buttons={[{ icon: 'close', label: '關閉', onPress: () => setScreen('past-games') }]}
+        />
       ) : screen === 'settings' ? (
         <SettingsScreen onHome={goHome} />
       ) : (
         <HomeScreen
           onPlay={() => setScreen('game')}
           onSetup={() => setScreen('setup')}
+          onPastGames={() => setScreen('past-games')}
           onSettings={() => setScreen('settings')}
         />
       )}

@@ -14,6 +14,8 @@ export const ICONS = {
   bulb: require('../../assets/icons/bulb.png'),
   help: require('../../assets/icons/help.png'),
   gear: require('../../assets/icons/gear.png'),
+  history: require('../../assets/icons/history.png'),
+  close: require('../../assets/icons/close.png'),
   first: require('../../assets/icons/first.png'),
   previous: require('../../assets/icons/previous.png'),
   next: require('../../assets/icons/next.png'),
