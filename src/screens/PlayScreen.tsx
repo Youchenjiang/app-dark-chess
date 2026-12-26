@@ -121,7 +121,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     if (!isNew) return;
 
     const { player, action, before } = steps[steps.length - 1];
-    const note = game.describeAction(engine.viewFor(before, viewer), player, action);
+    const note = game.describeAction(before, player, action);
     const gone = seats.flatMap((_, p) =>
       engine.isOut(state, p) && !engine.isOut(before, p) ? [`${names[p]}出局`] : []
     );
@@ -173,7 +173,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
 
   const recent = findRecent(game, play);
   const describe = (step: (typeof steps)[number]) =>
-    game.describeAction(engine.viewFor(step.before, viewer), step.player, step.action).text;
+    game.describeAction(step.before, step.player, step.action).text;
   const others = recent
     .filter(({ player }) => player !== viewer)
     .map(step => `${names[step.player]}${describe(step)}`)

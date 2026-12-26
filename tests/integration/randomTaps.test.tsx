@@ -89,5 +89,6 @@ it.each<[string, number, Seat[], number]>([
     checkDarkChess(i);
     checkBoardGames(i);
   }
-  expect(actions).toBeGreaterThan(8);
+  // Aimless taps get far in dark chess, less far where a piece has to be sent somewhere
+  expect(actions).toBeGreaterThan(name === '暗棋' ? 20 : 1);
 });
