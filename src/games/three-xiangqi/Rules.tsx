@@ -54,7 +54,7 @@ const MOVES: Move[] = [
     spoken: '走日字，直的那一步有棋就走不了',
   },
   {
-    name: '相，不過河',
+    name: '相',
     glyph: '相',
     color: 'red',
     moves: [
@@ -65,11 +65,11 @@ const MOVES: Move[] = [
     ],
     spoken: '斜走兩步，中間有棋就走不了，不能過河',
   },
-  { name: '仕，在九宮', glyph: '仕', color: 'red', moves: SLANTS, spoken: '在九宮裡斜走一步' },
-  { name: '帥，在九宮', glyph: '帥', color: 'red', moves: STEPS, spoken: '在九宮裡直走一步' },
+  { name: '仕', glyph: '仕', color: 'red', moves: SLANTS, spoken: '在九宮裡斜走一步' },
+  { name: '帥', glyph: '帥', color: 'red', moves: STEPS, spoken: '在九宮裡直走一步' },
   { name: '兵', glyph: '兵', color: 'red', moves: [[2, 1]], spoken: '往前走一步' },
   {
-    name: '兵過河後',
+    name: '過河兵',
     glyph: '兵',
     color: 'red',
     moves: [
@@ -93,6 +93,7 @@ const THREE_SIDED = {
 };
 const TWO_SIDED = { short: ['將死對手就贏'], more: ['對手無棋可走，也算贏'] };
 const ALWAYS = [
+  '仕和帥不出九宮，相不過河',
   '馬腳、象眼有棋就走不過去',
   '帥將王不能隔空對望',
   '不能靠一直將軍重複同樣的局面',

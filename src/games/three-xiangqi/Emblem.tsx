@@ -8,7 +8,12 @@ import { COLORS } from '../../ui/theme';
 import { Disc } from './Disc';
 import { GENERAL, toCell } from './engine';
 
-const ARMS = [0, 120, 240];
+/** The three rivers: which way each runs, and how far until the edge of the picture */
+const ARMS = [
+  { turn: 0, reach: 0.5 },
+  { turn: 120, reach: 0.56 },
+  { turn: 240, reach: 0.56 },
+];
 
 export const Emblem: React.FC<{ size: number }> = ({ size }) => {
   const disc = size * 0.4;
@@ -26,16 +31,16 @@ export const Emblem: React.FC<{ size: number }> = ({ size }) => {
         { width: size, height: size, borderRadius: size * 0.18, borderWidth: edge },
       ]}
     >
-      {ARMS.map(turn => (
+      {ARMS.map(({ turn, reach }) => (
         <View
           key={turn}
           style={[
             styles.river,
             {
               width: size * 0.09,
-              height: size * 1.6,
+              height: inner * reach * 2,
               left: inner / 2 - size * 0.045,
-              top: inner * 0.52 - size * 0.8,
+              top: inner * (0.5 - reach),
               transform: [{ rotate: `${turn}deg` }],
             },
           ]}

@@ -45,6 +45,8 @@ export interface XiangqiState {
   seen: number[];
   /** Who was just mated, and who got their pieces; kept until the next turn */
   fallen: { side: number; heir: number }[];
+  /** What each side has captured, in the colours it had then */
+  taken: number[][];
   result: GameResult | null;
 }
 
@@ -257,7 +259,8 @@ function isLegal(state: XiangqiState, player: number, action: XiangqiAction): bo
 function apply(state: XiangqiState, player: number, action: XiangqiAction): XiangqiState {
   if (!isLegal(state, player, action)) throw new Error('Not a legal move');
 
-  const isCapture = state.board[action.to] !== EMPTY;
+  const captured = state.board[action.to];
+  const isCapture = captured !== EMPTY;
   const next: XiangqiState = {
     ...state,
     board: moved(state.board, action),
@@ -266,6 +269,9 @@ function apply(state: XiangqiState, player: number, action: XiangqiAction): Xian
     quiet: isCapture ? 0 : state.quiet + 1,
     seen: isCapture ? [] : [...state.seen],
     fallen: [],
+    taken: isCapture
+      ? state.taken.map((cells, side) => (side === player ? [...cells, captured] : cells))
+      : state.taken,
   };
 
   // Whoever cannot move is out; that can bring down the next side as well
@@ -306,6 +312,7 @@ export const engine: GameEngine<XiangqiState, XiangqiAction> = {
       quiet: 0,
       seen: [fingerprint(board, 0)],
       fallen: [],
+      taken: Array.from({ length: sides }, () => []),
       result: null,
     };
   },

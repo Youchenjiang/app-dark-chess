@@ -204,6 +204,20 @@ describe('words', () => {
   });
 });
 
+describe('what a side took and lost', () => {
+  it('should list both', () => {
+    const start = engine.start(3, Math.random);
+    const state = engine.apply(start, 0, { from: at(0, 2, 1), to: at(2, 0, 7) });
+    const { PlayerDetail } = game;
+    if (!PlayerDetail) throw new Error('Missing');
+    const view = render(<PlayerDetail state={state} player={0} />);
+    expect(screen.getByText('吃了 1')).toBeTruthy();
+    expect(screen.getByText('被吃 0')).toBeTruthy();
+    view.rerender(<PlayerDetail state={state} player={2} />);
+    expect(screen.getByText('被吃 1')).toBeTruthy();
+  });
+});
+
 describe('rules and menu picture', () => {
   it('should say first what is special with three sides', () => {
     render(<game.Rules playerCount={3} />);
