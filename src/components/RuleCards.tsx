@@ -24,8 +24,9 @@ import { ICON_BUTTON_SIZE, Icon } from './IconButton';
 /** The dialog's edges, on both sides */
 const EDGES = 80;
 const MAX_WIDTH = 340;
-/** The part of the screen a dialog may fill */
+/** The part a dialog may fill of what the screen has inside its margins */
 const DIALOG_PART = 0.88;
+const MARGINS = 40;
 /** What the dialog needs besides the picture */
 const OTHER_HEIGHT = 315;
 /** How much of that grows with the text size */
@@ -57,7 +58,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   const screen = useWindowDimensions();
   const width = Math.min(screen.width - EDGES, MAX_WIDTH);
   const larger = Math.min(screen.fontScale, MAX_READING_SCALE) - 1;
-  const room = screen.height * DIALOG_PART - OTHER_HEIGHT - TEXT_HEIGHT * larger;
+  const room = (screen.height - MARGINS) * DIALOG_PART - OTHER_HEIGHT - TEXT_HEIGHT * larger;
   const height = Math.max(MIN_HEIGHT, Math.min(room, MAX_HEIGHT));
 
   const goTo = (next: number) => {
