@@ -80,10 +80,12 @@ const CLASSIC_RULES: Section[] = [
 
 interface RulesDialogProps {
   modeId: string;
+  /** What is different in this game, shown before the rules */
+  note?: string;
   onClose: () => void;
 }
 
-export const RulesDialog: React.FC<RulesDialogProps> = ({ modeId, onClose }) => {
+export const RulesDialog: React.FC<RulesDialogProps> = ({ modeId, note, onClose }) => {
   const isThreeKingdoms = modeId === 'three-kingdoms';
   const sections = isThreeKingdoms ? THREE_KINGDOMS_RULES : CLASSIC_RULES;
 
@@ -93,6 +95,11 @@ export const RulesDialog: React.FC<RulesDialogProps> = ({ modeId, onClose }) => 
       onClose={onClose}
       footer={<Button kind="primary" label="知道了" onPress={onClose} />}
     >
+      {note && (
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
+          {note}
+        </Text>
+      )}
       {sections.map(section => (
         <View key={section.heading} style={styles.section}>
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.heading}>
@@ -110,6 +117,7 @@ export const RulesDialog: React.FC<RulesDialogProps> = ({ modeId, onClose }) => 
 };
 
 const styles = StyleSheet.create({
+  note: { fontSize: 16, lineHeight: 25, color: COLORS.warning, marginBottom: 14 },
   section: { marginBottom: 14 },
   heading: { fontSize: 17, fontWeight: 'bold', color: COLORS.accent, marginBottom: 4 },
   line: { fontSize: 16, lineHeight: 25, color: COLORS.text },

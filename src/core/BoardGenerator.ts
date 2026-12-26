@@ -3,7 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import { Match, Piece, PieceColor, PieceType, Board, GameMode } from './types';
+import { FactionColor, Match, Piece, PieceColor, PieceType, Board, GameMode } from './types';
 import { getGlyph } from './glyphs';
 import { PIECE_COUNTS } from './rules';
 import {
@@ -137,6 +137,32 @@ export function createInitialMatch(mode: GameMode = GAME_MODES.classic): Match {
   } else {
     throw new Error(`Unknown game mode: ${mode.id}`);
   }
+}
+
+export interface MatchArrangement {
+  /** Player who acts first */
+  firstPlayer: number;
+  /** Side of player 0 from the start; the rest are dealt out at random. Null: flips decide. */
+  ownColor: FactionColor | null;
+}
+
+/** A match where player 0 did not leave the side and the order to chance */
+export function createArrangedMatch(
+  mode: GameMode,
+  { firstPlayer, ownColor }: MatchArrangement
+): Match {
+  const match = { ...createInitialMatch(mode), currentPlayerIndex: firstPlayer };
+  const own = match.factions.find(f => f.color === ownColor);
+  if (!own) return match;
+
+  const others = shuffleArray(match.activeFactions.filter(id => id !== own.id));
+  const sides = [own.id, ...others];
+  return {
+    ...match,
+    status: 'in-progress',
+    playerFactionMap: Object.fromEntries(sides.map((id, player) => [player, id])),
+    currentFactionIndex: match.activeFactions.indexOf(sides[firstPlayer]),
+  };
 }
 
 /**

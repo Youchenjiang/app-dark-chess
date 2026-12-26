@@ -10,35 +10,41 @@ import { StatusBar } from 'expo-status-bar';
 import { useGameStore } from './src/store/gameStore';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { prepareSounds } from './src/ui/sounds';
 import { COLORS } from './src/ui/theme';
 
 export default function App() {
   const restore = useGameStore(state => state.restore);
   const [isReady, setIsReady] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [screen, setScreen] = useState<'home' | 'game' | 'settings'>('home');
+  const goHome = () => setScreen('home');
 
   useEffect(() => {
     // Wait, so the menu does not jump when the saved game turns up
     restore().finally(() => setIsReady(true));
+    prepareSounds();
   }, [restore]);
 
-  // Android back button: leave the board first, then the app
+  // Android back button: go back to the menu first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!isPlaying) return false;
-      setIsPlaying(false);
+      if (screen === 'home') return false;
+      setScreen('home');
       return true;
     });
     return () => subscription.remove();
-  }, [isPlaying]);
+  }, [screen]);
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
-      {!isReady ? null : isPlaying ? (
-        <GameScreen onHome={() => setIsPlaying(false)} />
+      {!isReady ? null : screen === 'game' ? (
+        <GameScreen onHome={goHome} />
+      ) : screen === 'settings' ? (
+        <SettingsScreen onHome={goHome} />
       ) : (
-        <HomeScreen onPlay={() => setIsPlaying(true)} />
+        <HomeScreen onPlay={() => setScreen('game')} onSettings={() => setScreen('settings')} />
       )}
     </SafeAreaView>
   );

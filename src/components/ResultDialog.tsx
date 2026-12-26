@@ -18,6 +18,8 @@ const MAX_PIECES = 5;
 interface ResultDialogProps {
   match: Match;
   playerNames: string[];
+  /** A cheat game, which stays off the record */
+  isCheat: boolean;
   onRematch: () => void;
   onHome: () => void;
   onViewBoard: () => void;
@@ -26,6 +28,7 @@ interface ResultDialogProps {
 export const ResultDialog: React.FC<ResultDialogProps> = ({
   match,
   playerNames,
+  isCheat,
   onRematch,
   onHome,
   onViewBoard,
@@ -64,7 +67,7 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
         ))}
       </View>
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {`${END_REASONS[match.endReason ?? 'draw']}\n共 ${match.turnCount ?? 0} 步`}
+        {`${END_REASONS[match.endReason ?? 'draw']}\n共 ${match.turnCount ?? 0} 步${isCheat ? '，作弊模式不計戰績' : ''}`}
       </Text>
       {match.factions.map(faction => (
         <View key={faction.id} style={styles.row}>

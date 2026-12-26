@@ -34,7 +34,11 @@ const relaunch = () =>
     opponent: 'computer',
     level: 'normal',
     teamsUp: false,
+    cheats: false,
+    cheat: { color: null, order: 0 },
+    sounds: true,
     vibrates: true,
+    pace: 'normal',
     introducedModeIds: [],
     match: null,
     seats: [],
@@ -78,6 +82,79 @@ it('should let computers team up only against one person in Three Kingdoms', asy
   store().setOpponent('people');
   store().newMatch();
   expect(store().matchTeamsUp).toBe(false);
+});
+
+describe('Cheat mode', () => {
+  const sideOf = (player: number) => store().match?.playerFactionMap[player];
+
+  it('should give the person the side and the place they picked', () => {
+    store().setCheat({ color: 'black', order: 1 });
+    store().newMatch();
+    expect(store().matchCheat).toBeNull(); // Picked, but the mode is still normal
+    expect(sideOf(0)).toBeNull();
+
+    store().setCheats(true);
+    store().newMatch();
+    expect(sideOf(0)).toBe('team-c');
+    store().playComputerTurn(); // One computer first, then the person
+    expect(store().match).toMatchObject({ turnCount: 1, currentPlayerIndex: 0 });
+
+    store().setCheat({ color: 'green', order: 2 });
+    store().rematch(); // Same game again, whatever the menu says now
+    expect(sideOf(0)).toBe('team-c');
+    store().newMatch();
+    expect(sideOf(0)).toBe('team-a');
+    store().playComputerTurn();
+    store().playComputerTurn();
+    expect(store().match).toMatchObject({ turnCount: 2, currentPlayerIndex: 0 });
+  });
+
+  it('should fit what was picked to a mode with fewer sides and players', () => {
+    store().setCheats(true);
+    store().setCheat({ color: 'green', order: 2 });
+    store().setMode(GAME_MODES.classic);
+    store().newMatch();
+    expect(store().matchCheat).toEqual({ color: null, order: 1 });
+    expect(store().match?.currentPlayerIndex).toBe(1);
+    store().setOpponent('people');
+    store().newMatch();
+    expect(store().matchCheat).toBeNull();
+  });
+
+  it('should come back after a relaunch and stay off the record', async () => {
+    store().setCheats(true);
+    store().setCheat({ color: 'red', order: 0 });
+    store().newMatch();
+    store().flipPiece(0);
+    await flush();
+    relaunch();
+    useGameStore.setState({ matchCheat: null, records: {} });
+    await store().restore();
+    expect(store()).toMatchObject({
+      cheats: true,
+      cheat: { color: 'red', order: 0 },
+      matchCheat: { color: 'red', order: 0 },
+    });
+
+    const match = store().match!;
+    const rook = match.board.find(p => p?.type === 'Rook' && p.factionId === 'team-b')!;
+    const king = match.board.find(p => p?.type === 'King')!;
+    const board = new Array(45).fill(null);
+    board[0] = { ...rook, isRevealed: true };
+    board[1] = { ...king, isRevealed: true };
+    useGameStore.setState({
+      match: {
+        ...match,
+        board,
+        activeFactions: ['team-a', 'team-b'],
+        currentPlayerIndex: 0,
+        currentFactionIndex: 1,
+      },
+    });
+    store().capturePiece(0, 1);
+    expect(store().match?.winner).toBe('team-b');
+    expect(store().records).toEqual({});
+  });
 });
 
 it('should only play the computer on its own turn', () => {

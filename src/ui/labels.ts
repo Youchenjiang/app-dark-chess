@@ -4,6 +4,7 @@
 
 import { getCaptureLeader } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
+import type { Cheat } from '../store/gameStore';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
 const FACTION_NAMES: Record<FactionColor, string> = {
@@ -88,6 +89,14 @@ export function describeLastAction(match: Match, playerNames: string[]): string 
 
 /** Actions left when players are told who would win on captures */
 const COUNT_WARNING = 10;
+
+/** Places in the order of play */
+export const ORDER_NAMES = ['第一', '第二', '第三'];
+
+/** What was picked in cheat mode, for example 「你是綠方，第二個走」 */
+export function describeCheat({ color, order }: Cheat): string {
+  return `${color ? `你是${factionName(color)}，` : ''}${ORDER_NAMES[order]}個走`;
+}
 
 /** Something the last action changed that players could miss, or null */
 export function describeEvent(

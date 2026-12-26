@@ -4,18 +4,27 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { GameRecord, NO_GAMES, canTeamUp, recordKey, useGameStore } from '../store/gameStore';
+import {
+  GameRecord,
+  NO_GAMES,
+  canTeamUp,
+  fitCheat,
+  recordKey,
+  useGameStore,
+} from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
+import { CheatDialog } from '../components/CheatDialog';
 import { ChoiceRow } from '../components/ChoiceRow';
 import { SampleDisc } from '../components/PieceDisc';
 import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
+import { describeCheat } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
 
 /** Tall enough for the row of pieces above every button */
-const ROOM_FOR_PIECES = 720;
+const ROOM_FOR_PIECES = 780;
 
 const MODES: { mode: GameMode; note: string }[] = [
   { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
@@ -28,10 +37,16 @@ function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string 
     : `你的戰績：${wins} 勝 ${losses} 敗 ${draws} 和`;
 }
 
-export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
+export const HomeScreen: React.FC<{ onPlay: () => void; onSettings: () => void }> = ({
+  onPlay,
+  onSettings,
+}) => {
   const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
     useGameStore();
-  const { records, teamsUp, setTeamsUp, vibrates, setVibrates } = useGameStore();
+  const { records, teamsUp, setTeamsUp } = useGameStore();
+  const { cheats, setCheats, cheat, setCheat } = useGameStore();
+  const [showCheat, setShowCheat] = useState(false);
+  const isCheating = cheats && opponent === 'computer';
   const hasTeamChoice = canTeamUp(currentMode, opponent);
   const isTeam = hasTeamChoice && teamsUp;
   const { height } = useWindowDimensions();
@@ -84,9 +99,11 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
                 <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeName}>
                   {mode.name}
                 </Text>
-                <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeNote}>
-                  {note}
-                </Text>
+                {!isShort && (
+                  <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.modeNote}>
+                    {note}
+                  </Text>
+                )}
               </View>
             </Pressable>
           );
@@ -125,6 +142,20 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
           ]}
         />
       )}
+      {opponent === 'computer' && (
+        <ChoiceRow
+          label="模式"
+          value={cheats ? 'cheat' : 'normal'}
+          onChange={value => {
+            setCheats(value === 'cheat');
+            setShowCheat(value === 'cheat'); // Pressing it again changes what was picked
+          }}
+          choices={[
+            { value: 'normal', label: '正常' },
+            { value: 'cheat', label: '作弊' },
+          ]}
+        />
+      )}
       {isTeam && (
         <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.record}>
           兩個電腦會優先對付你，比較難贏
@@ -132,7 +163,9 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
       )}
       {opponent === 'computer' && (
         <Text maxFontSizeMultiplier={MAX_READING_SCALE} testID="record" style={styles.record}>
-          {describeRecord(records[recordKey(currentMode.id, level, isTeam)])}
+          {isCheating
+            ? `${describeCheat(fitCheat(cheat, currentMode))}，不計戰績`
+            : describeRecord(records[recordKey(currentMode.id, level, isTeam)])}
         </Text>
       )}
 
@@ -147,15 +180,19 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
         />
         <View style={styles.pair}>
           <Button label="看玩法" style={styles.half} onPress={() => setShowRules(true)} />
-          <Button
-            label={vibrates ? '震動：開' : '震動：關'}
-            style={styles.half}
-            onPress={() => setVibrates(!vibrates)}
-          />
+          <Button label="設定" style={styles.half} onPress={onSettings} />
         </View>
       </View>
 
       {askRestart && <RestartDialog onConfirm={start} onCancel={() => setAskRestart(false)} />}
+      {showCheat && (
+        <CheatDialog
+          mode={currentMode}
+          cheat={cheat}
+          onChange={setCheat}
+          onClose={() => setShowCheat(false)}
+        />
+      )}
       {showRules && <RulesDialog modeId={currentMode.id} onClose={() => setShowRules(false)} />}
     </ScrollView>
   );
@@ -187,7 +224,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 15,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 2,
     borderColor: COLORS.line,

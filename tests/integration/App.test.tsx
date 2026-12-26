@@ -5,6 +5,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Vibration } from 'react-native';
+import { Audio } from 'expo-av';
 import App from '../../App';
 import { FACTION_INK } from '../../src/ui/theme';
 import { useGameStore } from '../../src/store/gameStore';
@@ -55,6 +56,12 @@ beforeEach(() => {
     opponent: 'people',
     level: 'normal',
     teamsUp: false,
+    cheats: false,
+    cheat: { color: null, order: 0 },
+    matchCheat: null,
+    sounds: true,
+    vibrates: true,
+    pace: 'normal',
     introducedModeIds: ['three-kingdoms', 'classic'],
     match: null,
     history: [],
@@ -342,6 +349,112 @@ describe('Side colours', () => {
       FACTION_INK.red,
       FACTION_INK.black,
     ]);
+  });
+});
+
+describe('Cheat mode', () => {
+  it('should start with the picked side and order, and say so', async () => {
+    useGameStore.setState({ opponent: 'computer', introducedModeIds: [], records: {} });
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByText('作弊'));
+    fireEvent.press(screen.getByText('綠'));
+    fireEvent.press(screen.getByText('第三'));
+    fireEvent.press(screen.getByText('選好了'));
+    expect(screen.getByText('你是綠方，第三個走，不計戰績')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('開始新的一局'));
+    expect(screen.getByText(/這一局你是綠方/)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(5000));
+    expect(useGameStore.getState().match?.turnCount ?? 0).toBe(0); // Waits for the introduction
+    fireEvent.press(screen.getByText('開始玩'));
+    for (let i = 0; i < 2; i++) act(() => jest.advanceTimersByTime(800));
+    expect(screen.getByTestId('turn-text').props.children).toBe('輪到你（綠方）');
+
+    // Nothing of their own to take back yet, so undo has nothing to explain either
+    fireEvent.press(screen.getByRole('button', { name: '悔棋' }));
+    expect(screen.queryByText('翻開的棋子大家都看到了，不能悔棋')).toBeNull();
+    fireEvent.press(screen.getByText('玩法'));
+    expect(screen.getByText('這一局是作弊模式：你是綠方，第三個走。')).toBeTruthy();
+  });
+
+  it('should offer only what the mode has, and nothing between people', async () => {
+    useGameStore.setState({ opponent: 'computer', currentMode: GAME_MODES.classic });
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByText('作弊'));
+    expect(screen.queryByText('綠')).toBeNull();
+    expect(screen.queryByText('第三')).toBeNull();
+    fireEvent.press(screen.getByText('選好了'));
+    fireEvent.press(screen.getByText('和朋友玩'));
+    expect(screen.queryByText('作弊')).toBeNull();
+  });
+});
+
+describe('Settings', () => {
+  it('should turn sound and vibration off, and set how long computers wait', async () => {
+    useGameStore.setState({ opponent: 'computer' });
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByText('設定'));
+    const [soundOff, vibrationOff] = screen.getAllByText('關');
+    fireEvent.press(soundOff);
+    fireEvent.press(vibrationOff);
+    fireEvent.press(screen.getByText('快'));
+    expect(useGameStore.getState()).toMatchObject({ sounds: false, vibrates: false, pace: 'fast' });
+
+    fireEvent.press(screen.getByText('回主選單'));
+    fireEvent.press(screen.getByText('開始新的一局'));
+    tap(0);
+    act(() => jest.advanceTimersByTime(450));
+    expect(useGameStore.getState().match?.turnCount).toBe(2);
+  });
+});
+
+describe('Sound', () => {
+  it('should play what happened, once, and the win at the end', async () => {
+    const heard: string[] = [];
+    const names = ['flip', 'move', 'capture', 'win'];
+    render(<App />); // Loads the sounds, the first time only
+    await act(async () => {});
+    const loaded = await Promise.all(
+      (Audio.Sound.createAsync as jest.Mock).mock.results.map(result => result.value)
+    );
+    loaded.forEach(({ sound }, i) =>
+      sound.replayAsync.mockImplementation(async () => heard.push(names[i]))
+    );
+    fireEvent.press(screen.getByText('開始新的一局'));
+    act(() =>
+      useGameStore.setState({
+        match: midGame(GAME_MODES.classic, {
+          0: piece('Rook', 'red'),
+          2: piece('Pawn', 'black'),
+          31: piece('Horse', 'black', false),
+        }),
+      })
+    );
+    const act2 = async (press: () => void) => {
+      press();
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+    };
+    await act2(() => tap(31));
+    await act2(() => {
+      tap(31);
+      tap(30);
+    });
+    expect(heard).toEqual(['flip', 'move']);
+    act(() =>
+      useGameStore.setState({
+        match: midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 1: piece('Pawn', 'black') }),
+      })
+    );
+    await act2(() => {
+      tap(0);
+      tap(1);
+    });
+    expect(heard).toEqual(['flip', 'move', 'capture', 'win']);
   });
 });
 

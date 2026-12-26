@@ -4,8 +4,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Vibration, View, useWindowDimensions } from 'react-native';
-import { findUndoIndex, isPersonOut, useGameStore } from '../store/gameStore';
+import { Pace, findUndoIndex, isPersonOut, useGameStore } from '../store/gameStore';
 import { Piece } from '../core/types';
+import { landingTime } from '../components/BoardPiece';
 import { BoardView } from '../components/BoardView';
 import { Button } from '../components/Button';
 import { CapturedTray } from '../components/CapturedTray';
@@ -19,18 +20,23 @@ import { RulesDialog } from '../components/RulesDialog';
 import { Toast } from '../components/Toast';
 import { TurnBanner } from '../components/TurnBanner';
 import {
+  describeCheat,
   describeEvent,
   describeOthersActions,
   describeSelection,
   describeSuggestion,
   errorMessage,
+  factionName,
   getPlayerNames,
 } from '../ui/labels';
+import { playSound } from '../ui/sounds';
 import { MAX_CONTENT_WIDTH } from '../ui/theme';
 
 const SIDE_PADDING = 10;
 /** Long enough to follow the last move before the computer answers */
-const COMPUTER_PAUSE_MS = 700;
+const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
+/** After the last piece has landed */
+const WIN_SOUND_DELAY_MS = 550;
 /** The winning pieces bounce before the result covers the board */
 const RESULT_DELAY_MS = 1500;
 /** Pace of a finished game played back by itself */
@@ -41,12 +47,15 @@ const ESTIMATED_CHROME = 240;
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const {
+    sounds,
     vibrates,
+    pace,
     introducedModeIds,
     gameId,
     match,
     seats,
     matchTeamsUp,
+    matchCheat,
     history,
     suggestion,
     error,
@@ -70,12 +79,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   /** Knocked out, and not yet asked whether to watch the rest */
   const isAskingToWatch = isOut && !isEnded && watchedGameId !== gameId;
 
+  /** The computers wait too, when one of them starts */
+  const isIntroUp = !!match && !match.turnCount && !introducedModeIds.includes(match.mode.id);
+
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
-    if (!isComputerTurn || isAskingToWatch) return;
-    const timer = setTimeout(playComputerTurn, isOut ? 300 : COMPUTER_PAUSE_MS);
+    if (!isComputerTurn || isAskingToWatch || isIntroUp) return;
+    const timer = setTimeout(playComputerTurn, isOut ? 300 : COMPUTER_PAUSE_MS[pace]);
     return () => clearTimeout(timer);
-  }, [match, isComputerTurn, isAskingToWatch, isOut, playComputerTurn]);
+  }, [match, isComputerTurn, isAskingToWatch, isIntroUp, isOut, pace, playComputerTurn]);
 
   // React to an action that was just played, not to one brought back by undo or continue
   const seenTurn = useRef(match?.turnCount ?? 0);
@@ -97,6 +109,27 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     if (match.status === 'ended') Vibration.vibrate(120);
     else if (match.lastAction?.captured) Vibration.vibrate(25);
   }, [match, history, seats, vibrates]);
+
+  // Heard as the piece lands. A win against computers is only the person's own.
+  const heardTurn = useRef(match?.turnCount ?? 0);
+  useEffect(() => {
+    const turn = match?.turnCount ?? 0;
+    const isNew = turn === heardTurn.current + 1;
+    heardTurn.current = turn;
+    if (!isNew || !sounds || !match?.lastAction) return;
+    const { type } = match.lastAction;
+    const timers = [
+      setTimeout(
+        () => playSound(type),
+        landingTime(match.lastAction, match.mode.gridDimensions.cols)
+      ),
+    ];
+    const isWon =
+      match.winner !== null &&
+      (!seats.includes('computer') || match.winner === match.playerFactionMap[0]);
+    if (isWon) timers.push(setTimeout(() => playSound('win'), WIN_SOUND_DELAY_MS));
+    return () => timers.forEach(clearTimeout);
+  }, [match, seats, sounds]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
@@ -130,7 +163,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const playerNames = getPlayerNames(seats);
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
   // Nothing else blocks undo while the person is still in and has played
-  const isUndoOffAfterFlip = !canUndo && !isEnded && !isOut && history.length > 0;
+  const hasPlayed = history.some(state => seats[state.currentPlayerIndex] === 'human');
+  const isUndoOffAfterFlip = !canUndo && !isEnded && !isOut && hasPlayed;
 
   const isReviewing = isEnded && reviewStep !== null;
   const shown = isReviewing ? (history[reviewStep] ?? match) : match;
@@ -234,9 +268,10 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onHome={onHome}
         />
       )}
-      {!introducedModeIds.includes(match.mode.id) && !match.turnCount && (
+      {isIntroUp && (
         <IntroDialog
           modeId={match.mode.id}
+          ownSide={matchCheat?.color ? factionName(matchCheat.color) : undefined}
           onStart={() => markIntroduced(match.mode.id)}
           onRules={() => {
             markIntroduced(match.mode.id);
@@ -253,11 +288,18 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onCancel={() => setAskRestart(false)}
         />
       )}
-      {showRules && <RulesDialog modeId={match.mode.id} onClose={() => setShowRules(false)} />}
+      {showRules && (
+        <RulesDialog
+          modeId={match.mode.id}
+          note={matchCheat ? `這一局是作弊模式：${describeCheat(matchCheat)}。` : undefined}
+          onClose={() => setShowRules(false)}
+        />
+      )}
       {isEnded && showResult && !isReviewing && (
         <ResultDialog
           match={match}
           playerNames={playerNames}
+          isCheat={matchCheat !== null}
           onRematch={rematch}
           onHome={onHome}
           onViewBoard={() => setReviewStep(history.length)}

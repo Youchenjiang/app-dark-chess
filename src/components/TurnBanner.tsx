@@ -24,7 +24,9 @@ export const TurnBanner: React.FC<TurnBannerProps> = ({ match, playerNames, hint
   const defaultHint = isEnded
     ? '按「再玩」開始新的一局'
     : faction
-      ? '點自己的棋子，或翻一顆棋'
+      ? match.board.some(p => p?.isRevealed && p.factionId === faction.id)
+        ? '點自己的棋子，或翻一顆棋'
+        : '翻一顆棋'
       : '翻一顆棋，決定你是哪一方';
   const title = isEnded
     ? '這局結束了'

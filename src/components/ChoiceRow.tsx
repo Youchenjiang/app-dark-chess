@@ -56,8 +56,9 @@ const styles = StyleSheet.create({
   choices: { flex: 1, flexDirection: 'row', gap: 8 },
   choice: {
     flexGrow: 1,
-    minHeight: 48,
-    paddingHorizontal: 10,
+    flexShrink: 1,
+    minHeight: 46,
+    paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,

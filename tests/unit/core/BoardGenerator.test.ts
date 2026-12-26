@@ -2,7 +2,8 @@
  * Unit tests for BoardGenerator.ts (T015)
  */
 
-import { createInitialMatch } from '../../../src/core/BoardGenerator';
+import { createArrangedMatch, createInitialMatch } from '../../../src/core/BoardGenerator';
+import { GAME_MODES } from '../../../src/core/GameModes';
 import { TOTAL_PIECES_PER_COLOR, PIECE_COUNTS } from '../../../src/core/rules';
 import { PieceType } from '../../../src/core/types';
 import { BOARD_SIZE } from '../../../src/core/boardUtils';
@@ -80,7 +81,6 @@ describe('BoardGenerator', () => {
   });
 
   describe('createInitialMatch - Three Kingdoms Mode', () => {
-    const { GAME_MODES } = require('../../../src/core/GameModes');
 
     it('should create a Three Kingdoms match with 45 positions', () => {
       const match = createInitialMatch(GAME_MODES.threeKingdoms);
@@ -180,5 +180,28 @@ describe('BoardGenerator', () => {
       const emptyPositions = match.board.filter(p => p === null);
       expect(emptyPositions.length).toBe(13);
     });
+  });
+});
+
+describe('createArrangedMatch', () => {
+  it('should let the first flip decide when no side was picked', () => {
+    const match = createArrangedMatch(GAME_MODES.threeKingdoms, { firstPlayer: 2, ownColor: null });
+    expect(match).toMatchObject({ status: 'waiting-first-flip', currentPlayerIndex: 2 });
+    expect(Object.values(match.playerFactionMap)).toEqual([null, null, null]);
+  });
+
+  it.each([0, 1, 2])('should give player 0 the picked side when player %i starts', firstPlayer => {
+    const match = createArrangedMatch(GAME_MODES.threeKingdoms, { firstPlayer, ownColor: 'red' });
+    const sides = Object.values(match.playerFactionMap);
+    expect(match.status).toBe('in-progress');
+    expect(sides[0]).toBe('team-b');
+    expect([...sides].sort()).toEqual(['team-a', 'team-b', 'team-c']);
+    expect(match.activeFactions[match.currentFactionIndex]).toBe(sides[firstPlayer]);
+    expect(match.board.every(p => p === null || !p.isRevealed)).toBe(true);
+  });
+
+  it('should ignore a side the mode does not have', () => {
+    const match = createArrangedMatch(GAME_MODES.classic, { firstPlayer: 1, ownColor: 'green' });
+    expect(match).toMatchObject({ status: 'waiting-first-flip', currentPlayerIndex: 1 });
   });
 });

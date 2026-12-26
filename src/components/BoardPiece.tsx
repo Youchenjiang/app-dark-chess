@@ -4,7 +4,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
-import { FactionColor, Piece } from '../core/types';
+import { FactionColor, LastAction, Piece } from '../core/types';
 import { PieceDisc } from './PieceDisc';
 
 const HALF_FLIP_MS = 130;
@@ -14,6 +14,14 @@ const RAISED = 1.14;
 /** Longer trips take longer, but never so long that they hold up the game */
 export const slideTime = (distance: number, size: number) =>
   Math.min(180 + 30 * (distance / size), 360);
+
+/** When the piece of an action is back on the board, for whatever should happen with it */
+export function landingTime({ type, fromIndex, toIndex }: LastAction, cols: number): number {
+  if (type === 'flip') return HALF_FLIP_MS / 2;
+  const rows = Math.floor(toIndex / cols) - Math.floor(fromIndex / cols);
+  const columns = (toIndex % cols) - (fromIndex % cols);
+  return slideTime(Math.hypot(rows, columns), 1) * 0.85;
+}
 
 /** Pick a piece up and put it down again, over `duration` */
 const hop = (height: Animated.Value, duration: number) =>

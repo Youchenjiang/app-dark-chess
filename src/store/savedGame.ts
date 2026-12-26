@@ -9,7 +9,7 @@ import { executeAction } from '../core/GameEngine';
 import { GAME_MODES } from '../core/GameModes';
 import { Action, Match } from '../core/types';
 import type { ComputerLevel } from '../core/ComputerPlayer';
-import type { Seat } from './gameStore';
+import type { Cheat, Seat } from './gameStore';
 
 /** Raise this when the format or the rules change; older saves are then ignored */
 const VERSION = 2;
@@ -20,6 +20,7 @@ export interface SavedGame {
   seats: Seat[];
   matchLevel: ComputerLevel;
   matchTeamsUp: boolean;
+  matchCheat: Cheat | null;
 }
 
 /** The action that led to a position */
@@ -57,5 +58,6 @@ export function deserializeGame(text: string): SavedGame | null {
     seats: saved.seats,
     matchLevel: saved.matchLevel,
     matchTeamsUp: saved.matchTeamsUp === true, // Missing from games saved before the option
+    matchCheat: saved.matchCheat ?? null,
   };
 }

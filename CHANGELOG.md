@@ -27,7 +27,10 @@ Not yet run on a physical phone.
 - A short introduction before the first game of each mode
 - Who got which side, what the other players just did, and a bounce for the winning pieces
 - Turn and piece descriptions for screen readers; layouts that hold at the largest text size
-- Vibration on captures and at the end, with a switch in the menu
+- Cheat mode against computers: pick your side and your place in the order; kept off the record
+- Sounds for flips, moves, captures and wins, made by a program for this app
+- Settings page: sound, vibration, and how long the computers wait
+- Vibration on captures and at the end
 - Wooden board and carved pieces, drawn for this app
 - Slide, flip and capture animations; app icon and splash image
 

@@ -13,11 +13,13 @@ const SIZE = 40;
 
 interface IntroDialogProps {
   modeId: string;
+  /** The person's side, when it was picked instead of left to the first flip */
+  ownSide?: string;
   onStart: () => void;
   onRules: () => void;
 }
 
-export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, onStart, onRules }) => {
+export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, ownSide, onStart, onRules }) => {
   const isThreeKingdoms = modeId === 'three-kingdoms';
 
   return (
@@ -31,7 +33,11 @@ export const IntroDialog: React.FC<IntroDialogProps> = ({ modeId, onStart, onRul
         </>
       }
     >
-      <Step text="點一顆蓋著的棋把它翻開。第一次翻到哪一方，你就是哪一方。">
+      <Step
+        text={`點一顆蓋著的棋把它翻開。${
+          ownSide ? `這一局你是${ownSide}。` : '第一次翻到哪一方，你就是哪一方。'
+        }`}
+      >
         <SampleDisc type="Rook" color="black" size={SIZE} />
         <SampleDisc type="Rook" color="red" glyph="俥" size={SIZE} />
       </Step>

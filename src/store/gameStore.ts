@@ -4,8 +4,8 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Action, GameMode, Match } from '../core/types';
-import { createInitialMatch } from '../core/BoardGenerator';
+import { Action, FactionColor, GameMode, Match } from '../core/types';
+import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerLevel } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
@@ -13,6 +13,30 @@ import { deserializeGame, serializeGame } from './savedGame';
 
 export type Opponent = 'computer' | 'people';
 export type Seat = 'human' | 'computer';
+/** How long the computers wait before they play */
+export type Pace = 'slow' | 'normal' | 'fast';
+
+/** What a person picks for themselves in cheat mode */
+export interface Cheat {
+  /** Their side, or null to let the first flip decide as usual */
+  color: FactionColor | null;
+  /** 0 to act first, 1 second, 2 third */
+  order: number;
+}
+
+/** Colours a person can pick, in the order they are listed */
+export const SIDE_COLORS: Record<string, FactionColor[]> = {
+  'three-kingdoms': ['green', 'red', 'black'],
+  classic: ['red', 'black'],
+};
+
+/** The same choice in a mode that may have fewer sides and players */
+export function fitCheat({ color, order }: Cheat, mode: GameMode): Cheat {
+  return {
+    color: color !== null && SIDE_COLORS[mode.id].includes(color) ? color : null,
+    order: Math.min(order, mode.playerCount - 1),
+  };
+}
 
 /** Results of a person's games against the computer */
 export interface GameRecord {
@@ -50,8 +74,18 @@ interface GameState {
   /** Two computers go for the person first; only used where `canTeamUp` */
   teamsUp: boolean;
   setTeamsUp: (teamsUp: boolean) => void;
+  /** Cheat mode lets a person facing computers pick their side and place in the order */
+  cheats: boolean;
+  setCheats: (cheats: boolean) => void;
+  cheat: Cheat;
+  setCheat: (cheat: Cheat) => void;
+  // Settings, which apply at once
+  sounds: boolean;
+  setSounds: (sounds: boolean) => void;
   vibrates: boolean;
   setVibrates: (vibrates: boolean) => void;
+  pace: Pace;
+  setPace: (pace: Pace) => void;
   /** Modes whose short introduction has been shown */
   introducedModeIds: string[];
   markIntroduced: (modeId: string) => void;
@@ -67,6 +101,8 @@ interface GameState {
   seats: Seat[];
   matchLevel: ComputerLevel;
   matchTeamsUp: boolean;
+  /** What was picked for this game; null in normal mode. Such games stay off the record. */
+  matchCheat: Cheat | null;
   /** Earlier states of this match, oldest first */
   history: Match[];
   /** What the computer would do in the person's place, once they have asked */
@@ -137,7 +173,8 @@ function remember(key: string, value: string | null): void {
 
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
-    const { currentMode, opponent, level, teamsUp, vibrates, introducedModeIds } = get();
+    const { currentMode, opponent, level, teamsUp, cheats, cheat } = get();
+    const { sounds, vibrates, pace, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
@@ -145,18 +182,24 @@ export const useGameStore = create<GameState>((set, get) => {
         opponent,
         level,
         teamsUp,
+        cheats,
+        cheat,
+        sounds,
         vibrates,
+        pace,
         introducedModeIds,
       })
     );
   };
 
   const saveGame = () => {
-    const { match, history, seats, matchLevel, matchTeamsUp } = get();
+    const { match, history, seats, matchLevel, matchTeamsUp, matchCheat } = get();
     const isWorthKeeping = match !== null && match.status !== 'ended';
     remember(
       SAVED_GAME_KEY,
-      isWorthKeeping ? serializeGame({ match, history, seats, matchLevel, matchTeamsUp }) : null
+      isWorthKeeping
+        ? serializeGame({ match, history, seats, matchLevel, matchTeamsUp, matchCheat })
+        : null
     );
   };
 
@@ -164,14 +207,21 @@ export const useGameStore = create<GameState>((set, get) => {
     mode: GameMode,
     seats: Seat[],
     matchLevel: ComputerLevel,
-    matchTeamsUp: boolean
+    matchTeamsUp: boolean,
+    matchCheat: Cheat | null
   ) => {
+    const { color, order } = matchCheat ?? { color: null, order: 0 };
     set({
       gameId: get().gameId + 1,
-      match: createInitialMatch(mode),
+      // The person is always player 0, so who starts is what sets their place
+      match: createArrangedMatch(mode, {
+        firstPlayer: (mode.playerCount - order) % mode.playerCount,
+        ownColor: color,
+      }),
       seats,
       matchLevel,
       matchTeamsUp,
+      matchCheat,
       history: [],
       suggestion: null,
       error: null,
@@ -180,13 +230,13 @@ export const useGameStore = create<GameState>((set, get) => {
   };
 
   /**
-   * Count a game against the computer once it is decided for the person, who always sits
-   * first: when they are knocked out, or when the game ends with them still in it
+   * Count a normal game against the computer once it is decided for the person, who is
+   * always player 0: when they are knocked out, or when the game ends with them still in it
    */
   const recordResult = () => {
-    const { match, seats, matchLevel, matchTeamsUp, records } = get();
+    const { match, seats, matchLevel, matchTeamsUp, matchCheat, records } = get();
     const ownFactionId = match?.playerFactionMap[0];
-    if (!match || !ownFactionId || !seats.includes('computer')) return;
+    if (!match || !ownFactionId || !seats.includes('computer') || matchCheat) return;
 
     const isOutNow = match.lastAction?.eliminatedFactionIds.includes(ownFactionId);
     const isEndedWithPerson =
@@ -230,7 +280,11 @@ export const useGameStore = create<GameState>((set, get) => {
     opponent: 'computer',
     level: 'normal',
     teamsUp: false,
+    cheats: false,
+    cheat: { color: null, order: 0 },
+    sounds: true,
     vibrates: true,
+    pace: 'normal',
     introducedModeIds: [],
     records: {},
 
@@ -251,8 +305,24 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ teamsUp });
       saveSettings();
     },
+    setCheats: cheats => {
+      set({ cheats });
+      saveSettings();
+    },
+    setCheat: cheat => {
+      set({ cheat });
+      saveSettings();
+    },
     markIntroduced: modeId => {
       set({ introducedModeIds: [...get().introducedModeIds, modeId] });
+      saveSettings();
+    },
+    setSounds: sounds => {
+      set({ sounds });
+      saveSettings();
+    },
+    setPace: pace => {
+      set({ pace });
       saveSettings();
     },
     setVibrates: vibrates => {
@@ -274,7 +344,11 @@ export const useGameStore = create<GameState>((set, get) => {
             currentMode: mode ?? get().currentMode,
             opponent: saved.opponent === 'people' ? 'people' : 'computer',
             teamsUp: saved.teamsUp === true,
+            cheats: saved.cheats === true,
+            cheat: saved.cheat ?? get().cheat,
+            sounds: saved.sounds !== false,
             vibrates: saved.vibrates !== false,
+            pace: ['slow', 'normal', 'fast'].includes(saved.pace) ? saved.pace : 'normal',
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds
               : [],
@@ -298,19 +372,21 @@ export const useGameStore = create<GameState>((set, get) => {
     seats: [],
     matchLevel: 'normal',
     matchTeamsUp: false,
+    matchCheat: null,
     history: [],
     suggestion: null,
     error: null,
 
     newMatch: () => {
-      const { currentMode, opponent, level, teamsUp } = get();
+      const { currentMode, opponent, level, teamsUp, cheats, cheat } = get();
       const isTeam = teamsUp && canTeamUp(currentMode, opponent);
-      start(currentMode, seatsFor(currentMode, opponent), level, isTeam);
+      const picked = cheats && opponent === 'computer' ? fitCheat(cheat, currentMode) : null;
+      start(currentMode, seatsFor(currentMode, opponent), level, isTeam, picked);
     },
 
     rematch: () => {
-      const { match, seats, matchLevel, matchTeamsUp } = get();
-      if (match) start(match.mode, seats, matchLevel, matchTeamsUp);
+      const { match, seats, matchLevel, matchTeamsUp, matchCheat } = get();
+      if (match) start(match.mode, seats, matchLevel, matchTeamsUp, matchCheat);
     },
 
     flipPiece: pieceIndex => play({ type: 'flip', pieceIndex }),
@@ -322,7 +398,7 @@ export const useGameStore = create<GameState>((set, get) => {
       if (!match || match.status === 'ended') return;
       if (seats[match.currentPlayerIndex] !== 'computer') return;
 
-      // The person always sits first
+      // The person is always player 0
       play(think(match, history, matchLevel, matchTeamsUp ? match.playerFactionMap[0] : null));
     },
 

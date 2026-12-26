@@ -15,3 +15,17 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     multiRemove: jest.fn(() => Promise.resolve()),
   },
 }));
+
+// Sounds are not played in tests; each one is recorded on the sound it was asked of
+jest.mock('expo-av', () => ({
+  Audio: {
+    setAudioModeAsync: jest.fn(() => Promise.resolve()),
+    Sound: {
+      createAsync: jest.fn(() =>
+        Promise.resolve({ sound: { replayAsync: jest.fn(() => Promise.resolve()) } })
+      ),
+    },
+  },
+  InterruptionModeAndroid: { DuckOthers: 2 },
+  InterruptionModeIOS: { MixWithOthers: 0 },
+}));
