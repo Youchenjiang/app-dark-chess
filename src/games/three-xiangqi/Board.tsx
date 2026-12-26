@@ -34,7 +34,8 @@ import { describeTouched, describeTurn, glyphOf, sideName, sidesInCheck } from '
 
 const WOOD = require('../../../assets/game/board.jpg');
 const FRAME = 7;
-const PIECE_SHARE = 0.94;
+/** Pieces touch only where two points are closest */
+const PIECE_SHARE = 1;
 
 export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
   state,
@@ -143,7 +144,7 @@ export const Board: React.FC<BoardProps<XiangqiState, XiangqiAction>> = ({
             />
           ))}
           {touched !== null && isOwn && (
-            <View testID="picked-up" style={[around(spots[touched], size * 1.36), styles.picked]} />
+            <View testID="picked-up" style={[around(spots[touched], size * 1.5), styles.picked]} />
           )}
           {pieces.map(({ key, index }) => (
             <MovingPiece
@@ -268,7 +269,7 @@ const MovingPiece: React.FC<MovingPieceProps> = React.memo(
 
     useEffect(() => {
       Animated.timing(scale, {
-        toValue: isLifted ? 1.12 : 1,
+        toValue: isLifted ? 1.25 : 1, // Points are close: what was picked has to stand out
         duration: 120,
         useNativeDriver: true,
       }).start();
