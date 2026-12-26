@@ -5,8 +5,8 @@
 ## 1.3.0 - 2026-12-26
 
 - 六種棋都能聯機，最多三支手機一起玩
-- 新棋「彈棋」：往後拉、放開彈出去，取代打馬
-- 跳棋有四種棋盤可以選
+- 新棋「彈棋」取代打馬：選五顆棋子，往後拉再放開
+- 象棋有新棋盤，跳棋有四種棋盤可以選
 - 玩法圖卡會動了，三方棋子形狀一樣
 
 In 彈棋 everybody first chooses five pieces out of five kinds, each with something it does best, and
