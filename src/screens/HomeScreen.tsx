@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { GameRecord, NO_GAMES, recordKey, useGameStore } from '../store/gameStore';
+import { GameRecord, NO_GAMES, canTeamUp, recordKey, useGameStore } from '../store/gameStore';
 import { GAME_MODES } from '../core/GameModes';
 import { GameMode } from '../core/types';
 import { Button } from '../components/Button';
@@ -14,6 +14,9 @@ import { RestartDialog } from '../components/RestartDialog';
 import { RulesDialog } from '../components/RulesDialog';
 import { COLORS, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
 
+/** Tall enough for the row of pieces above every button */
+const ROOM_FOR_PIECES = 720;
+
 const MODES: { mode: GameMode; note: string }[] = [
   { mode: GAME_MODES.threeKingdoms, note: '三方對戰・棋子不分大小' },
   { mode: GAME_MODES.classic, note: '兩方對戰・大吃小' },
@@ -21,15 +24,18 @@ const MODES: { mode: GameMode; note: string }[] = [
 
 function describeRecord({ wins, losses, draws }: GameRecord = NO_GAMES): string {
   return wins + losses + draws === 0
-    ? '這個難度還沒下過'
+    ? '這個設定還沒下過'
     : `你的戰績：${wins} 勝 ${losses} 敗 ${draws} 和`;
 }
 
 export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
   const { currentMode, setMode, opponent, setOpponent, level, setLevel, newMatch, match } =
     useGameStore();
-  const { records, vibrates, setVibrates } = useGameStore();
-  const isShort = useWindowDimensions().height < SHORT_SCREEN;
+  const { records, teamsUp, setTeamsUp, vibrates, setVibrates } = useGameStore();
+  const hasTeamChoice = canTeamUp(currentMode, opponent);
+  const isTeam = hasTeamChoice && teamsUp;
+  const { height } = useWindowDimensions();
+  const isShort = height < SHORT_SCREEN;
   const [showRules, setShowRules] = useState(false);
   const canContinue = !!match && match.status !== 'ended' && (match.turnCount ?? 0) > 0;
 
@@ -41,7 +47,7 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
-      {!isShort && (
+      {height >= ROOM_FOR_PIECES && (
         <View style={styles.pieces} importantForAccessibility="no-hide-descendants">
           <SampleDisc type="King" color="green" glyph="帥" size={52} />
           <SampleDisc type="Rook" color="red" glyph="俥" size={52} />
@@ -52,13 +58,15 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
       <Text
         maxFontSizeMultiplier={MAX_READING_SCALE}
         accessibilityRole="header"
-        style={styles.title}
+        style={[styles.title, isShort && styles.shortTitle]}
       >
         暗棋
       </Text>
-      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.subtitle}>
-        翻開棋子，看你是哪一方
-      </Text>
+      {!isShort && (
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.subtitle}>
+          翻開棋子，看你是哪一方
+        </Text>
+      )}
 
       <View style={styles.modes}>
         {MODES.map(({ mode, note }) => {
@@ -106,9 +114,25 @@ export const HomeScreen: React.FC<{ onPlay: () => void }> = ({ onPlay }) => {
           ]}
         />
       )}
+      {hasTeamChoice && (
+        <ChoiceRow
+          label="電腦聯手"
+          value={teamsUp ? 'on' : 'off'}
+          onChange={value => setTeamsUp(value === 'on')}
+          choices={[
+            { value: 'off', label: '關' },
+            { value: 'on', label: '開' },
+          ]}
+        />
+      )}
+      {isTeam && (
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.record}>
+          兩個電腦會優先對付你，比較難贏
+        </Text>
+      )}
       {opponent === 'computer' && (
         <Text maxFontSizeMultiplier={MAX_READING_SCALE} testID="record" style={styles.record}>
-          {describeRecord(records[recordKey(currentMode.id, level)])}
+          {describeRecord(records[recordKey(currentMode.id, level, isTeam)])}
         </Text>
       )}
 
@@ -156,6 +180,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: COLORS.text,
   },
+  shortTitle: { fontSize: 36 },
   subtitle: { fontSize: 16, textAlign: 'center', color: COLORS.textMuted, marginBottom: 6 },
   modes: { gap: 10 },
   mode: {

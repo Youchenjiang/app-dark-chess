@@ -33,6 +33,7 @@ const relaunch = () =>
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'computer',
     level: 'normal',
+    teamsUp: false,
     vibrates: true,
     introducedModeIds: [],
     match: null,
@@ -49,6 +50,34 @@ it('should seat one person with computers, or people only', () => {
   store().setOpponent('people');
   store().newMatch();
   expect(store().seats).toEqual(['human', 'human']);
+});
+
+it('should let computers team up only against one person in Three Kingdoms', async () => {
+  store().newMatch();
+  expect(store().matchTeamsUp).toBe(false); // Off unless asked for
+  store().setTeamsUp(true);
+  expect(store().matchTeamsUp).toBe(false); // The game being played keeps its own setting
+  store().newMatch();
+  expect(store().matchTeamsUp).toBe(true);
+  store().flipPiece(0);
+  store().playComputerTurn();
+  expect(store().match?.turnCount).toBe(2);
+  await flush();
+
+  relaunch();
+  useGameStore.setState({ matchTeamsUp: false });
+  await store().restore();
+  expect(store()).toMatchObject({ teamsUp: true, matchTeamsUp: true });
+  store().rematch();
+  expect(store().matchTeamsUp).toBe(true);
+
+  store().setMode(GAME_MODES.classic);
+  store().newMatch();
+  expect(store().matchTeamsUp).toBe(false);
+  store().setMode(GAME_MODES.threeKingdoms);
+  store().setOpponent('people');
+  store().newMatch();
+  expect(store().matchTeamsUp).toBe(false);
 });
 
 it('should only play the computer on its own turn', () => {
@@ -261,6 +290,13 @@ it('should count losses and draws, but no games between people', () => {
   useGameStore.setState({
     records: { 'three-kingdoms:hard': { wins: 0, losses: 1, draws: 1 } },
   });
+
+  // Games against a team are kept apart
+  rookTakesLast([...against], 30);
+  useGameStore.setState({ matchTeamsUp: true });
+  store().capturePiece(0, 1);
+  expect(store().records['three-kingdoms:hard:team']).toEqual({ wins: 0, losses: 1, draws: 0 });
+  useGameStore.setState({ matchTeamsUp: false });
 
   // Out earlier: the loss was counted then, so the others' draw adds nothing
   rookTakesLast([...against], 1);

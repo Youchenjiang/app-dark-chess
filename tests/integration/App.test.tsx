@@ -54,6 +54,7 @@ beforeEach(() => {
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'people',
     level: 'normal',
+    teamsUp: false,
     introducedModeIds: ['three-kingdoms', 'classic'],
     match: null,
     history: [],
@@ -71,6 +72,23 @@ describe('Home', () => {
     expect(useGameStore.getState().match?.mode.id).toBe('classic');
     expect(screen.getByTestId('cell-31')).toBeTruthy();
     expect(screen.queryByTestId('cell-32')).toBeNull();
+  });
+
+  it('should offer teamed-up computers only where there are two of them', async () => {
+    useGameStore.setState({ opponent: 'computer', records: {} });
+    render(<App />);
+    await act(async () => {});
+    expect(screen.getByText('電腦聯手')).toBeTruthy();
+    expect(screen.queryByText(/兩個電腦會優先對付你/)).toBeNull();
+    fireEvent.press(screen.getByText('開'));
+    expect(screen.getByText(/兩個電腦會優先對付你/)).toBeTruthy();
+
+    fireEvent.press(screen.getByText('經典暗棋'));
+    expect(screen.queryByText('電腦聯手')).toBeNull();
+    expect(screen.queryByText(/兩個電腦會優先對付你/)).toBeNull();
+    fireEvent.press(screen.getByText('三國暗棋'));
+    fireEvent.press(screen.getByText('和朋友玩'));
+    expect(screen.queryByText('電腦聯手')).toBeNull();
   });
 
   it('should offer to continue a game left through the menu', async () => {

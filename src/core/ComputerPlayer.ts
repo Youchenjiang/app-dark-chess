@@ -10,7 +10,7 @@
  * the average over everything the piece could turn out to be.
  */
 
-import { Action, Board, Match, PieceType } from './types';
+import { Action, Board, Match, Piece, PieceType } from './types';
 import { DRAW_COUNTER_START, getLegalMoves } from './GameEngine';
 
 export type ComputerLevel = 'easy' | 'normal' | 'hard';
@@ -41,6 +41,11 @@ const CLASSIC_VALUES = [12, 9, 6, 4.5, 3, 6.5, 2];
 
 /** How much a player cares about the others' pieces, next to their own */
 const THREE_PLAYER_RIVAL_WEIGHT = 0.4;
+/** Chance per turn that a teamed-up computer plays for the team; always leaves no way to win */
+const TEAM_CHANCE = 0.7;
+/** Worth of pieces while playing for the team: the target's, and the partner's */
+const TARGET_WEIGHT = 1;
+const PARTNER_WEIGHT = 0.3;
 const WIN_SCORE = 1000;
 const PRESSURE_MAX_PIECES = 14;
 /** Flips worked out per turn; the rest are not looked at, which keeps phones quick */
@@ -129,7 +134,10 @@ class Position {
   private readonly isClassic: boolean;
   private readonly geometry: Geometry;
   private readonly values: number[];
-  private readonly rivalWeight: number;
+  /** What a piece of each faction is worth to the side the search plays for */
+  private readonly weights: number[];
+  /** The faction two computers have teamed up against, or -1 */
+  private readonly target: number;
   /** Factions in the order they play */
   private readonly order: number[];
   private readonly worth: number[];
@@ -142,15 +150,21 @@ class Position {
   nodeLimit = Infinity;
   isPastDeadline?: () => boolean;
 
-  constructor(match: Match, factionId: string) {
+  constructor(match: Match, factionId: string, targetFactionId: string | null = null) {
     const { rows, cols } = match.mode.gridDimensions;
     const factionIds = match.factions.map(f => f.id);
     this.cols = cols;
     this.isClassic = match.mode.id === 'classic';
     this.geometry = getGeometry(rows, cols);
     this.values = this.isClassic ? CLASSIC_VALUES : THREE_KINGDOMS_VALUES;
-    this.rivalWeight = match.mode.playerCount > 2 ? THREE_PLAYER_RIVAL_WEIGHT : 1;
     this.self = factionIds.indexOf(factionId);
+    this.target = targetFactionId === null ? -1 : factionIds.indexOf(targetFactionId);
+    const rivalWeight = match.mode.playerCount > 2 ? THREE_PLAYER_RIVAL_WEIGHT : 1;
+    this.weights = factionIds.map((_, f) => {
+      if (f === this.self) return 1;
+      if (this.target < 0) return -rivalWeight;
+      return f === this.target ? -TARGET_WEIGHT : PARTNER_WEIGHT;
+    });
     this.order = Object.keys(match.playerFactionMap)
       .map(player => match.playerFactionMap[Number(player)])
       .filter((id): id is string => id !== null && match.activeFactions.includes(id))
@@ -180,11 +194,14 @@ class Position {
   }
 
   score(): number {
-    let score = this.worth[this.self];
-    for (let f = 0; f < this.worth.length; f++) {
-      if (f !== this.self) score -= this.worth[f] * this.rivalWeight;
-    }
+    let score = 0;
+    for (let f = 0; f < this.worth.length; f++) score += this.worth[f] * this.weights[f];
     return score;
+  }
+
+  /** Does this faction play for the same goal as the side the search plays for? */
+  private isOnOurSide(faction: number): boolean {
+    return faction === this.self || (this.target >= 0 && faction !== this.target);
   }
 
   next(faction: number): number {
@@ -302,10 +319,10 @@ class Position {
     }
   }
 
-  /** WIN_SCORE when only the computer is left, -WIN_SCORE when it is out, 0 otherwise */
+  /** WIN_SCORE when no opponent is left, -WIN_SCORE when the computer is out, 0 otherwise */
   private decided(): number {
     if (this.pieceCount[this.self] === 0) return -WIN_SCORE;
-    return this.order.every(f => f === this.self || this.pieceCount[f] === 0) ? WIN_SCORE : 0;
+    return this.order.every(f => this.isOnOurSide(f) || this.pieceCount[f] === 0) ? WIN_SCORE : 0;
   }
 
   /** Small extra for pieces that press on enemies they can take without being taken back */
@@ -320,7 +337,7 @@ class Position {
     for (const a of pieces) {
       if (factionOf(cells[a]) !== this.self) continue;
       for (const b of pieces) {
-        if (factionOf(cells[b]) === this.self) continue;
+        if (this.isOnOurSide(factionOf(cells[b]))) continue;
         const distance =
           Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs((a % cols) - (b % cols));
         if (this.isClassic) {
@@ -345,7 +362,7 @@ class Position {
 
     let best = this.score();
     if (depth === 0) return best;
-    const isSelf = faction === this.self;
+    const isSelf = this.isOnOurSide(faction);
     if (isSelf) alpha = Math.max(alpha, best);
     else beta = Math.min(beta, best);
     const next = this.next(faction);
@@ -390,7 +407,7 @@ class Position {
     const decided = this.decided();
     if (decided !== 0) return decided - Math.sign(decided) * ply;
 
-    const isSelf = faction === this.self;
+    const isSelf = this.isOnOurSide(faction);
     const next = this.next(faction);
     let best = isSelf ? -Infinity : Infinity;
     const take = (score: number) => {
@@ -439,6 +456,8 @@ export interface ComputerOptions {
   /** Boards from the last few turns, so the computer does not walk back and forth */
   recentBoards?: Board[];
   random?: () => number;
+  /** Side that the other computers team up against; left out when everyone plays alone */
+  targetFactionId?: string | null;
   /** Answer true once thinking has taken long enough */
   isPastDeadline?: () => boolean;
 }
@@ -447,7 +466,12 @@ export interface ComputerOptions {
 export function chooseComputerAction(
   match: Match,
   level: ComputerLevel,
-  { recentBoards = [], random = Math.random, isPastDeadline = () => false }: ComputerOptions = {}
+  {
+    recentBoards = [],
+    random = Math.random,
+    targetFactionId = null,
+    isPastDeadline = () => false,
+  }: ComputerOptions = {}
 ): Action {
   const legal = getLegalMoves(match);
   const factionId = match.playerFactionMap[match.currentPlayerIndex];
@@ -457,7 +481,10 @@ export function chooseComputerAction(
   }
 
   const settings = LEVELS[level];
-  const position = new Position(match, factionId);
+  // Teaming up only makes sense while the target and a partner are both still playing
+  const canTeamUp = targetFactionId !== null && match.activeFactions.length > 2;
+  const target = canTeamUp && random() < TEAM_CHANCE ? targetFactionId : null;
+  const position = new Position(match, factionId, target);
   const self = match.factions.findIndex(f => f.id === factionId);
   const seenBoards = new Set(recentBoards.map(boardKey));
 
@@ -465,6 +492,7 @@ export function chooseComputerAction(
     fromIndex,
     toIndex,
     isCapture: match.board[toIndex] !== null,
+    isUrgent: isRival(match.board[toIndex], target),
     score: 0,
     isRepeat: seenBoards.has(boardKeyAfter(match.board, fromIndex, toIndex)),
   }));
@@ -512,10 +540,10 @@ export function chooseComputerAction(
     }
   };
 
-  candidates.forEach(({ fromIndex, toIndex, isCapture, score, isRepeat }) =>
+  candidates.forEach(({ fromIndex, toIndex, isCapture, isUrgent, score, isRepeat }) =>
     consider(
       { type: isCapture ? 'capture' : 'move', fromIndex, toIndex },
-      score - (isRepeat ? REPEAT_PENALTY : 0) + (isCapture ? captureUrge : 0)
+      score - (isRepeat ? REPEAT_PENALTY : 0) + (isUrgent ? captureUrge : 0)
     )
   );
 
@@ -536,6 +564,10 @@ export function chooseComputerAction(
 
   return best!;
 }
+
+/** Is this a piece worth hurrying for? A partner's is not. */
+const isRival = (piece: Piece | null, target: string | null) =>
+  piece !== null && (target === null || piece.factionId === target);
 
 function shuffle<T>(list: T[], random: () => number): T[] {
   const copy = [...list];

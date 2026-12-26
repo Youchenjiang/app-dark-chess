@@ -52,7 +52,7 @@ export function ChoiceRow<T extends string>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  label: { width: 48, fontSize: 16, color: COLORS.textMuted },
+  label: { minWidth: 48, marginRight: 8, fontSize: 16, color: COLORS.textMuted },
   choices: { flex: 1, flexDirection: 'row', gap: 8 },
   choice: {
     flexGrow: 1,

@@ -23,8 +23,13 @@ export interface GameRecord {
 
 export const NO_GAMES: GameRecord = { wins: 0, losses: 0, draws: 0 };
 
-/** Records are kept apart for every mode and level */
-export const recordKey = (modeId: string, level: ComputerLevel) => `${modeId}:${level}`;
+/** Records are kept apart for every mode and level, and for computers that team up */
+export const recordKey = (modeId: string, level: ComputerLevel, teamsUp = false) =>
+  `${modeId}:${level}${teamsUp ? ':team' : ''}`;
+
+/** Teaming up takes one person and two computers */
+export const canTeamUp = (mode: GameMode, opponent: Opponent) =>
+  opponent === 'computer' && mode.playerCount > 2;
 
 const RECORDS_KEY = '@dark-chess:records';
 const SETTINGS_KEY = '@dark-chess:settings';
@@ -42,6 +47,9 @@ interface GameState {
   setMode: (mode: GameMode) => void;
   setOpponent: (opponent: Opponent) => void;
   setLevel: (level: ComputerLevel) => void;
+  /** Two computers go for the person first; only used where `canTeamUp` */
+  teamsUp: boolean;
+  setTeamsUp: (teamsUp: boolean) => void;
   vibrates: boolean;
   setVibrates: (vibrates: boolean) => void;
   /** Modes whose short introduction has been shown */
@@ -58,6 +66,7 @@ interface GameState {
   match: Match | null;
   seats: Seat[];
   matchLevel: ComputerLevel;
+  matchTeamsUp: boolean;
   /** Earlier states of this match, oldest first */
   history: Match[];
   /** What the computer would do in the person's place, once they have asked */
@@ -106,10 +115,16 @@ function seatsFor(mode: GameMode, opponent: Opponent): Seat[] {
   );
 }
 
-function think(match: Match, history: Match[], level: ComputerLevel): Action {
+function think(
+  match: Match,
+  history: Match[],
+  level: ComputerLevel,
+  targetFactionId: string | null = null
+): Action {
   const deadline = Date.now() + THINKING_LIMIT_MS;
   return chooseComputerAction(match, level, {
     recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
+    targetFactionId,
     isPastDeadline: () => Date.now() > deadline,
   });
 }
@@ -122,28 +137,41 @@ function remember(key: string, value: string | null): void {
 
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
-    const { currentMode, opponent, level, vibrates, introducedModeIds } = get();
+    const { currentMode, opponent, level, teamsUp, vibrates, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
-      JSON.stringify({ modeId: currentMode.id, opponent, level, vibrates, introducedModeIds })
+      JSON.stringify({
+        modeId: currentMode.id,
+        opponent,
+        level,
+        teamsUp,
+        vibrates,
+        introducedModeIds,
+      })
     );
   };
 
   const saveGame = () => {
-    const { match, history, seats, matchLevel } = get();
+    const { match, history, seats, matchLevel, matchTeamsUp } = get();
     const isWorthKeeping = match !== null && match.status !== 'ended';
     remember(
       SAVED_GAME_KEY,
-      isWorthKeeping ? serializeGame({ match, history, seats, matchLevel }) : null
+      isWorthKeeping ? serializeGame({ match, history, seats, matchLevel, matchTeamsUp }) : null
     );
   };
 
-  const start = (mode: GameMode, seats: Seat[], matchLevel: ComputerLevel) => {
+  const start = (
+    mode: GameMode,
+    seats: Seat[],
+    matchLevel: ComputerLevel,
+    matchTeamsUp: boolean
+  ) => {
     set({
       gameId: get().gameId + 1,
       match: createInitialMatch(mode),
       seats,
       matchLevel,
+      matchTeamsUp,
       history: [],
       suggestion: null,
       error: null,
@@ -156,7 +184,7 @@ export const useGameStore = create<GameState>((set, get) => {
    * first: when they are knocked out, or when the game ends with them still in it
    */
   const recordResult = () => {
-    const { match, seats, matchLevel, records } = get();
+    const { match, seats, matchLevel, matchTeamsUp, records } = get();
     const ownFactionId = match?.playerFactionMap[0];
     if (!match || !ownFactionId || !seats.includes('computer')) return;
 
@@ -165,7 +193,7 @@ export const useGameStore = create<GameState>((set, get) => {
       match.status === 'ended' && match.activeFactions.includes(ownFactionId);
     if (!isOutNow && !isEndedWithPerson) return;
 
-    const key = recordKey(match.mode.id, matchLevel);
+    const key = recordKey(match.mode.id, matchLevel, matchTeamsUp);
     const record = { ...(records[key] ?? NO_GAMES) };
     if (isOutNow) record.losses += 1;
     else if (match.winner === null) record.draws += 1;
@@ -201,6 +229,7 @@ export const useGameStore = create<GameState>((set, get) => {
     currentMode: GAME_MODES.threeKingdoms,
     opponent: 'computer',
     level: 'normal',
+    teamsUp: false,
     vibrates: true,
     introducedModeIds: [],
     records: {},
@@ -218,6 +247,10 @@ export const useGameStore = create<GameState>((set, get) => {
       saveSettings();
     },
 
+    setTeamsUp: teamsUp => {
+      set({ teamsUp });
+      saveSettings();
+    },
     markIntroduced: modeId => {
       set({ introducedModeIds: [...get().introducedModeIds, modeId] });
       saveSettings();
@@ -240,6 +273,7 @@ export const useGameStore = create<GameState>((set, get) => {
           set({
             currentMode: mode ?? get().currentMode,
             opponent: saved.opponent === 'people' ? 'people' : 'computer',
+            teamsUp: saved.teamsUp === true,
             vibrates: saved.vibrates !== false,
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds
@@ -263,18 +297,20 @@ export const useGameStore = create<GameState>((set, get) => {
     match: null,
     seats: [],
     matchLevel: 'normal',
+    matchTeamsUp: false,
     history: [],
     suggestion: null,
     error: null,
 
     newMatch: () => {
-      const { currentMode, opponent, level } = get();
-      start(currentMode, seatsFor(currentMode, opponent), level);
+      const { currentMode, opponent, level, teamsUp } = get();
+      const isTeam = teamsUp && canTeamUp(currentMode, opponent);
+      start(currentMode, seatsFor(currentMode, opponent), level, isTeam);
     },
 
     rematch: () => {
-      const { match, seats, matchLevel } = get();
-      if (match) start(match.mode, seats, matchLevel);
+      const { match, seats, matchLevel, matchTeamsUp } = get();
+      if (match) start(match.mode, seats, matchLevel, matchTeamsUp);
     },
 
     flipPiece: pieceIndex => play({ type: 'flip', pieceIndex }),
@@ -282,11 +318,12 @@ export const useGameStore = create<GameState>((set, get) => {
     capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
     playComputerTurn: () => {
-      const { match, seats, matchLevel, history } = get();
+      const { match, seats, matchLevel, matchTeamsUp, history } = get();
       if (!match || match.status === 'ended') return;
       if (seats[match.currentPlayerIndex] !== 'computer') return;
 
-      play(think(match, history, matchLevel));
+      // The person always sits first
+      play(think(match, history, matchLevel, matchTeamsUp ? match.playerFactionMap[0] : null));
     },
 
     suggest: () => {

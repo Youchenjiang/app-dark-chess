@@ -19,6 +19,7 @@ export interface SavedGame {
   history: Match[];
   seats: Seat[];
   matchLevel: ComputerLevel;
+  matchTeamsUp: boolean;
 }
 
 /** The action that led to a position */
@@ -27,12 +28,12 @@ function actionBefore({ lastAction }: Match): Action {
   return type === 'flip' ? { type, pieceIndex: toIndex } : { type, fromIndex, toIndex };
 }
 
-export function serializeGame({ match, history, seats, matchLevel }: SavedGame): string {
+export function serializeGame({ match, history, ...settings }: SavedGame): string {
   const positions = [...history, match];
   // The mode holds rule code, so only its id is stored
   const { mode, ...start } = positions[0];
   const actions = positions.slice(1).map(actionBefore);
-  return JSON.stringify({ version: VERSION, modeId: mode.id, start, actions, seats, matchLevel });
+  return JSON.stringify({ version: VERSION, modeId: mode.id, start, actions, ...settings });
 }
 
 /**
@@ -50,5 +51,11 @@ export function deserializeGame(text: string): SavedGame | null {
     history.push(match);
     match = executeAction(match, action);
   }
-  return { match, history, seats: saved.seats, matchLevel: saved.matchLevel };
+  return {
+    match,
+    history,
+    seats: saved.seats,
+    matchLevel: saved.matchLevel,
+    matchTeamsUp: saved.matchTeamsUp === true, // Missing from games saved before the option
+  };
 }

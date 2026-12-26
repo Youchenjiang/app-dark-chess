@@ -119,6 +119,39 @@ describe('Judgement', () => {
     });
   });
 
+  describe('teaming up', () => {
+    // Black's rook can take the partner's rook or the target's soldier
+    const choice = (extra: Partial<Match> = {}) =>
+      position(
+        GAME_MODES.threeKingdoms,
+        {
+          20: piece('Rook', 'team-c'),
+          24: piece('Rook', 'team-b'),
+          0: piece('Pawn', 'team-a'),
+          42: piece('Pawn', 'team-a'),
+        },
+        { currentPlayerIndex: 2, currentFactionIndex: 2, ...extra }
+      );
+    const taken = (match: Match, targetFactionId: string | null, random = () => 0) => {
+      const action = chooseComputerAction(match, 'normal', { random, targetFactionId });
+      return action.type === 'capture' ? match.board[action.toIndex]?.factionId : null;
+    };
+
+    it('should go for the target and spare the partner', () => {
+      expect(taken(choice(), 'team-a')).toBe('team-a');
+      expect(taken(choice(), null)).toBe('team-b');
+    });
+
+    it('should still play for itself now and then', () => {
+      expect(taken(choice(), 'team-a', () => 0.9)).toBe('team-b');
+    });
+
+    it('should stop once only two sides are left', () => {
+      const match = choice({ activeFactions: ['team-b', 'team-c'], currentFactionIndex: 1 });
+      expect(taken(match, 'team-a')).toBe('team-b');
+    });
+  });
+
   it('should leave a cheap piece that is protected', () => {
     const match = position(GAME_MODES.classic, {
       0: piece('Guard', 'red'),
