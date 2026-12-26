@@ -8,8 +8,7 @@ import { chooseComputerAction } from '../../core/ComputerPlayer';
 import { executeAction, getLegalMoves, getPieceReach } from '../../core/GameEngine';
 import { GAME_MODES } from '../../core/GameModes';
 import { getPieceGlyph } from '../../core/glyphs';
-import { PIECE_COUNTS } from '../../core/rules';
-import type { Action, EndReason, GameMode, Match, Piece, PieceType } from '../../core/types';
+import type { Action, EndReason, GameMode, Match, Piece } from '../../core/types';
 import type { OpenPiece } from '../format';
 import { COLOR_NAMES, OpenGame, drawGrid, gridMap } from '../openGame';
 
@@ -22,22 +21,36 @@ function toState(match: Match): DarkState {
   return state as DarkState;
 }
 
+type Kind = Pick<Piece, 'factionId' | 'type' | 'glyph'>;
+const nameKind = ({ factionId, type, glyph }: Kind) => `${factionId} ${type} ${glyph}`;
+const kindsByMode = new Map<string, Kind[]>();
+
+/** Every piece a game begins with */
+function listKinds(mode: GameMode): Kind[] {
+  const known = kindsByMode.get(mode.id);
+  if (known) return known;
+  const kinds = createInitialMatch(mode).board.flatMap(piece =>
+    piece ? [{ factionId: piece.factionId, type: piece.type, glyph: piece.glyph }] : []
+  );
+  kindsByMode.set(mode.id, kinds);
+  return kinds;
+}
+
 /**
- * A match of two as another phone sends it, which leaves out what lies face down. Everybody can
- * work out what that must be: all there is, less what has been seen. Where it lies stays unknown,
- * so the order in which it is filled in means nothing.
+ * A match as another phone sends it, which leaves out what lies face down. Everybody can work
+ * out what that must be: all there is, less what has been seen. Where it lies stays unknown, so
+ * the order in which it is filled in means nothing.
  */
 export function fromPublic(match: Match): DarkState {
   const seen = [
     ...match.board.filter((piece): piece is Piece => piece !== null && piece.isRevealed),
     ...Object.values(match.capturedByFaction).flat(),
-  ];
-  const hidden = match.factions.flatMap(({ id: factionId }) =>
-    (Object.keys(PIECE_COUNTS) as PieceType[]).flatMap(type => {
-      const known = seen.filter(p => p.factionId === factionId && p.type === type).length;
-      return Array.from({ length: PIECE_COUNTS[type] - known }, () => ({ factionId, type }));
-    })
-  );
+  ].map(nameKind);
+  const hidden = listKinds(match.mode).filter(kind => {
+    const at = seen.indexOf(nameKind(kind));
+    if (at >= 0) seen.splice(at, 1);
+    return at < 0;
+  });
   return toState({
     ...match,
     board: match.board.map(piece =>
@@ -121,6 +134,7 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
   return {
     id: mode.id,
     name: mode.name,
+    stateVersion: 1,
     playerCounts: [mode.playerCount],
     canLookAhead: true,
     mostSteps,

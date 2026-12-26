@@ -17,6 +17,8 @@ export interface OpenGame<S = any, A = any> {
   id: string;
   name: string;
   playerCounts: number[];
+  /** Of the positions, which phones send as they are; the `version` of the game in the app */
+  stateVersion: number;
   /** Whether trying a move out on a view tells what would happen */
   canLookAhead: boolean;
   /** A game that goes on for longer than this many moves is a draw */

@@ -48,6 +48,7 @@ export const checkers: OpenGame<State, Move> = {
   id: 'three-checkers',
   name: '跳棋',
   playerCounts: [3, 2],
+  stateVersion: 1,
   canLookAhead: true,
   mostSteps: 1000,
   start: engine.start,

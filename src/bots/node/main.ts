@@ -27,7 +27,7 @@ const HELP = `用法：
       --games    每種程度打幾局（不填是 30）
       --limit    每步最多幾秒（不填是 10）
   node tricrown.mjs join 房號 -- 你的程式
-      加入手機開的房間，讓你的程式跟手機上的人下經典暗棋
+      加入手機開的房間，讓你的程式跟手機上的人下棋，下哪一種由手機決定
   node tricrown.mjs guide [--game …] [--players …]
       印出規則和資料格式`;
 
@@ -89,7 +89,7 @@ async function match(words: string[]): Promise<void> {
   player.close();
 }
 
-/** A program of one's own against the person who opened the room */
+/** A program of one's own against the people in a room */
 async function join(words: string[]): Promise<void> {
   const split = words.indexOf('--');
   const [typed] = words;
@@ -103,26 +103,31 @@ async function join(words: string[]): Promise<void> {
   };
   process.on('SIGINT', leave);
   print('進房間了，按 Ctrl+C 離開');
-  let isBegun = false;
-  while (seat.problem === null) {
-    await seat.wait();
-    if (seat.isOurTurn) {
-      const turn = seat.turn();
-      if (!isBegun) player.begin?.(seat.game, seat.players, turn.you);
-      isBegun = true;
-      await seat.play(await player.answer(turn, null));
-    } else if (seat.isOver) {
-      const { result, you } = seat.turn();
-      const { winner, reason } = result!;
-      const outcome = winner === null ? 'draw' : winner === you ? 'win' : 'loss';
-      player.end({ seat: you, outcome, winner, reason, steps: seat.turn().step });
-      print({ win: '程式贏了', draw: '和棋', loss: '程式輸了' }[outcome]);
-      isBegun = false;
-      while (seat.isOver && seat.problem === null) await seat.again();
+  try {
+    let isBegun = false;
+    while (seat.problem === null) {
+      await seat.wait();
+      if (seat.isOurTurn) {
+        const turn = seat.turn();
+        if (!isBegun) player.begin?.(seat.game, seat.players, turn.you);
+        isBegun = true;
+        const answer = await player.answer(turn, null);
+        // The connection may have been lost meanwhile; then it is asked again
+        if (seat.isOurTurn) await seat.play(answer);
+      } else if (seat.isOver) {
+        const { result, you } = seat.turn();
+        const { winner, reason } = result!;
+        const outcome = winner === null ? 'draw' : winner === you ? 'win' : 'loss';
+        player.end({ seat: you, outcome, winner, reason, steps: seat.turn().step });
+        print({ win: '程式贏了', draw: '和棋', loss: '程式輸了' }[outcome]);
+        isBegun = false;
+        while (seat.isOver && seat.problem === null) await seat.again();
+      }
     }
+    print(seat.problem);
+  } finally {
+    leave();
   }
-  print(seat.problem);
-  leave();
 }
 
 async function main([command, ...words]: string[]): Promise<void> {

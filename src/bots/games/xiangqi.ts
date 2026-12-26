@@ -89,6 +89,7 @@ export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
   id: 'three-xiangqi',
   name: '象棋',
   playerCounts: [3, 2],
+  stateVersion: 1,
   canLookAhead: true,
   mostSteps: 3000,
   start: engine.start,

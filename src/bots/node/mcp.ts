@@ -76,7 +76,7 @@ export const TOOLS = [
   {
     name: 'join_room',
     description:
-      '加入同一個 Wi-Fi 裡手機開的房間，跟手機上的人下經典暗棋。之後一樣用 play 走棋。房號要由人告訴你。',
+      '加入同一個 Wi-Fi 裡手機開的房間，跟手機上的人下棋，下哪一種由手機決定。之後一樣用 play 走棋。房號要由人告訴你。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -87,17 +87,17 @@ export const TOOLS = [
   },
   {
     name: 'wait',
-    description: '在房間裡等對方走棋。對方還在想的時候，可以一直重複用。',
+    description: '在房間裡等別人走棋。別人還在想的時候，可以一直重複用。',
     inputSchema: { type: 'object', properties: { table: TABLE } },
   },
   {
     name: 'play_again',
-    description: '在房間裡下完一局後，再下一局。要兩邊都說好才會開始。',
+    description: '在房間裡下完一局後，再下一局。大家都說好才會開始。',
     inputSchema: { type: 'object', properties: { table: TABLE } },
   },
   {
     name: 'leave_room',
-    description: '離開房間。還沒下完就離開，那一局就結束了。',
+    description: '離開房間。還沒下完就離開，那一局可能就不能繼續了。',
     inputSchema: { type: 'object', properties: { table: TABLE } },
   },
   {
@@ -215,7 +215,7 @@ export class McpServer {
       case 'join_room': {
         const seat = await RoomSeat.join(String(args.room ?? ''), this.roomOptions);
         const number = this.seat(seat);
-        return `第 ${number} 桌\n\n規則：\n${rulesOf(seat.game, seat.players)}\n\n${await seat.wait()}`;
+        return `第 ${number} 桌\n\n${await seat.wait()}`;
       }
       case 'wait':
         return this.findRoom(args.table).wait();

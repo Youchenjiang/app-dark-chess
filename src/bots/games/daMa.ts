@@ -47,6 +47,7 @@ export const daMa: OpenGame<State, Action> = {
   id: 'da-ma',
   name: '打馬',
   playerCounts: [3, 2],
+  stateVersion: 1,
   canLookAhead: true,
   mostSteps: 3000,
   start: engine.start,

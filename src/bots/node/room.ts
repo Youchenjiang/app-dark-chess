@@ -1,40 +1,22 @@
 /**
  * A seat in a room that a phone opened on the same Wi-Fi: the person there plays against
- * whoever sits here. The phone holds the game and sends only what everybody may see.
+ * whoever sits here. The phone holds the game and sends only what this seat may see.
  */
 
 import net from 'net';
 import { networkInterfaces } from 'os';
 import { Network, createNetwork } from '../../net/network';
-import { JoinedRoom, ROOM_VERSION, RoomEnd, SeatState, joinRoom } from '../../net/room';
+import { JoinedRoom, RoomEnd, SeatState, joinRoom } from '../../net/room';
 import { toAddress } from '../../net/roomNumber';
-import { textToGame } from '../../store/pastGames';
-import type { Match } from '../../core/types';
 import type { OpenEvent, OpenTurn } from '../format';
-import { DarkState, QUIET_RULE, classic, fromPublic } from '../games/darkChess';
+import { rulesOf } from '../guide';
 import type { OpenGame } from '../openGame';
 import { Foul, createLookingTurn, readAnswer } from '../referee';
+import { DIALECTS, Dialect, News } from './roomNews';
 import { Seat, tellTurn } from './table';
 
-/** How long an answer waits for the person. Some clients give up on a tool after a minute. */
+/** How long an answer waits for the others. Some clients give up on a tool after a minute. */
 export const PATIENCE_MS = 40000;
-
-/** The phone says when a game is over */
-const GAME: OpenGame<DarkState> = { ...classic, mostSteps: Infinity };
-/** Room version 1: the app up to test version 3, where a quiet game goes on for ever */
-const OLD_GAME: OpenGame<DarkState> = {
-  ...GAME,
-  rules: players => classic.rules(players).filter(rule => rule !== QUIET_RULE),
-};
-
-/**
- * Room versions this can join, the present one first: a phone that knows about versions shows
- * its owner when somebody with another one knocks.
- */
-const VERSIONS = [
-  { version: ROOM_VERSION, game: GAME },
-  { version: 1, game: OLD_GAME },
-];
 
 /** The same network, with a greeting that names another room version */
 const speaking = (network: Network, version: number): Network => ({
@@ -50,6 +32,9 @@ const speaking = (network: Network, version: number): Network => ({
     return socket;
   },
 });
+
+/** How often an action is sent before it counts as refused */
+const MOST_TRIES = 3;
 
 const PROBLEMS: Record<RoomEnd, string> = {
   'not-found': '找不到這個房間。確認手機停在等人的畫面，兩邊在同一個 Wi-Fi，也可以改用完整位址',
@@ -78,20 +63,21 @@ interface Options {
 }
 
 export class RoomSeat implements Seat {
-  readonly players = 2;
-
   private room: JoinedRoom | null = null;
-  private seat = 1;
-  private gameNumber = 0;
-  private match: Match | null = null;
+  private about: Record<string, unknown> = {};
+  /** The latest from the phone, with the last position at the end */
+  private now: News | null = null;
   private news: OpenEvent[] = [];
+  /** What we played and have not seen happen yet */
+  private sent: { action: unknown; tries: number } | null = null;
   private seats: SeatState[] = [];
   private isCut = false;
   private end: RoomEnd | null = null;
+  private hasToldRules = false;
   private listeners: (() => void)[] = [];
 
   private constructor(
-    readonly game: OpenGame<DarkState>,
+    private readonly dialect: Dialect,
     private readonly patienceMs: number
   ) {}
 
@@ -105,9 +91,9 @@ export class RoomSeat implements Seat {
 
     let problem: RoomEnd = 'not-found';
     for (const address of new Set(addresses)) {
-      for (const { version, game } of VERSIONS) {
-        const seat = new RoomSeat(game, options.patienceMs ?? PATIENCE_MS);
-        const network = speaking(options.network ?? nodeNetwork, version);
+      for (const dialect of DIALECTS) {
+        const seat = new RoomSeat(dialect, options.patienceMs ?? PATIENCE_MS);
+        const network = speaking(options.network ?? nodeNetwork, dialect.version);
         const failure = await seat.enter(address, network, options.port);
         if (failure === null) return seat;
         problem = failure;
@@ -124,11 +110,11 @@ export class RoomSeat implements Seat {
         network,
         address,
         port,
-        onWelcome: ({ seat, about }) => {
-          this.seat = seat;
+        onWelcome: ({ about }) => {
+          this.about = (about ?? {}) as Record<string, unknown>;
           this.isCut = false;
-          if ((about as { modeId?: unknown } | null)?.modeId !== this.game.id) {
-            this.leave();
+          if (!this.dialect.isKnown(this.about)) {
+            this.giveUp();
             resolve('version');
             return;
           }
@@ -139,7 +125,7 @@ export class RoomSeat implements Seat {
           this.seats = seats;
           this.tell();
         },
-        onMessage: data => this.receive(data),
+        onMessage: data => this.receive((data ?? {}) as Record<string, unknown>),
         onLost: () => {
           this.isCut = true;
           this.tell();
@@ -153,36 +139,65 @@ export class RoomSeat implements Seat {
     });
   }
 
-  private receive(data: unknown): void {
-    const { game, text, isWhole } = (data ?? {}) as Record<string, unknown>;
-    const sent = typeof text === 'string' ? textToGame(text) : null;
-    if (!sent || typeof game !== 'number' || sent.match.mode.id !== this.game.id) return;
-
-    const isNew = game !== this.gameNumber;
-    const known = isNew ? -1 : (this.match?.turnCount ?? 0);
-    const positions = [...sent.history, sent.match];
-    if (!isWhole && (isNew || positions[0].turnCount !== known)) {
-      this.room?.send({ kind: 'sync' }); // Something was missed
-      return;
-    }
-    if (isNew) this.news = [];
-    positions.slice(1).forEach((after, i) => {
-      if ((after.turnCount ?? 0) > known) this.addNews(positions[i], after);
-    });
-    this.gameNumber = game;
-    this.match = sent.match;
+  /** The phone speaks of something this program does not know */
+  private giveUp(): void {
+    this.end = 'version';
+    this.leave();
     this.tell();
   }
 
-  private addNews(before: Match, after: Match): void {
-    const { type, playerIndex: player, fromIndex, toIndex } = after.lastAction!;
-    if (player === this.seat) {
-      this.news = [];
+  private receive(message: Record<string, unknown>): void {
+    const isWhole = message.isWhole === true;
+    const now = this.dialect.read(message, this.about);
+    if (!now) {
+      if (isWhole) this.giveUp();
       return;
     }
-    const action = type === 'flip' ? { type, pieceIndex: fromIndex } : { type, fromIndex, toIndex };
-    const [first, second] = [before, after].map(fromPublic);
-    this.news.push({ player, ...this.game.describeEvent(first, second, player, action) });
+    const { game, you, positions, actions, step, number } = now;
+    const isNew = number !== this.now?.number;
+    const known = isNew ? 0 : this.now!.step;
+    const first = step - actions.length;
+    if (!isWhole && (isNew || first !== known)) {
+      this.room?.send({ kind: 'sync' }); // Something was missed
+      return;
+    }
+
+    if (isNew) {
+      this.news = [];
+      this.sent = null;
+    }
+    actions.forEach(({ player, action }, i) => {
+      if (first + i < known) return;
+      if (player === you) {
+        this.sent = null;
+        if (!game.automatic?.(positions[i])) this.news = [];
+        return;
+      }
+      const [before, after] = [positions[i], positions[i + 1]].map(p => game.viewFor(p, you));
+      const seen =
+        action === null ? { text: '準備好了' } : game.describeEvent(before, after, player, action);
+      this.news.push({ player, ...seen });
+    });
+    this.now = { ...now, positions: positions.slice(-1), actions: [] };
+    this.goOn(isWhole);
+    this.tell();
+  }
+
+  /** What needs no decision, and what may have got lost on the way */
+  private goOn(isWhole: boolean): void {
+    if (!this.isDue) return;
+    const automatic = this.game.automatic?.(this.position) ?? null;
+    if (automatic !== null) this.send(automatic);
+    else if (this.sent && isWhole) {
+      // The phone sends everything when somebody comes back, or when an action did not fit
+      if (++this.sent.tries > MOST_TRIES) this.sent = null;
+      else this.send(this.sent.action);
+    }
+  }
+
+  private send(action: unknown): void {
+    const { number, step } = this.now!;
+    this.room?.send({ kind: 'action', game: number, turn: step, action });
   }
 
   private tell(): void {
@@ -203,37 +218,69 @@ export class RoomSeat implements Seat {
     }
   }
 
+  private get latest(): News {
+    if (!this.now) throw new Foul(this.end ? PROBLEMS[this.end] : '手機那邊還沒開始');
+    return this.now;
+  }
+  private get position(): unknown {
+    return this.latest.positions[0];
+  }
+  private get view(): unknown {
+    return this.game.viewFor(this.position, this.latest.you);
+  }
+  /** Whether the game waits for us, be it only for the dice */
+  private get isDue(): boolean {
+    return (
+      this.now !== null &&
+      !this.isOver &&
+      this.game.playersToAct(this.position).includes(this.now.you)
+    );
+  }
+
+  get game(): OpenGame {
+    return this.latest.game;
+  }
+  get players(): number {
+    return this.latest.phones.length;
+  }
   get isOver(): boolean {
-    return this.match?.status === 'ended';
+    return this.now !== null && this.game.result(this.position) !== null;
   }
   get isOurTurn(): boolean {
-    return this.match !== null && !this.isOver && this.match.currentPlayerIndex === this.seat;
+    return this.isDue && !this.isCut && !this.sent && !this.game.automatic?.(this.position);
   }
   /** The room is gone, and why */
   get problem(): string | null {
     return this.end && PROBLEMS[this.end];
   }
 
-  private get view(): DarkState {
-    if (!this.match) throw new Foul(this.end ? PROBLEMS[this.end] : '手機那邊還沒開始');
-    return this.game.viewFor(fromPublic(this.match), this.seat);
-  }
-
   turn(): OpenTurn {
-    const { view, seat, news } = this;
-    const turn = createLookingTurn(this.game, 2, view, seat, this.match!.turnCount ?? 0, news);
+    const { game, players, view, latest, news } = this;
+    const turn = createLookingTurn(game, players, view, latest.you, latest.step, news);
     return JSON.parse(JSON.stringify(turn));
   }
 
   look(): string {
-    if (!this.match) return this.end ? PROBLEMS[this.end] : '進房間了，手機那邊還沒開始。';
-    const parts = [tellTurn(this.game, this.turn(), this.game.draw(this.view, this.seat))];
+    if (!this.now) return this.end ? PROBLEMS[this.end] : this.tellWaiting();
+    const { you, phones } = this.now;
+    const parts = [tellTurn(this.game, this.turn(), this.game.draw(this.view, you))];
+    if (!this.hasToldRules) parts.unshift(`規則：\n${rulesOf(this.game, this.players)}`);
+    this.hasToldRules = true;
+    const away = phones.flatMap((phone, player) =>
+      (this.seats[phone] ?? 'here') === 'here' ? [] : [`${player} 號`]
+    );
     if (this.isOver) parts.push('想再下一局就用 play_again，不下了就用 leave_room。');
     else if (this.end) parts.push(`${PROBLEMS[this.end]}，這一局不能再下了。`);
     else if (this.isCut) parts.push('和手機斷線了，正在重連，用 wait 等一下。');
-    else if (this.seats.includes('away')) parts.push('對方暫時離開，用 wait 等一下。');
-    else if (!this.isOurTurn) parts.push('對方還在想，用 wait 等一下。');
+    else if (away.length > 0) parts.push(`${away.join('、')}暫時離開，用 wait 等一下。`);
+    else if (!this.isOurTurn) parts.push('別人還在想，用 wait 等一下。');
     return parts.join('\n\n');
+  }
+
+  private tellWaiting(): string {
+    const missing = this.seats.filter(seat => seat !== 'here').length;
+    const who = missing > 0 ? `還要等 ${missing} 支手機進來` : '手機那邊還沒開始';
+    return `進房間了，${who}，用 wait 等一下。`;
   }
 
   /** Until it is our turn, or there is nothing more to wait for */
@@ -243,21 +290,24 @@ export class RoomSeat implements Seat {
   }
 
   async play(answer: unknown): Promise<string> {
-    if (!this.isOurTurn) throw new Foul(this.match && !this.isOver ? '還沒輪到你' : this.look());
-    if (this.end || this.isCut) throw new Foul(this.look());
-    const action = readAnswer(this.game, this.view, this.seat, answer);
-    const turn = this.match!.turnCount ?? 0;
-    this.room!.send({ kind: 'action', game: this.gameNumber, turn, action });
-    await this.until(() => (this.match!.turnCount ?? 0) > turn);
+    if (!this.now || this.isOver || this.end || this.isCut) throw new Foul(this.look());
+    if (!this.isOurTurn) throw new Foul('還沒輪到你');
+    const { number, you } = this.latest;
+    const action = readAnswer(this.game, this.view, you, answer);
+    this.sent = { action, tries: 1 };
+    this.send(action);
+    await this.until(() => this.sent === null || this.now!.number !== number);
     return this.wait();
   }
 
   async again(): Promise<string> {
     if (!this.isOver) throw new Foul('這一局還沒下完');
-    const last = this.gameNumber;
+    const last = this.latest.number;
     this.room!.send({ kind: 'again', game: last });
-    await this.until(() => this.gameNumber > last);
-    if (this.gameNumber === last) return this.end ? PROBLEMS[this.end] : '對方還沒說要再下一局。';
+    await this.until(() => this.now!.number > last);
+    if (this.now!.number === last) {
+      return this.end ? PROBLEMS[this.end] : '別人還沒說要再下一局。';
+    }
     return this.wait();
   }
 

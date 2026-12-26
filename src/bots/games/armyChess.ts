@@ -102,6 +102,7 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
   id: 'three-luzhanqi',
   name: '軍棋',
   playerCounts: [3],
+  stateVersion: 1,
   // What an attack leads to hangs on pieces nobody can see
   canLookAhead: false,
   mostSteps: 5000,

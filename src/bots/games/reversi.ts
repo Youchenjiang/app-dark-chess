@@ -28,6 +28,7 @@ export const reversi: OpenGame<ReversiState, ReversiAction> = {
   id: 'three-reversi',
   name: '黑白棋',
   playerCounts: [3, 2],
+  stateVersion: 1,
   canLookAhead: true,
   mostSteps: 200,
   start: engine.start,
