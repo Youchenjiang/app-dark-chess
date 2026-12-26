@@ -60,6 +60,10 @@
           max-height: 1150px;
         }
       }
+      /* A lone space keeps its line, so the board stays put when the sides become known */
+      [data-testid^='player-'] [dir] {
+        white-space: pre;
+      }
       /* A long press names a button instead of offering to save its picture */
       img {
         pointer-events: none;
